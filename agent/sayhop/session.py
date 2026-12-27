@@ -16,13 +16,15 @@ from cerebro import PARAR, plano
 from platforms import here
 from platforms.base import Gone
 
+from . import director
+from .arrange import Unclear
 from .ear import Ear
 from .judge import Judge
 from .live import PIECE, Live
-from .report import report
+from .report import IGNORED, report
 from .routes import Routes, opens_something
 from .screen import Moved, Screen, Unreadable
-from .settings import ASK_FOR, FORGET, SAID, SURE
+from .settings import ASK_FOR, FORGET, MANY, SAID, SETTLE, STEPS, SURE
 
 SEARCH = re.compile(r"\b(busc\w*|search|encuentr\w*|pesquis\w*)\b")
 NO_TEXT = "no acepta texto"  # what the hands say
@@ -36,12 +38,18 @@ class Closed(Exception): "The window of the order is gone."
 def is_stop(phrase): return bool(PARAR.match(plano(phrase).strip()))
 
 
+def in_one_line(text): return re.sub(r"\s*\n\s*", " ", text.strip())
+def addition(old, new):
+    """The planner may write the whole document again with something more at the end. Only that is new."""
+    return new[len(old):].strip() if old and new.startswith(old + " ") else ""
+
+
 class Session(Voz):
     def __init__(self, hands, bar, choices):
         self.bar = bar; self.choices = choices; self.grabadora = choices.microphone; self.desktop = here.desktop; self.screen = hands.screen = Screen(); self.judge = Judge(self._paga, self._failed); self.routes = Routes(self.judge)
         self.ear = None; self.busy = self.asking = self.halted = False; self.ended = self.warmed = 0
         self.last = (None, 0)  # window and time of the last order
-        self.known = set(); self.fired = set(); self.asked = self.wrote = self.clears = None
+        self.known = set(); self.fired = set(); self.asked = self.wrote = self.clears = self.spoken = None
         super().__init__(hands, self._ask, espera_permiso=ASK_FOR)
         self.ear = Ear(self.oido, bar.level)
     def _failed(self, what, x): self.errores.append((what, str(x)[:120]))
@@ -121,7 +129,7 @@ class Session(Voz):
         if risky:
             if key in self.fired: return "listo"  # one order never sends or pays twice
             q = self._quien(e)
-            if self.judge.said(self.tarea, self.previa, q["boton"], q["de"], q["pantalla"]) >= SAID: delicado = False; reg["said"] = True
+            if self.judge.said(self.spoken or self.tarea, self.previa, q["boton"], q["de"], q["pantalla"]) >= SAID: delicado = False; reg["said"] = True
         if op["op"] == "clic" and e.rol == "ítem" and not self.arbol.popup and self.judge.opens(self.tarea, e.nombre, self.arbol.win.name) >= .5: op = {**op, "n": 2}
         f = super()._clic(reg, R, t0, op, texto, x, y, delicado)
         if self.asking: self.asking = False; self.bar("work", self.tarea)
@@ -144,14 +152,16 @@ class Session(Voz):
         try: return self.clears in e.o.text() and self.clears not in op["s"]
         except Gone: return False
     def _keep_text(self, op, e):
-        """A document keeps what it has: the new text goes at the cursor or at the end, unless the person asked to replace it."""
+        """A document keeps what it has: the new text goes at the cursor or at the end, unless the person asked to replace it.
+        Never a new line: in a chat that key sends the message."""
+        op = {**op, "s": in_one_line(op["s"])}
         try: states, text, caret = e.o.states(), e.o.text(), e.o.caret()
         except Gone: return op
-        old = text.strip()
+        old = text.strip(); added = addition(in_one_line(old), op["s"]) if "multi_line" in states else ""
         if "multi_line" not in states or not old or old == self.wrote: self.wrote = op["s"].strip(); return op
-        if self.judge.replaces(self.tarea) >= .7: self.wrote = op["s"].strip(); self.clears = old; return op
-        at_cursor = "focused" in states and 0 < caret <= len(text); last = text[caret - 1] if at_cursor else text[-1]
-        return {**op, "limpiar": False, "aqui": at_cursor, "fin": not at_cursor, "s": ("" if last.isspace() else " ") + op["s"]}  # a space, never a new line: in a chat that key sends the message
+        if not added and self.judge.replaces(self.tarea) >= .7: self.wrote = op["s"].strip(); self.clears = old; return op
+        at_cursor = not added and "focused" in states and 0 < caret <= len(text); last = text[caret - 1] if at_cursor else text[-1]
+        return {**op, "limpiar": False, "aqui": at_cursor, "fin": not at_cursor, "s": ("" if last.isspace() else " ") + (added or op["s"])}
 
     # --- one order, from the key press to the result
     def _read(self):
@@ -186,45 +196,79 @@ class Session(Voz):
         """The route does not see the screen. If this window has a clear match, as in a page with a «YouTube» button, the button wins."""
         if self.arbol is None or not self.pre or not self.pre[2]: return False
         el, sure = self.pre[2][:2]; return bool(el and el in self.els_ids() and sure >= .7)
-    def _leaves(self, route, sure):
+    def _leaves(self, way):
         """Does the order go somewhere else than this window?"""
-        if route == "aqui" or sure < (.5 if route in ("bajar", "subir") else SURE): return False
-        may_be_a_button = opens_something(route) and route[0] != "v" or route in self.routes.actions and not route.startswith("cerrar")
+        route = way.to
+        if route == "aqui" or way.sure < (.5 if route in ("bajar", "subir") else SURE): return False
+        if self.routes.arrange.lacks(route, way.about): return False
+        may_be_a_button = opens_something(route) and route[0] != "v" or route in self.routes.actions and route != "cerrar_aviso"
         return not (may_be_a_button and self._names_element())
+    def _allow(self, question):
+        """A question that is not about a button. Without an answer it is a no."""
+        self.asking = True; self.bar("ask", question + " Di que sí tocando dos veces la tecla de hablar", 0)
+        try: return bool(self.m(op="permiso", seg=ASK_FOR).get("si"))
+        finally: self.asking = False; self.m.persona.clear()
 
     def order(self, by_key):
-        self.halted = False; self.bar("listen"); self.judge.reset(); self.routes.reset(); threading.Thread(target=self._warm, daemon=True).start(); why = self._read()
+        self.halted = False; self.spoken = None; self.bar("listen"); self.judge.reset(); self.routes.reset(); threading.Thread(target=self._warm, daemon=True).start(); why = self._read()
         m = self._escucha(self._show); f = m["texto"].strip(); released = m["fin_voz"]
         if not f: return self.bar("stop", "No te oí. Intenta otra vez") if by_key else self.bar.rest()
         self.busy = True; self.bar("work", f)
         if is_stop(f): return self.bar("stop", "Me detuve")
-        route, sure, more = self.routes.answer(f)
-        if self.halted or by_key and self.m.cuando * 1000 > released: return self.bar("stop", "Me detuve")  # a key pressed after the order, before the first action
-        if self._leaves(route, sure):
-            before = self.desktop.focused(); self.m.persona.clear(); done = self.routes.go(route, f, self.m, self.arbol and self.screen)
-            if not done and route in self.routes.actions: return self.bar("stop", "No pude hacerlo", 5)
-            if done and not (more >= .5 and opens_something(route)): return self.bar("ok", done)
+        way = self.routes.answer(f); touched = lambda: self.halted or by_key and self.m.cuando * 1000 > released  # a key pressed after the order
+        if touched(): return self.bar("stop", "Me detuve")
+        said = self._across(f, m, released, touched) if way.many >= MANY else self._one(way, f, m, released, why)
+        if said and said[1] == IGNORED[1] and not by_key: said = None  # with the microphone open, most talk is not for the computer
+        if not said: return self.bar.rest()
+        self.ear.heard = time.time(); self.bar(*said)
+
+    def _one(self, way, f, m, released, why):
+        """An order that ends in one program. Returns what to tell the person."""
+        if self._leaves(way):
+            before = self.desktop.focused(); self.m.persona.clear()
+            try: done = self.routes.go(way, f, self.m, self.arbol and self.screen, self._allow)
+            except Unclear as x: return "stop", str(x), 5
+            opens = opens_something(way.to)
+            if not done and (way.to in self.routes.actions or self.routes.arrange.handles(way.to)): return "stop", "No pude hacerlo", 5
+            if done and not (way.more >= .5 and opens): return "ok", done
             if done:
                 self.bar("work", done + ". Sigo…")
-                if not self._wait_window(before and (before.id, before.title), route == "web"): return self.bar("stop", "Me detuve" if self.m.persona.is_set() else done + ", pero no vi su ventana")
-                why = self._read(); m = {**m, "texto": f"{f} ({done[0].lower() + done[1:]}: eso ya está hecho, falta lo demás)"}
-        if why: return self.bar("stop", why, 6)
-        if self.halted: return self.bar("stop", "Me detuve")
-        self._act(m, released, by_key)
+                if not self._wait_window(before and (before.id, before.title), way.to == "web"): return "stop", "Me detuve" if self.m.persona.is_set() else done + ", pero no vi su ventana"
+                f = f"{f} ({done[0].lower() + done[1:]}: eso ya está hecho, falta lo demás)"; self.routes.think(f); why = self._read(); m = {**m, "texto": f}; way = self.routes.answer(f)
+                if self.routes.arrange.handles(way.to) and self._leaves(way): return self._one(way, f, m, released, why)  # «open it and make it full screen»
+        if why: return "stop", why, 6
+        if self.halted: return "stop", "Me detuve"
+        return self._act(m, released)
+
+    def _across(self, f, m, released, touched):
+        """An order that crosses programs: one step after another, each like an order of its own."""
+        done = []; self.pre = None; self.spoken = f  # the permission to send or pay comes only from the words of the person
+        for _ in range(STEPS):
+            now = self.desktop.focused(); names = [self.routes.called(w) for w in self.desktop.windows() if w.app]
+            try: what, text = director.following(f, done, sorted(set(names)), now and self.routes.called(now), self.texto if self.arbol else "", self._paga)
+            except director.NoAnswer: return "stop", "No pude pensar el paso que sigue", 5
+            if touched(): return "stop", "Me detuve"
+            if what == "listo": return "ok", f"Listo · {len(done)} paso{'s' if len(done) != 1 else ''}"
+            if what == "pregunta": return "stop", text, 6
+            print("step:", text, flush=True); self.bar("work", text); self.judge.reset()
+            state, said, *_ = self._one(self.routes.answer(text), text, {**m, "texto": text}, released, None if self.arbol else self._read()) or ("ok", "")
+            if state != "ok": return state, (f"Hice {len(done)} de los pasos. " if done else "") + said, 7
+            if touched(): return "stop", "Me detuve"
+            done.append(text); time.sleep(SETTLE); self._read()
+        return "stop", "Eran demasiados pasos y me detuve", 5
     def _show(self, **m):
         if m["e"] == "voz_texto" and m["texto"]: self.bar("hear", m["texto"])
         if m["e"] == "voz_error": print("hearing:", m["m"], flush=True)
-    def _act(self, m, released, by_key):
+    def _act(self, m, released):
         """Does what the phrase asks inside the window and tells how it went."""
         self.fired, self.asked = set(), None; t = time.time() * 1000
         try: r = self._obedece(m)
-        except Closed as x: return self.bar("ok" if str(x).startswith("Listo") else "stop", str(x))
+        except Closed as x: return "ok" if str(x).startswith("Listo") else "stop", str(x)
         if r["fin"] == "sin permiso" and self.asked: self.tarea += f" (el agente preguntó: ¿toco «{self.asked}»?)"  # so that «sí, dale» makes sense in the next order
         self.last = (self.last[0], time.time()); first = r["primer_ms"]
         ms = dict(release_to_text=round(m["t"] - released), release_to_click=first is not None and round(t + first - released), release_to_result=round(time.time() * 1000 - released))
         print(json.dumps(dict(end=r["fin"], ms=ms, steps=len(r["pasos"]), usd=round(r["usd"], 5), errors=[str(e)[:80] for e in r["errores"]]), ensure_ascii=False), flush=True)
-        if r["fin"] == "ignorado" and not by_key: return self.bar.rest()  # with the microphone open, most talk is not for the computer
-        self.ear.heard = time.time(); self.bar(*report(r))
+        return report(r)
     def tick(self):
         """Once a second while nothing happens."""
         if self.arbol and (time.time() - self.last[1] > FORGET or (w := self.desktop.focused()) is None or w.id != self.arbol.win.id): self.arbol = None

@@ -14,6 +14,9 @@ EXTRA_PRIVATE = tuple(os.environ.get("SAYHOP_BLOCKED", "").lower().replace(",", 
 HOLD = .3  # seconds: a shorter press of the talk key is a tap
 FORGET = 60  # seconds that «not that one» makes sense
 SURE = .75  # certainty needed to leave the window for a route
+MANY = .5  # certainty needed to split an order in steps
+STEPS = 8  # of an order that crosses programs
+SETTLE = .4  # seconds before looking at what a step left
 ASK_FOR = 20  # seconds waiting for an answer
 
 os.environ.setdefault("NUBE", "deepseek/deepseek-v4.1-flash-1214")  # the planner

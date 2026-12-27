@@ -2,6 +2,7 @@
 import json
 import os
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,14 +10,17 @@ from unittest import mock
 
 from PIL import Image, ImageDraw
 
+from agente_arq import Arq
 from platforms import here
-from sayhop import choices
+from platforms.base import Space, Window
+from sayhop import arrange, choices, director
 from sayhop.choices import Choices
 from sayhop.live import PIECE, difference, fits, small_change, without_piece
 from sayhop.panel import Panel
 from sayhop.privacy import is_private
 from sayhop.report import report
 from sayhop.routes import address, is_program, is_window, opens_something
+from sayhop.session import addition, in_one_line
 
 
 def end(fin, *states): return report(dict(fin=fin, pasos=[dict(estado=s) for s in states]))
@@ -52,6 +56,49 @@ class Panels(unittest.TestCase):
         self.panel("mute 60")
         with mock.patch.dict(os.environ, SAYHOP_MUTE="30", SAYHOP_MIC="other"): self.assertEqual((Choices.load().mute, Choices.load().microphone), (30, "other"))
         self.assertEqual(Choices.load().mute, 60)
+
+
+class AnyWindow(unittest.TestCase):
+    """Orders on whole windows, on a desktop that only keeps what it was told."""
+    def setUp(self):
+        self.done = []; self.open = {1: Window(1, "editor", "Editor", "", 1, (9, 9)), 2: Window(2, "org.foot", "foot terminal", "", 2, (9, 9))}
+        def tell(name): return lambda *a: self.done.append((name, *(getattr(x, "id", x) for x in a))) or True
+        self.desktop = SimpleNamespace(focused=lambda: self.open.get(1), find=lambda id: self.open.get(id), windows=lambda: list(self.open.values()), window_actions=lambda: dict(mitad=tell("half")), close=lambda id: self.closes(id),
+                                       spaces=lambda: [Space(1, True, (1,)), Space(2, False, (2,))], go_to_space=tell("go"), send_to_space=tell("send"))
+        self.closes = lambda id: bool(self.open.pop(id))
+        for p in (mock.patch.object(here, "desktop", self.desktop), mock.patch.object(arrange, "CLOSES", .1)): p.start(); self.addCleanup(p.stop)
+        self.arrange = arrange.Arrange()
+    def go(self, route, window=("esta", 1), space=("ninguno", 1), allow=lambda q: True): return self.arrange.go(route, dict(sobre=window, espacio=space), allow)
+    def test_offers_only_what_this_desktop_does(self): self.assertEqual(set(self.arrange.routes()), {"cerrar", "mitad", "mandar", "ir_espacio"})
+    def test_another_window(self): self.assertTrue(self.go("mitad", ("v2", .9))); self.assertEqual(self.done, [("half", 2)])
+    def test_the_next_workspace(self): self.go("mandar", ("v2", .9), ("siguiente", .9)); self.go("ir_espacio", space=("e2", .9)); self.assertEqual(self.done, [("send", 2, 2), ("go", 2)])
+    def test_does_nothing_when_it_is_not_clear(self):
+        for a in (("mitad", ("v2", .3)), ("cerrar", ("v2", .7)), ("mitad", ("v9", 1)), ("mandar", ("v2", 1), ("e2", .3)), ("ir_espacio",)): self.assertRaises(arrange.Unclear, self.go, *a)
+        self.assertEqual(self.done, [])
+    def test_a_terminal_closes_only_with_a_yes(self):
+        self.go("cerrar", ("v2", 1), allow=lambda q: False); self.assertIn(2, self.open); self.go("cerrar", ("v2", 1)); self.assertNotIn(2, self.open)
+    def test_a_window_that_stays_is_not_closed(self): self.closes = lambda id: True; self.assertRaises(arrange.Unclear, self.go, "cerrar")
+
+
+class Plan(unittest.TestCase):
+    """The lines of a plan, while they arrive in pieces."""
+    def lines(self, text, size=7):
+        def event(t): return b"data: " + json.dumps(dict(choices=[dict(delta=dict(content=t))])).encode()
+        return list(Arq._lineas(SimpleNamespace(gl=threading.Lock(), gasto=0), [event(text[i:i + size]) for i in range(0, len(text), size)]))
+    def test_one_action_per_line(self): self.assertEqual(self.lines("clic [2] «+» x3\n\nlisto\n"), ["clic [2] «+» x3", "", "listo"])
+    def test_a_text_may_have_several_lines(self): self.assertEqual(self.lines("escribe [1] «pan\n15»\nclic [4] «Más»\nlisto"), ["escribe [1] «pan\n15»", "clic [4] «Más»", "listo"])
+    def test_a_text_that_never_ends_is_still_read(self): self.assertEqual(self.lines("escribe [1] «pan\nlisto"), ["escribe [1] «pan\nlisto"])
+
+
+class Writing(unittest.TestCase):
+    def test_never_a_new_line(self): self.assertEqual(in_one_line(" pan \n leche\n"), "pan leche")
+    def test_only_what_is_new(self): self.assertEqual(addition("pan leche", "pan leche 15"), "15"); self.assertEqual(addition("pan", "panes"), ""); self.assertEqual(addition("", "pan"), ""); self.assertEqual(addition("pan", "15"), "")
+
+
+class Director(unittest.TestCase):
+    def test_reads_the_step(self): self.assertEqual(director.read("paso: «abre la calculadora»"), ("paso", "abre la calculadora")); self.assertEqual(director.read("\nListo"), ("listo", "")); self.assertEqual(director.read("pregunta: ¿a quién?"), ("pregunta", "¿a quién?"))
+    def test_anything_else_is_not_an_answer(self):
+        for text in ("", "paso:", "Claro, abro la calculadora"): self.assertIsNone(director.read(text))
 
 
 class Address(unittest.TestCase):

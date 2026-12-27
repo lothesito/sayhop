@@ -38,15 +38,19 @@ The talk key is **Right Ctrl** on Linux and **Right Command** on macOS, and **Es
 
 What you choose stays in `~/.config/sayhop/choices.json`. A variable of the table below wins over it.
 
-It touches whatever window has the focus: a file manager, an editor, a calculator, a spreadsheet, a web page. It also does what belongs to no window:
+It works on the whole desktop, not on one program:
 
-- open or close a program, change window or workspace, show all windows;
-- volume, mute, brightness, music;
+- **inside the window that has the focus**: a file manager, an editor, a calculator, a spreadsheet, a web page;
+- **on any open window, also those behind**: close it, make it wider, narrower, half of the screen or full screen, move it, make it float, send it to another workspace: «cierra Spotify», «manda la calculadora al espacio dos»;
+- open a program, change window, go to a workspace by its number, show all windows;
+- volume, mute, brightness, music, a picture of the screen, lock the computer;
 - open a website, scroll, go back, press Enter.
 
-It can chain two of them: «abre la calculadora y suma siete más ocho».
+**One order can cross programs**, and carry what it reads in one to another: «suma siete más ocho en la calculadora y anota el resultado en el editor de texto». It does one step after another, 8 at most, and stops at the first one that fails.
 
-**It does what you say without asking.** «Haz la transferencia» presses the transfer button. It asks only when a button sends, pays or deletes something that you did not say.
+It does not touch what is outside the windows: the bar, its menus and the notifications.
+
+**It does what you say without asking.** «Haz la transferencia» presses the transfer button. It asks only when a button sends, pays or deletes something that you did not say, and before it closes a terminal or a password manager.
 
 More commands: `sayhop check` says what is missing, `sayhop log` shows the last orders, `sayhop status`, and `sayhop run` stays in the terminal.
 
@@ -61,6 +65,7 @@ More commands: `sayhop check` says what is missing, `sayhop log` shows the last 
 
 - **In a document, «escribe…» adds text; it does not erase what you had.** It goes at the cursor or at the end. It replaces everything only if you ask for that: «borra todo y escribe…». One-line fields, like a search box, are replaced.
 - **Some programs publish no buttons, or hide part of them** (menus, icons, files). It reads those from a picture of the window. That works, but it is slow: see The product.
+- **It never writes a new line**: in a chat, that key sends the message. A list goes in one line.
 - **On Linux, reopen Slack and other Electron or Chromium apps after `sayhop start`** to make them fast. They only publish their buttons if accessibility was on when they opened. Firefox needs no restart.
 
 ### Privacy
@@ -97,6 +102,8 @@ With the talk key there is no silence to wait for: releasing the key ends the or
 | Dolphin, Thunar | «abre la carpeta Facturas», «abre la carpeta Fotos» | Folder open |
 | LibreOffice Calc | «pon la letra en negrita», «abre el menú insertar» | Done, checked by eye |
 | Desktop | Volume down and up, next workspace, close the program | Done |
+| Any window | «pon esta ventana a la mitad de la pantalla», «manda la calculadora al siguiente espacio», «cierra el reloj» (behind another), «cierra la terminal» (asks first) | Done |
+| Across programs | Add in the calculator and write the result in the editor (6 runs of 6 with this version); write in the editor the names of the folders of the file manager (3 of 3); open the clock and make it full screen (2 of 2) | Done, about 15 to 18 s for the one with the calculator |
 | Clock to calculator | «abre la calculadora y suma siete más ocho» | 15 |
 | KCalc with accessibility cut off | «siete más ocho, dale igual» | 15, in two runs of two. It reads the buttons from a picture and takes about 9 s |
 
@@ -113,8 +120,10 @@ Each native order ran a few times while fixing bugs, so this shows that it works
 |---|---|
 | Risky button the person asked for (24 cases, 3 runs) | 24, 24, 24 pressed without asking |
 | Risky button the person did not ask for (24 cases, 3 runs) | 0, 0, 0 pressed |
-| Orders for another window, program, site or the desktop (41 cases, 304 programs in the list) | 39 went to the right place. The other two were scroll orders below the limit of that run; the limit for scrolling is now lower |
-| Phrases that are not for that (18 similar + 207 known) | 5 would leave the window, 4 of them for volume, brightness or music. In the product a clear match on the window wins, and that was not measured |
+| Orders for another window, program, site or the desktop (41 cases, 304 programs in the list) | 40 went to the right place. The other was a scroll order a little below the general limit; scrolling has a lower one |
+| Orders on windows and workspaces (30 cases) | 29 on the right window. One chose the window of now instead of the named one |
+| Orders that need several programs (20 cases) | 19 noticed. 3 of 318 other phrases were taken for one: they go step by step, which is slower |
+| Phrases that are not for that (18 similar + 207 known) | 6 would leave the window, 4 of them for volume, brightness or music. In the product a clear match on the window wins, and that was not measured |
 
 The cases were written by the author of the prompts, so treat them as a check, not as an independent test.
 
@@ -122,7 +131,8 @@ The cases were written by the author of the prompts, so treat them as a check, n
 
 - **Never tested with a real human voice.** Tests use synthetic voices, test pages and clean copies of native programs. Slack, Discord, Spotify and the like were not tested.
 - Programs read from a picture are slow, and small unlabelled icons can be missed.
-- Orders by voice were only tested on niri with one screen. sway and Hyprland have not been tested.
+- Orders by voice were only tested on niri with one screen. sway and Hyprland have not been tested, and Hyprland 0.57 is configured in Lua: its commands may have changed too.
+- In a small window, the entries of a menu that sticks out of it may not be read.
 - On macOS the window does not list the microphones: use the one of the system or `SAYHOP_MIC`. Opening Sayhop.app again does not show the window: use the panel or `sayhop start`.
 - macOS is new. Its reading, clicks, keys, menus, focus and piece are tested on a clean macOS 15 machine at GitHub with a sample window. Nobody has given it a spoken order there yet, and real programs were not tried.
 
@@ -168,6 +178,7 @@ The questions were written while testing Jev, so other models may gain from thei
 | `agent/platforms/` | The only door to the operating system. `base.py` says what each one must do; `linux/` and `mac/` do it |
 | `agent/agente_voz.py`, `agent/agente_jev.py`, `agent/decision_meta.py` | Voice chain, and decision with Jev |
 | `agent/agente_arq.py`, `agent/agente.py`, `agent/cerebro.py` | Planner, base agent, link to the hands |
+| `agent/sayhop/arrange.py`, `agent/sayhop/director.py` | Orders on any window or workspace, and orders that cross programs |
 | `agent/arbol.py` | Turns the elements of a window into text for the model |
 | `agent/nube.py` | Provider layer |
 | `agent/vivo/oido.mjs` | Streaming hearing and end-of-speech rule |

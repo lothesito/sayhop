@@ -35,11 +35,25 @@ CASES = dict(kcalc=(["kcalc"], {}, [("siete más ocho, dale igual", lambda w: "1
     dialog=(["kwrite", F + "/notas.txt"], {}, [("abre el menú preferencias", None), ("configurar atajos de teclado", lambda w: mine("org.kde.kwrite") == 2), ("cierra esa ventanita", lambda w: mine("org.kde.kwrite") == 1 and bool(title(w)))]),
     menu=(["kwrite", F + "/notas.txt"], {}, [("abre el menú preferencias y dale a configurar atajos de teclado", lambda w: mine("org.kde.kwrite") == 2)]),
     then=(["kclock"], {}, [("abre la calculadora y suma siete más ocho", lambda w: niri("focused-window")["app_id"] in ("org.kde.kalk", "org.kde.kcalc") and bool(re.search(r"\b15\b", texts(niri("focused-window")))))]),
+    # any window, not only the active one
+    arrange=(["kclock"], {}, [("abre la calculadora", lambda w: focus_app() in CALC), ("pon esta ventana a la mitad de la pantalla", lambda w: niri("focused-window")["layout"]["window_size"][0] < niri("focused-output")["logical"]["width"] * .52),
+        ("manda la calculadora al siguiente espacio", lambda w: space_of(CALC) not in (None, space_of(("org.kde.kclock",)))), ("cierra el reloj", lambda w: not mine("org.kde.kclock"))]),
+    # closing a terminal asks first: a third value says yes with the talk key
+    private=(["kitty", "--config=NONE", "-o", "confirm_os_window_close=0", "sleep", "90"], {}, [("cierra la terminal", lambda w: not mine("kitty"), "yes")]),
+    # one order that crosses two programs
+    across=(["kwrite", F + "/notas.txt"], {}, [("suma siete más ocho en la calculadora y anota el resultado en el editor de texto", lambda w: bool(re.search(r"\b15\b", texts(w))) and "Lista de prueba" in texts(w))]),
+    # the data is in one window and goes to another that is not open yet
+    carry=(["dolphin", "--new-window", F], {}, [("abre el editor de texto y anota cómo se llaman las carpetas que hay aquí", lambda w: (e := next((x for x in niri("windows") if x["app_id"] in ("org.kde.kwrite", "org.kde.kate") and x["id"] not in START), None)) is not None and all(n in texts(e) for n in ("Facturas", "Fotos")))]),
+    hop=(["kwrite", F + "/notas.txt"], {}, [("abre el reloj y ponlo en pantalla completa", lambda w: focus_app() == "org.kde.kclock" and niri("focused-window")["layout"]["window_size"][0] >= niri("focused-output")["logical"]["width"] - 2)]),
+    pair=(["kclock"], {}, [("abre la calculadora y el editor de texto", lambda w: space_of(CALC) and space_of(("org.kde.kwrite", "org.kde.kate"))), ("cierra la calculadora y el reloj", lambda w: not space_of(CALC) and not mine("org.kde.kclock"))]),
     thunar=(["thunar", F], {}, [("abre la carpeta Fotos", lambda w: title(w).startswith("Fotos"))]),
     calc=(["soffice", f"-env:UserInstallation=file://{TMP}/lo", "--norestore", "--nologo", "--calc"], {}, [("pon la letra en negrita", None), ("abre el menú insertar", None)]),
     desk=(["kclock"], {}, [("baja el volumen", lambda w: volume() < VOL - .05), ("sube el volumen", lambda w: volume() > VOL - .015), ("ve al espacio de trabajo de abajo", moved), ("cierra este programa", lambda w: not mine("org.kde.kclock"))]),
     blind=(["kcalc"], dict(AT_SPI_BUS_ADDRESS="unix:path=/nonexistent", QT_ACCESSIBILITY="0"), [("siete más ocho, dale igual", None)]))
 VOL = volume()
+CALC = ("org.kde.kalk", "org.kde.kcalc")
+def focus_app(): return (niri("focused-window") or {}).get("app_id")
+def space_of(apps): return next((x["workspace_id"] for x in niri("windows") if x["app_id"] in apps and x["id"] not in START), None)
 def main(names):
     before = (niri("focused-window") or {}).get("id"); start = START; mod = subprocess.run(["pactl", "load-module", "module-null-sink", "sink_name=" + SINK], capture_output=True, text=True).stdout.strip(); app = None; ps = []; bad = 0; L = queue.Queue()
     def cut(*_): signal.signal(signal.SIGTERM, signal.SIG_IGN); sys.exit("cut short")
@@ -64,16 +78,21 @@ def main(names):
                 time.sleep(.1); w = next((x for x in niri("windows") if x["id"] not in old), None)
                 if w: break
             time.sleep(1.2); action("focus-window", "--id", str(w["id"])); time.sleep(.3); size = w["layout"]["window_size"]; print("==", n, w["app_id"], size)
-            if n == "dolphin":  # hide the side panel: it names your disks
+            if cmd[0] == "dolphin":  # hide the side panel: it names your disks
                 m = Manos(A + "/sayhop-hands"); m(op="ventana", id=w["id"]); m(op="tecla", teclas=["f9"]); time.sleep(.5); m.p.stdin.close()
-            for i, (f, check) in enumerate(orders):
+            for i, (f, check, *yes) in enumerate(orders):
                 assert niri("focused-window")["id"] not in start, "another window has the focus"
                 OPEN or key("abajo"); time.sleep(.1); subprocess.run(["pacat", "--device=" + SINK, "--raw", "--format=s16le", "--rate=24000", "--channels=1", "--latency-msec=20", pcm(f)]); OPEN or key("arriba")
-                l = until("[ok]", "[stop]", "[ask]"); time.sleep(.4); now = next((x["layout"]["window_size"] for x in niri("windows") if x["id"] == w["id"]), size); now != size and print("     the window changed size:", size, now)
+                l = until("[ok]", "[stop]", "[ask]")
+                if yes and l.startswith("[ask]"):
+                    time.sleep(.5)
+                    for s in ("abajo", "arriba") * 2: key(s); time.sleep(.08)
+                    l = until("[ok]", "[stop]")
+                time.sleep(.4); now = next((x["layout"]["window_size"] for x in niri("windows") if x["id"] == w["id"]), size); now != size and print("     the window changed size:", size, now)
                 if PIC: subprocess.run(["grim", "-s", "0.6", f"{PIC}/{n}-{i}.png"])
                 good = check(w) if check else None; t = time.time()
                 while good is False and time.time() - t < 2: time.sleep(.2); good = check(w)  # a window takes a moment to close
-                bad += good is False; good is False and print("     windows:", [(x["app_id"], x["title"]) for x in niri("windows") if x["id"] not in start]); print("LOOK" if good is None else "GOOD" if good else "BAD ", n, "|", f, flush=True)
+                bad += good is False; good is False and print("     windows:", [(x["app_id"], x["title"]) for x in niri("windows") if x["id"] not in start], [t.strip()[:120] for t in texts(w).split(" | ") if len(t.strip()) > 14][:6]); print("LOOK" if good is None else "GOOD" if good else "BAD ", n, "|", f, flush=True)
             time.sleep(1.8); action("close-window", "--id", str(w["id"])); time.sleep(.3); os.killpg(p.pid, signal.SIGKILL); p.wait(5)  # it may be asking to save the test file
     finally:
         if app: app.send_signal(signal.SIGTERM); app.wait(8)

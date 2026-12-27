@@ -2,7 +2,7 @@
 import json
 import time
 
-from ..base import Output, Window
+from ..base import Output, Space, Window
 from . import niri_place, pictures
 from .compositor import Compositor, ask, short, tell
 
@@ -35,6 +35,16 @@ class Niri(Compositor):
         return niri_place.origin(win.raw, [w.raw for w in self.windows()], area, out, center, pictures.shot)
     def layout(self, win):
         return sorted((w.id, json.dumps(w.raw["layout"])) for w in self.windows() if w.raw["workspace_id"] == win.raw["workspace_id"])
+    def window_actions(self):
+        do = lambda *a: lambda w: action(a[0], "--id", str(w.id), *a[1:])
+        first = lambda a: lambda w: self.focus(w.id) and action(a)  # niri only does these to the window that has the focus
+        return dict(maximizar=first("maximize-column"), pantalla_completa=do("fullscreen-window"), mitad=do("set-window-width", "50%"), mas_ancha=do("set-window-width", "+15%"),
+                    mas_angosta=do("set-window-width", "-15%"), mover_izquierda=first("move-column-left"), mover_derecha=first("move-column-right"), flotar=do("toggle-window-floating"))
+    def spaces(self):
+        W = query("windows") or []; S = query("workspaces") or []; here = next((s["output"] for s in S if s["is_focused"]), None)
+        return [Space(s["idx"], s["is_focused"], tuple(w["id"] for w in W if w["workspace_id"] == s["id"])) for s in sorted(S, key=lambda s: s["idx"]) if s["output"] == here]
+    def go_to_space(self, number): return action("focus-workspace", str(number))
+    def send_to_space(self, win, number): return action("move-window-to-workspace", "--window-id", str(win.id), "--focus", "false", str(number))
     def workspace_actions(self):
         do = lambda c: lambda: action(c) and "Listo"
         return dict(espacio_abajo=do("focus-workspace-down"), espacio_arriba=do("focus-workspace-up"), ventana_izquierda=do("focus-column-left"),

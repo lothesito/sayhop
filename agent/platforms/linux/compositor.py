@@ -20,7 +20,7 @@ class Compositor(Desktop):
     def free_area(self, out): return free_area.measure(out, pictures.shot)
     def picture(self, win, box): return pictures.shot(box)
     def workspace_actions(self):
-        """Actions on windows and workspaces, by the names of sayhop/orders.py."""
+        """Actions on windows and workspaces, by the names of sayhop/questions.py."""
         return {}
 
 

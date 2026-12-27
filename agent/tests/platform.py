@@ -13,6 +13,7 @@ from PIL import Image
 from cerebro import Manos
 from platforms import here
 os.environ["SAYHOP_CHOICES"] = os.path.join(tempfile.mkdtemp(), "choices.json")  # not what the person chose
+from sayhop import questions as Q
 from sayhop.bar import Bar
 from sayhop.choices import Choices
 from sayhop.live import Live
@@ -92,6 +93,19 @@ class Test:
         """The hands refuse to touch a window that is not the chosen one."""
         second = self.open("Sayhop sample 2"); r = self.hands(op="tecla", teclas=["a"]); self.check("refuses another window", not r["ok"], str(r)); self.check("opener of the same program: none", desktop.opener(second) is None)
         self.check("gives the focus back", desktop.focus(self.first.id) and wait(lambda: (w := desktop.focused()) and w.id == self.first.id, 3)); self.check("closes a window", desktop.close(second.id) and wait(lambda: not desktop.find(second.id), 4))
+    def arrange(self):
+        """What is done to a window that is not the active one."""
+        other = self.open("Sayhop sample 3"); do = desktop.window_actions(); out = self.screen.out; free = desktop.free_area(out); width = lambda: (w := desktop.find(other.id)) and w.size[0] or 0
+        self.check("names of the actions", not set(do) - set(Q.WINDOW), " ".join(do)); desktop.focus(self.first.id); time.sleep(.5)
+        def act(what, name, ok): done = do[name](desktop.find(other.id)); self.check(what, done and wait(ok, 4), f"{done} {desktop.find(other.id)}"); time.sleep(.8)
+        act("half of the screen", "mitad", lambda: abs(width() - free[2] / 2) < 40); before = width(); act("a little wider", "mas_ancha", lambda: width() > before + 50)
+        before = width(); act("a little narrower", "mas_angosta", lambda: width() < before - 50); act("full screen", "pantalla_completa", lambda: width() >= out.width - 2)
+        time.sleep(1.5); act("out of full screen", "pantalla_completa", lambda: 0 < width() < out.width - 2); time.sleep(1)
+        if desktop.spaces():
+            here_now = next(s.number for s in desktop.spaces() if s.focused); there = here_now + 1; where = lambda: next((s.number for s in desktop.spaces() if other.id in s.windows), None)
+            self.check("sends a window to another workspace", desktop.send_to_space(other, there) and wait(lambda: where() == there, 3), str(desktop.spaces()))
+            now = lambda: next((s.number for s in desktop.spaces() if s.focused), None); self.check("goes to a workspace by its number", desktop.go_to_space(there) and wait(lambda: now() == there, 3)); desktop.go_to_space(here_now)
+        self.check("closes a window that is not the active one", desktop.focus(self.first.id) and desktop.close(other.id) and wait(lambda: not desktop.find(other.id), 4)); desktop.focus(self.first.id); wait(lambda: (w := desktop.focused()) and w.id == self.first.id, 3); time.sleep(.5)
     def piece(self, folder):
         bar = Bar(); pressed = []; ear = SimpleNamespace(open=False, tell=lambda **m: pressed.append(m)); panel = Panel(Choices.load(), self.hands, SimpleNamespace(ear=ear), bar, pressed.append); self.hands.al_capturar = panel.caught
         panel.show(); bar.listen(panel); before = desktop.focused().id; count = len(desktop.windows())
@@ -136,7 +150,7 @@ class Test:
     def run(self, folder=None, *only):
         try:
             self.first = self.open("Sayhop sample"); time.sleep(.5); self.enter()
-            steps = (self.reading, self.picture, self.mouse, self.typing, *((self.menus, self.person) if MAC else ()), self.focus, self.piece, self.microphone, self.system)
+            steps = (self.reading, self.picture, self.mouse, self.typing, *((self.menus, self.person) if MAC else ()), self.focus, self.arrange, self.piece, self.microphone, self.system)
             for step in [s for s in steps if not only or s.__name__ in only]:
                 try: step(*([folder] if step in (self.picture, self.menus, self.piece) else []))
                 except Exception as x: self.check(step.__name__, False, f"{type(x).__name__}: {x}")

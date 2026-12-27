@@ -52,9 +52,22 @@ class MacDesktop(Desktop):
         ref = self._reference(id)[1]; button = ref is not None and (ax.get(ref, "AXCloseButton") or ax.get(ref, "AXCancelButton"))
         return bool(button) and ax.AS.AXUIElementPerformAction(button, "AXPress") == 0
 
-    def _screen(self):
-        """The monitor that shows most of the focused window."""
-        screens = list(AppKit.NSScreen.screens()); w = self.focused()
+    def window_actions(self):
+        """macOS has no public way to choose a desktop by its number, so there are no `spaces`."""
+        def full(w): ref = self._reference(w.id)[1]; return ref is not None and ax.AS.AXUIElementSetAttributeValue(ref, "AXFullScreen", not ax.get(ref, "AXFullScreen")) == 0
+        def put(place):
+            """`place`: from the free area of its monitor and the window now, to the new window. All as (x, y, width, height)."""
+            def do(w):
+                ref = self._reference(w.id)[1]; out = self._output(self._screen(w)); x, y, width, height = self.free_area(out)
+                return ref is not None and ax.put(ref, *place((out.x + x, out.y + y, width, height), (*w.raw, *w.size)))
+            return do
+        def wider(k): return lambda a, w: (max(a[0], min(w[0], a[0] + a[2] - (n := min(a[2], w[2] + k * a[2])))), w[1], n, w[3])
+        return dict(maximizar=put(lambda a, w: a), pantalla_completa=full, mitad=put(lambda a, w: (min(w[0], a[0] + a[2] / 2), a[1], a[2] / 2, a[3])), mas_ancha=put(wider(.15)), mas_angosta=put(wider(-.15)),
+                    mover_izquierda=put(lambda a, w: (a[0], a[1], a[2] / 2, a[3])), mover_derecha=put(lambda a, w: (a[0] + a[2] / 2, a[1], a[2] / 2, a[3])))
+
+    def _screen(self, w=None):
+        """The monitor that shows most of a window, by default the focused one."""
+        screens = list(AppKit.NSScreen.screens()); w = w or self.focused()
         if not w: return screens[0]
         def shared(s): o = self._output(s); return max(0, min(o.x + o.width, w.raw[0] + w.size[0]) - max(o.x, w.raw[0])) * max(0, min(o.y + o.height, w.raw[1] + w.size[1]) - max(o.y, w.raw[1]))
         return max(screens, key=shared)

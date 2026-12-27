@@ -41,6 +41,14 @@ class Output:
 
 
 @dataclass(frozen=True)
+class Space:
+    """One workspace."""
+    number: int  # as the person counts them, from 1
+    focused: bool
+    windows: tuple[int, ...] = ()  # ids
+
+
+@dataclass(frozen=True)
 class Program:
     name: str
     about: str
@@ -113,6 +121,15 @@ class Desktop(ABC):
     @abstractmethod
     def picture(self, win: Window, box: Box):
         """The window as an RGB picture. `box` is its place on the desktop."""
+
+    def window_actions(self) -> dict[str, Callable[[Window], bool]]:
+        """What can be done to any window, open or behind others. Closing is `close`."""
+        return {}
+    def spaces(self) -> list[Space]:
+        """The workspaces of the monitor that has the focus. Empty when they cannot be chosen."""
+        return []
+    def go_to_space(self, number: int) -> bool: return False
+    def send_to_space(self, win: Window, number: int) -> bool: return False
 
     def settled(self, win: Window) -> Window:
         """Waits until the window stops sliding into place."""

@@ -2,15 +2,26 @@
 import re
 import threading
 import time
+from dataclasses import dataclass, field
 from urllib.parse import quote
 
 from platforms import here
 
 from . import questions as Q
+from .arrange import Arrange
 from .privacy import is_private
 
 GROUP = 90  # Jev takes a limited number of options per question, so the programs go in groups
-STAY = ("aqui", 0, 0)
+
+
+@dataclass(frozen=True)
+class Way:
+    """Where an order goes."""
+    to: str = "aqui"
+    sure: float = 0
+    more: float = 0  # how likely it is that something is left to do after opening that
+    many: float = 0  # how likely it is that it needs several programs
+    about: dict = field(default_factory=dict)  # which window and which workspace: (choice, certainty)
 
 
 def address(site):
@@ -26,43 +37,51 @@ def opens_something(route): return route == "web" or is_window(route) or is_prog
 
 class Routes:
     def __init__(self, judge):
-        self.judge = judge; self.desktop = here.desktop; self.later = {}
-        self.actions = {"cerrar": self._close, "cerrar_aviso": self._close_dialog, **here.actions()}
-        self.programs = self._programs()
+        self.judge = judge; self.desktop = here.desktop; self.later = {}; self.arrange = Arrange()
+        self.actions = {"cerrar_aviso": self._close_dialog, **here.actions()}
+        self.programs = self._programs(); self.known = {p.app.lower(): p for p in self.programs}
 
     def _programs(self):
         names = {}
         for p in here.programs():
             if not is_private(p.app + p.name): names.setdefault(p.name, p)
         return list(names.values())
+    def called(self, w):
+        """How a person calls a window: a program may say «kwrite» of itself and be the text editor for everybody else."""
+        p = self.known.get(w.app.lower()); return w.name if not p else f"{p.name} ({p.about[:60]})" if p.about else p.name
 
     # --- where does it go
     def options(self):
+        """The question of the route and the ones about it."""
         now = self.desktop.focused(); offered = {k: v for k, v in Q.SYSTEM.items() if k in self.actions}
         if not (now and self.desktop.opener(now)): offered.pop("cerrar_aviso", None)
-        options = {"aqui": Q.HERE, **Q.BUILT_IN, **offered}; seen = set()
+        others = {}
         for w in sorted(self.desktop.windows(), key=lambda w: -w.focused_at):
-            if (not now or w.id != now.id) and w.app and w.app not in seen: seen.add(w.app); options[f"v{w.id}"] = Q.window(w.name)
-        return {**options, "programa": Q.PROGRAM}
+            if (not now or w.id != now.id) and w.app: others.setdefault(w.app, w)
+        others = list(others.values()); options = {"aqui": Q.HERE, **Q.BUILT_IN, **offered, **self.arrange.routes(), **{f"v{w.id}": Q.window(self.called(w)) for w in others}, "programa": Q.PROGRAM}
+        return now, dict(ruta=dict(type="choice", instructions=Q.ROUTE, criteria=options), mas=Q.MORE, varios=Q.MANY, **self.arrange.questions(now, others, self.called))
 
     def think(self, phrase):
         """Starts to work out the route of a phrase in the background: the person may still be talking."""
         if not phrase or phrase in self.later: return
         box = {}; job = threading.Thread(target=lambda: box.update(r=self.route(phrase)), daemon=True); self.later[phrase] = (job, box); job.start()
-    def answer(self, phrase, wait=4): self.think(phrase); job, box = self.later[phrase]; job.join(wait); return box.get("r", STAY)
+    def answer(self, phrase, wait=4): self.think(phrase); job, box = self.later[phrase]; job.join(wait); return box.get("r", Way())
     def reset(self): self.later = {}
 
     def route(self, phrase):
-        """(option, certainty, how likely it is that something else must be done after). Any failure means «this window»."""
+        """Any failure means «this window»."""
         try:
-            asked = dict(ruta=dict(type="choice", instructions=Q.ROUTE, criteria=self.options()), mas=Q.MORE); names = [p.name for p in self.programs]
+            now, asked = self.options(); names = [p.name for p in self.programs]
             for g in range(0, len(names), GROUP):
                 asked[f"cual{g}"] = dict(type="choice", instructions=Q.WHICH, criteria={**{f"p{i}": n for i, n in enumerate(names[g:g + GROUP], g)}, "ninguno": Q.NONE})
-            now = self.desktop.focused(); answers = self.judge.ask(asked, frase=phrase, ventana_actual=now.name if now and now.app else "ninguna")
+            answers = self.judge.ask(asked, frase=phrase, ventana_actual=self.called(now) if now and now.app else "ninguna")
             route = answers["ruta"]["choice"]; sure = answers["ruta"]["probabilities"].get(route, 0)
             if route == "programa": route, sure = self._program(phrase, answers, sure)
-            return route, sure, answers["mas"]["noul"]
-        except Exception as x: print("route:", type(x).__name__, str(x)[:120], flush=True); return STAY
+            about = {k: (answers[k]["choice"], answers[k]["probabilities"].get(answers[k]["choice"], 0)) for k in ("sobre", "espacio") if k in answers}
+            if route in self.arrange.does and route != "cerrar":  # «maximize» and «full screen» share the votes, and so does going to that same window
+                p = answers["ruta"]["probabilities"]; sure = sum(p.get(k, 0) for k in {*self.arrange.does, about["sobre"][0]} - {"cerrar"})
+            return Way(route, sure, answers["mas"]["noul"], answers["varios"]["noul"], about)
+        except Exception as x: print("route:", type(x).__name__, str(x)[:120], flush=True); return Way()
 
     def _program(self, phrase, answers, sure):
         groups = [a for k, a in answers.items() if k.startswith("cual")]
@@ -80,8 +99,10 @@ class Routes:
         return (a["probabilities"].get(a["choice"], 0), a["choice"]) if a["choice"] != "ninguno" else best
 
     # --- do it
-    def go(self, route, phrase, hands, screen):
-        """Carries out a route. Returns what to tell the person, or something false."""
+    def go(self, way, phrase, hands, screen, allow):
+        """Carries it out. Returns what to tell the person, or something false."""
+        route = way.to
+        if self.arrange.handles(route): return self.arrange.go(route, way.about, allow)
         if route in self.actions: return self.actions[route]()
         if is_window(route): return self.desktop.focus(int(route[1:])) and "Cambié de ventana"
         if is_program(route): return self._open(self.programs[int(route[1:])])
@@ -97,7 +118,6 @@ class Routes:
         w = next((w for w in self.desktop.windows() if w.app and w.app.lower() == program.app.lower()), None)
         if w: return self.desktop.focus(w.id) and f"Pasé a {program.name}"
         return program.launch() and f"Abrí {program.name}"
-    def _close(self): return (w := self.desktop.focused()) and self.desktop.close(w.id) and "Listo"
     def _close_dialog(self):
         if not (w := self.desktop.focused()): return None
         before = self.desktop.opener(w); done = self.desktop.close(w.id); time.sleep(.3)
