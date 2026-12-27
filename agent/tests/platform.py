@@ -101,11 +101,11 @@ class Test:
     def key(self, code): self.hands.enviar(op="simular", n=code)
     def dropdown(self, bar, folder):
         """With the mouse: the pointer, the button that appears under it, a new key, an animation, and the cross."""
-        other = next(c for c, name in here.shortcut_keys.items() if name == "F8"); saved = Choices.load
+        other = next(c for c, name in here.shortcut_keys.items() if name == "F8"); saved = Choices.load; letter = next(c for c in range(1, 50) if c not in here.shortcut_keys and c != here.stop_key)
         def click(x, y): out = self.screen.out; self.hands(op="clic", x=out.x + out.width / 2 + x, y=bar.box(self.screen)[1] + y)
         bar.rest(); wait(lambda: 0 < bar.size[0] < 60, 3); click(0, 14); self.check("the button of the panel appears under the pointer", wait(lambda: bar.size == (46, 56), 3), str(bar.size))
         click(0, 42); self.check("the panel unfolds", wait(lambda: bar.size[0] > 400, 3), str(bar.size)); time.sleep(1.2); folder and self.shot(f"{folder}/dropdown.png")
-        click(150, 100); time.sleep(.4); self.key(here.stop_key + 1); time.sleep(.3); folder and self.shot(f"{folder}/catching.png"); self.check("a key that writes is refused", saved().talk == here.talk_key)
+        click(150, 100); time.sleep(.4); self.key(letter); time.sleep(.3); folder and self.shot(f"{folder}/catching.png"); self.check("a key that writes is refused", saved().talk == here.talk_key)
         self.key(other); self.check("the new talk key is kept", wait(lambda: saved().talk == other, 2), str(saved())); self.talks.clear(); self.key(other); self.check("the new talk key works at once", wait(lambda: [t["si"] for t in self.talks] == [True, False], 2), str(self.talks))
         click(-94, 400); self.check("the animation is kept for the next time", wait(lambda: saved().look == "trail", 2), saved().look)
         time.sleep(.3); folder and self.shot(f"{folder}/chosen.png"); click(171, 32); self.check("the panel folds to the pointer", wait(lambda: bar.size == (46, 28), 3), str(bar.size)); time.sleep(.6); folder and self.shot(f"{folder}/folded.png")
