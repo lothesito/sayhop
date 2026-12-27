@@ -30,7 +30,7 @@ func New() (Host, error) {
 		return nil, err
 	}
 	in := wayland.NewInput()
-	in.StepDelay = 2 * time.Millisecond
+	in.Jump = true
 	return &linux{in, f}, nil
 }
 

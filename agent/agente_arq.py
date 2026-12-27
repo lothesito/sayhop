@@ -142,7 +142,7 @@ class Arq(A.Agente):
             j = json.loads(l[6:]); u = (j.get("usage") or {}).get("cost") or 0
             with s.gl: s.gasto += u
             b += ((j.get("choices") or [{}])[0].get("delta") or {}).get("content") or ""
-            while "\n" in b: x, b = b.split("\n", 1); yield x.strip()
+            while (x := re.match(r"(\s*escribe \[\d+\] «[^»]*»[^\n]*|(?!\s*escribe \[\d+\] «[^»]*$)[^\n]*)\n", b)): b = b[x.end():]; yield x[1].strip()  # un texto puede tener varias líneas
         if b.strip(): yield b.strip()
     # --- íconos sin nombre: signos por forma; el resto, un modelo que ve
     def _pregunta_icono(s, r):
@@ -213,7 +213,7 @@ class Arq(A.Agente):
                 if p.startswith("ignora"): return "ignorado"
                 if p.startswith("espera"): return "espera el resto de la frase"
                 if p.startswith(("no esta", "pregunta")): return ("no está: " if p.startswith("no") else "pregunta: ") + linea.split(":", 1)[-1].strip()
-                m = re.match(r"(clic|escribe)\s*\[(\d+)\]\s*(?:«(.*?)»(?=\s*(?:de\b|[x×(]|$)))?\s*(?:(?:.*?\s)?[x×]\s?(\d+)\b)?", linea, re.I)
+                m = re.match(r"(clic|escribe)\s*\[(\d+)\]\s*(?:«((?s:.*?))»(?=\s*(?:de\b|[x×(]|$)))?\s*(?:(?:.*?\s)?[x×]\s?(\d+)\b)?", linea, re.I)
                 if not m: continue
                 clic = m[1].lower() == "clic"; i = int(m[2]); reg = dict(sub=linea, id=i, estado="ok", pensar_ms=round(1000 * (time.perf_counter() - t))); s.log.append(reg)
                 if i not in viejos: s.notas.append(f"[{i}] no existe"); reg["estado"] = "no existe"; duda = True; break
