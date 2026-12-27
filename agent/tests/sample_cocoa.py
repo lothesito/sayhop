@@ -7,7 +7,7 @@ import objc
 
 class Sample(K.NSObject):
     def applicationDidFinishLaunching_(self, _):
-        self.n = 0; self.win = K.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(((300, 300), (420, 320)), K.NSWindowStyleMaskTitled | K.NSWindowStyleMaskClosable, K.NSBackingStoreBuffered, False)
+        self.n = 0; self.win = K.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(((300, 300), (420, 320)), K.NSWindowStyleMaskTitled | K.NSWindowStyleMaskClosable | K.NSWindowStyleMaskResizable, K.NSBackingStoreBuffered, False)
         self.win.setTitle_(sys.argv[1]); self.count = K.NSTextField.labelWithString_("Cuenta: 0"); entry = K.NSTextField.alloc().initWithFrame_(((20, 60), (300, 24))); entry.setAccessibilityLabel_("Nombre")
         color = K.NSPopUpButton.alloc().initWithFrame_pullsDown_(((20, 20), (160, 26)), False); color.addItemsWithTitles_(["Rojo", "Verde"]); color.setAccessibilityLabel_("Color")
         button = K.NSButton.buttonWithTitle_target_action_("Contar", self, b"add:"); check = K.NSButton.checkboxWithTitle_target_action_("Acepto", None, None)
