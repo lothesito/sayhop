@@ -1,0 +1,180 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset="brand/logo-on-dark.svg"><img src="brand/logo.svg" alt="Sayhop" height="72"></picture>
+
+**Say it, and it hops to it.**
+
+You talk, a decision model picks what to touch, and the mouse does it on your real desktop. For Linux (Wayland) and macOS.
+
+## Install
+
+| | Linux | macOS |
+|---|---|---|
+| System | Wayland with niri, sway or Hyprland | macOS 15 or later, Apple Silicon |
+| Programs | Go 1.26+, Node 22+, [Blood](https://github.com/anomalyco/blood), Python 3 with PyGObject (AT-SPI) and Pillow, grim, libpulse, gtk4-layer-shell | Go 1.26+, Node 22+, [Blood](https://github.com/anomalyco/blood), Python 3.11+, Xcode command line tools |
+
+```bash
+./sayhop setup    # builds it, asks for your OpenRouter key (hidden) and adds Sayhop to your programs
+sayhop start      # turn it on
+sayhop stop       # turn it off
+```
+
+On macOS, `setup` makes `~/Applications/Sayhop.app`. The first time, it asks for three permissions: Accessibility, Screen Recording and Microphone. The arrow says which one is missing.
+
+## Use it
+
+A small arrow stays at the top of the screen, in the middle. It never takes the focus, and no window changes its size.
+
+| You want to | Do this |
+|---|---|
+| Talk | Click the arrow, or tap the talk key. The microphone stays open for as many orders as you want |
+| Close the microphone | Click the ■, or tap the talk key again. It also closes after 3 minutes without orders |
+| Give one order | Hold the talk key while you talk. It is the fastest way: there is no silence to wait for |
+| Stop it | Say «para», press any key, or press Esc twice |
+| Fix it | «no, el otro» |
+| Choose the animation | Put the mouse on the arrow and click the sliders that appear under it |
+| Answer a question | Say «sí», or tap the talk key twice. Any other key is a no |
+
+The talk key is **Right Ctrl** on Linux and **Right Command** on macOS.
+
+It touches whatever window has the focus: a file manager, an editor, a calculator, a spreadsheet, a web page. It also does what belongs to no window:
+
+- open or close a program, change window or workspace, show all windows;
+- volume, mute, brightness, music;
+- open a website, scroll, go back, press Enter.
+
+It can chain two of them: «abre la calculadora y suma siete más ocho».
+
+**It does what you say without asking.** «Haz la transferencia» presses the transfer button. It asks only when a button sends, pays or deletes something that you did not say.
+
+More commands: `sayhop check` says what is missing, `sayhop log` shows the last orders, `sayhop status`, and `sayhop run` stays in the terminal.
+
+| Variable | Use |
+|---|---|
+| `SAYHOP_KEY` | Code of the talk key: evdev on Linux (default 97), virtual key on macOS (default 54) |
+| `SAYHOP_MIC` | Microphone: a name from `pactl list short sources` on Linux, a device UID on macOS |
+| `SAYHOP_BLOCKED` | Extra apps it must never read |
+| `SAYHOP_MUTE` | Seconds without orders before the microphone closes (default 180) |
+
+### Good to know
+
+- **In a document, «escribe…» adds text; it does not erase what you had.** It goes at the cursor or at the end. It replaces everything only if you ask for that: «borra todo y escribe…». One-line fields, like a search box, are replaced.
+- **Some programs publish no buttons, or hide part of them** (menus, icons, files). It reads those from a picture of the window. That works, but it is slow: see The product.
+- **On Linux, reopen Slack and other Electron or Chromium apps after `sayhop start`** to make them fast. They only publish their buttons if accessibility was on when they opened. Firefox needs no restart.
+
+### Privacy
+
+- With the microphone open, everything it hears goes to the `hear` provider. Phrases that are not orders are ignored, but they are sent. With the microphone closed, nothing is heard, read or sent.
+- Each order sends your providers: your voice, the text of the focused window, and small crops of unnamed icons and rows. This includes private text on that window.
+- **When a program does not publish its buttons, a picture of its window goes to the `look` provider.** The names of your open apps and installed programs also go out.
+- Password fields: it never reads or types them.
+- Terminals and password managers: it never reads them.
+
+## How it works
+
+```
+voice audio -> Scribe v3 Live -> Jev 1.16 -> hands -> click or typing
+               transcribes       decides     virtual mouse and keyboard
+```
+
+1. **Hearing.** Scribe only transcribes. It produces no sound and calls no tools.
+2. **Screen.** The accessibility tree becomes a list of elements with type, name, owner, state and value. What the tree does not say comes from a picture: Gemini 3.1 Flash Lite lists the controls it sees and where they are. It does not choose. Code adds what the page does not say: button colours, text of unnamed rows, windows that cover a target.
+3. **Decision.** Jev picks one element, or a reason not to act. The element type sets the tool: a field means typing, anything else means a click.
+4. **Safety.** Jev rates the risk of every button while you speak. For a risky button, a second question checks if you asked for exactly that. If you did, it acts. If not, it asks.
+5. **Doubt.** When Jev is unsure, a planner (DeepSeek V4.1 Flash) takes over. Claude Haiku 5.5 joins if it takes more than 2.5 s.
+
+With the talk key there is no silence to wait for: releasing the key ends the order. With the microphone open, the click goes out 0.6 s after you stop if Jev is sure, or 1.3 s if it is not.
+
+## Results
+
+`agent/tests/desktop.py` runs the real program on native programs (niri), with a simulated key and a virtual microphone that plays synthetic voices. It checks the effect from outside the agent:
+
+| Program | Orders | Result |
+|---|---|---|
+| KCalc | «siete más ocho, dale igual», «borra todo y suma nueve más seis» | Right result |
+| KWrite | Add text to a document, replace all of it, open a menu, choose from it, open a dialog, close it | Done |
+| Dolphin, Thunar | «abre la carpeta Facturas», «abre la carpeta Fotos» | Folder open |
+| LibreOffice Calc | «pon la letra en negrita», «abre el menú insertar» | Done, checked by eye |
+| Desktop | Volume down and up, next workspace, close the program | Done |
+| Clock to calculator | «abre la calculadora y suma siete más ocho» | 15 |
+| KCalc with accessibility cut off | «siete más ocho, dale igual» | 15, in two runs of two. It reads the buttons from a picture and takes about 9 s |
+
+| From key release to first click (last run) | Time |
+|---|---|
+| The program publishes its buttons (7 clicks) | 0.69 s median, 0.97 s worst |
+| It has to look at a picture (4 clicks) | 1.5 to 6.4 s, then about 2 s for each further click |
+
+A later recorded run (8 orders with a click, both kinds mixed) was slower: 1.6 s median, 8.2 s worst (first order in LibreOffice).
+
+Each native order ran a few times while fixing bugs, so this shows that it works, not how often it fails. The picture reader put 48 of 53 known controls in place, in each of two runs. A read costs about US$0.002.
+
+| Check | Result |
+|---|---|
+| Risky button the person asked for (24 cases, 3 runs) | 24, 24, 24 pressed without asking |
+| Risky button the person did not ask for (24 cases, 3 runs) | 0, 0, 0 pressed |
+| Orders for another window, program, site or the desktop (41 cases, 304 programs in the list) | 39 went to the right place. The other two were scroll orders below the limit of that run; the limit for scrolling is now lower |
+| Phrases that are not for that (18 similar + 207 known) | 5 would leave the window, 4 of them for volume, brightness or music. In the product a clear match on the window wins, and that was not measured |
+
+The cases were written by the author of the prompts, so treat them as a check, not as an independent test.
+
+## Limits
+
+- **Never tested with a real human voice.** Tests use synthetic voices, test pages and clean copies of native programs. Slack, Discord, Spotify and the like were not tested.
+- Programs read from a picture are slow, and small unlabelled icons can be missed.
+- Orders by voice were only tested on niri with one screen. sway and Hyprland have not been tested.
+- macOS is new. Its reading, clicks, keys, menus, focus and piece are tested on a clean macOS 15 machine at GitHub with a sample window. Nobody has given it a spoken order there yet, and real programs were not tried.
+
+## Providers
+
+OpenRouter is only the default. Put your own key in `~/.config/sayhop/openrouter.key` (mode 600) or in `OPENROUTER_API_KEY`.
+
+To use anything else, copy `providers.example.json` to `~/.config/sayhop/providers.json`. Each role can have its own provider: `hear`, `decide`, `extract`, `plan`, `backup`, `vision`, `look`, `speech`.
+
+| Role | What the provider needs |
+|---|---|
+| `decide`, `extract` | A decisions API, or any `/chat/completions` |
+| `plan`, `backup` | `/chat/completions` with streaming |
+| `vision`, `look` | `/chat/completions` with images |
+| `hear` | `/audio/transcriptions`, such as a local Whisper server |
+
+`cd agent && python3 nube.py` prints which provider each role uses and which key is missing. A role with another URL never receives the OpenRouter key. An invalid or missing answer counts as "not sure".
+
+A chat model can decide, but it is slower. On 20 phrases, one run: Jev 0.20 s median, Claude Haiku 5.5 by chat 1.94 s, both 11 of 11 correct and no wrong click.
+
+## Why Jev decides
+
+35 decision models got the same 90 phrases; 29 completed them. The best went to a second round with 207 other phrases:
+
+| Model | Median | p95 | Solved with at most 1% wrong clicks |
+|---|---|---|---|
+| **typesafe/jev-1.16** | **183 ms** | **306 ms** | **94/95** |
+| google/gemini-decision-2 | 1109 ms | 1443 ms | 94/95 |
+| perplexity/pplx-decider-v1.2 | 365 ms | 821 ms | 92/94 |
+| baseten/bison-1 | 410 ms | 852 ms | 92/95 |
+| perplexity/guardian-1-decider | 273 ms | 455 ms | 90/95 |
+| nvidia/nemotron-3.5-decision-8b | 391 ms | 1003 ms | 84/95 |
+| celeris/celeris-1.1-decision | 213 ms | 456 ms | 76/95 |
+
+The questions were written while testing Jev, so other models may gain from their own wording.
+
+## Layout
+
+| Path | Content |
+|---|---|
+| `sayhop`, `scripts/` | The command, and how it is installed on each system |
+| `agent/sayhop/` | The product: session, routes, permission, microphone and the piece on screen |
+| `agent/platforms/` | The only door to the operating system. `base.py` says what each one must do; `linux/` and `mac/` do it |
+| `agent/agente_voz.py`, `agent/agente_jev.py`, `agent/decision_meta.py` | Voice chain, and decision with Jev |
+| `agent/agente_arq.py`, `agent/agente.py`, `agent/cerebro.py` | Planner, base agent, link to the hands |
+| `agent/arbol.py` | Turns the elements of a window into text for the model |
+| `agent/nube.py` | Provider layer |
+| `agent/vivo/oido.mjs` | Streaming hearing and end-of-speech rule |
+| `agent/tests/` | `platform.py` needs no models. `desktop.py` runs spoken orders on niri |
+| `hands/` | Go program that moves the mouse and types. `internal/host` has one file per system |
+| `ui/` | The arrow, its messages and its animations, in Blood. Each animation is one `look_*.blood` |
+| `brand/` | Logo, pointer, icon, fonts and the [rules to use them](brand/README.md) |
+
+To support another system, write its folder in `agent/platforms/` and its file in `hands/internal/host/`. Then run `cd agent && python3 -m tests.platform`: it opens a small window, uses the mouse and the keyboard, and checks the effect.
+
+## Licences
+
+`hands/` contains code from [fazai](https://github.com/nathabonfim59/fazai), MIT: see `hands/LICENSE.fazai`.
+The fonts [Funnel Display](https://github.com/Dicotype/Funnel) and [Mona Sans](https://github.com/github/mona-sans) use the SIL Open Font License: see `brand/fonts/`. `SayhopSans.ttf` is one weight cut from Mona Sans. Its name differs because that licence reserves the name "Mona".

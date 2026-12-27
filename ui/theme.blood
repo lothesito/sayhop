@@ -1,0 +1,31 @@
+/// The colours and the letter of Sayhop. The rules are in ../brand/README.md.
+namespace sayhop_ui
+
+const NIGHT: u32 = 0x17171b
+const NIGHT_HOVER: u32 = 0x2c2c33
+const GRAPHITE: u32 = 0x3a3a42
+const WHITE: u32 = 0xf7f7f8
+const APRICOT: u32 = 0xffb37a
+const ROSE: u32 = 0xff7d9b
+const LILAC: u32 = 0xa98bff
+const MINT: u32 = 0x7ee2a8
+const AMBER: u32 = 0xffd27a
+
+const LETTER_PT: f32 = 13.5
+/// Mona Sans, when its file is there. Without it, the sans of the system.
+const OWN_SANS: u8 = 16
+
+fn letter_face(own: bool) -> u8 { if own { OWN_SANS } else { ui.FACE_MEDIUM } }
+
+fn hex(v: u32, a: f32) -> ui.Color { ui.Color.from_rgb(v, a) }
+
+fn part(a: u32, b: u32, t: f32, by: u32) -> u32 {
+    let x = ((a >> by) & 255).to_f32()
+    let y = ((b >> by) & 255).to_f32()
+    (x + (y - x) * t + 0.5).to_u32() << by
+}
+fn mix(a: u32, b: u32, t: f32) -> ui.Color { ui.Color.from_rgb(part(a, b, t, 16) | part(a, b, t, 8) | part(a, b, t, 0), 1.0) }
+/// Between two colours, 0 to 1.
+fn blend(a: ui.Color, b: ui.Color, t: f32) -> ui.Color { ui.Color { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: a.a + (b.a - a.a) * t } }
+/// The colour of the sunset at `t`, from the tip of the pointer (0) to its tail (1).
+fn sunset(t: f32) -> ui.Color { if t < 0.5 { mix(APRICOT, ROSE, t * 2.0) } else { mix(ROSE, LILAC, t * 2.0 - 1.0) } }

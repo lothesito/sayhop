@@ -1,0 +1,36 @@
+// Package host is the door to the operating system: it moves the pointer, types, tells which window has the focus and watches what the
+// person presses. Each system has its own file.
+package host
+
+import (
+	"context"
+	"time"
+
+	"sayhop/hands/internal/desktop"
+)
+
+// NoWindow is the focus when no window has it.
+const NoWindow = -1
+
+type Host interface {
+	// Focused is the identifier of the window that has the focus, the same one that the agent uses.
+	Focused() (int, error)
+	Click(ctx context.Context, p desktop.Point, count int) error
+	// Clicked tells if the last Click was delivered, even if something interrupted what came after.
+	Clicked() bool
+	Keys(ctx context.Context, keys []string) error
+	SelectAll(ctx context.Context) error
+	GoToEnd(ctx context.Context) error
+	// Type writes in the field that has the focus. The first value tells if the text went in one piece.
+	Type(ctx context.Context, text string) (bool, error)
+	Scroll(ctx context.Context, p desktop.Point, lines int) error
+	// ReleaseAll lets go of every key and button.
+	ReleaseAll() error
+	Close()
+}
+
+// Info is what changes between systems and the rest needs to know.
+type Info struct {
+	Esc, Allow int           // key codes
+	FocusEvery time.Duration // how often it is reasonable to ask for the focus
+}

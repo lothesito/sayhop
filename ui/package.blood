@@ -1,0 +1,6 @@
+Package {
+    name: "sayhop_ui"
+    version: "0.1.0"
+    entry: "sayhop_ui.main"
+    deps: [Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }, Dep { name: "motion", source: .Blood }]
+}

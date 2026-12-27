@@ -1,0 +1,26 @@
+/// The animations a person can choose. Each one draws in a file of its own, look_*.blood, and reads only `Voice`.
+namespace sayhop_ui
+
+@derive(Copy, Eq) pub enum Look { Horizon, Glass, Trail, Swarm }
+
+const LOOKS: [Look; 4] = [.Horizon, .Glass, .Trail, .Swarm]
+
+/// The word that travels to and from the agent.
+fn look_word(l: Look) -> str { match l { .Horizon => "horizon", .Glass => "glass", .Trail => "trail", .Swarm => "swarm" } }
+fn look_name(l: Look) -> str { match l { .Horizon => "Horizonte", .Glass => "Vidrio", .Trail => "Estela", .Swarm => "Enjambre" } }
+fn look_from(word: str) -> Look {
+    for l in LOOKS { if look_word(l) == word { return l } }
+    .Horizon
+}
+/// The room for the drawing, before the words.
+fn mark_width(l: Look) -> f32 { match l { .Horizon => 26.0, .Glass => 32.0, .Trail => 70.0, .Swarm => 34.0 } }
+
+/// Draws on the whole pill, behind the words. `x` is where the mark starts.
+fn paint_look(mut c: ui.canvas.Ctx, l: Look, o: Voice, w: f32, h: f32, x: f32) {
+    match l {
+        .Horizon => horizon(mut c, o, w, h, x),
+        .Glass => glass(mut c, o, x + mark_width(l) / 2.0, h / 2.0),
+        .Trail => trail(mut c, o, x, h / 2.0),
+        .Swarm => swarm(mut c, o, x + mark_width(l) / 2.0, h / 2.0),
+    }
+}

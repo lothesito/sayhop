@@ -1,0 +1,25 @@
+/// The mouse pointer of the logo. It always points up and to the left.
+namespace sayhop_ui
+
+/// The pointer is filled with rays that leave from its tip, cut in rings of one colour each: smooth edges and soft corners without an image.
+fn pointer(mut c: ui.canvas.Ctx, x: f32, y: f32, k: f32) { pointer_in(mut c, x, y, k, 0, 1.0) }
+
+/// The same, in one flat colour (`flat`, 0 for the sunset), and in mint when `own` goes down to 0.
+fn pointer_in(mut c: ui.canvas.Ctx, x: f32, y: f32, k: f32, flat: u32, own: f32) {
+    let rings: u64 = 8
+    let rays: u64 = 9
+    for ring in 0..rings {
+        let from = ring.to_f32() / rings.to_f32()
+        let to = (ring + 1).to_f32() / rings.to_f32()
+        for ray in 0..rays {
+            let t = ray.to_f32() / (rays - 1).to_f32()
+            let far = 14.0 + (7.6 - 14.0) * t  // the end of this ray, between a corner and the notch
+            let near = 5.2 + (7.6 - 5.2) * t
+            let u = (from + to) / 2.0 * (far + near) / 20.5
+            let ink = ui.canvas.StrokeStyle { ink: blend(hex(MINT, 1.0), if flat > 0 { hex(flat, 1.0) } else { sunset(if u > 1.0 { 1.0 } else { u }) }, own), width: 3.4 * k, caps: 3 }
+            c.line(ui.canvas.Pt.new(x + far * from * k, y + near * from * k), ui.canvas.Pt.new(x + far * to * k, y + near * to * k), ink)
+            if ray < rays - 1 { c.line(ui.canvas.Pt.new(x + near * from * k, y + far * from * k), ui.canvas.Pt.new(x + near * to * k, y + far * to * k), ink) }
+        }
+    }
+}
+fn dot(mut c: ui.canvas.Ctx, x: f32, y: f32, wide: f32, ink: ui.Color) { c.line(ui.canvas.Pt.new(x, y), ui.canvas.Pt.new(x + 0.01, y), ui.canvas.StrokeStyle { ink, width: wide, caps: 3 }) }

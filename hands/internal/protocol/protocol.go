@@ -1,0 +1,52 @@
+// Package protocol is the conversation with the agent: one JSON object per line, orders on stdin and answers on stdout.
+package protocol
+
+import (
+	"bufio"
+	"encoding/json"
+	"io"
+	"sync"
+)
+
+// Order is what the agent asks for. Op is one of: ventana, soltar, permiso, clic, texto, tecla, scroll, parar, simular.
+type Order struct {
+	Op      string
+	ID, N   int
+	X, Y    float64
+	Dy      int
+	S       string   // text to write, or «abajo» and «arriba» to simulate the talk key
+	Limpiar bool     // replace what the field has
+	Fin     bool     // write after what the field has
+	Aqui    bool     // write at the cursor, without clicking
+	Teclas  []string // keys pressed together
+	Seg     float64  // how long to wait for permission
+}
+
+// Fields is one line for the agent.
+type Fields map[string]any
+
+// Out writes lines. Several goroutines may use it.
+type Out struct {
+	mu  sync.Mutex
+	enc *json.Encoder
+}
+
+func NewOut(w io.Writer) *Out { return &Out{enc: json.NewEncoder(w)} }
+
+func (o *Out) Send(f Fields) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	_ = o.enc.Encode(f)
+}
+
+// Read calls each with every order until the input ends. Lines that are not orders are skipped.
+func Read(r io.Reader, each func(Order)) {
+	sc := bufio.NewScanner(r)
+	sc.Buffer(nil, 1<<20)
+	for sc.Scan() {
+		var o Order
+		if json.Unmarshal(sc.Bytes(), &o) == nil {
+			each(o)
+		}
+	}
+}

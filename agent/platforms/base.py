@@ -1,0 +1,157 @@
+"""What Sayhop needs from an operating system. Each system implements this once; the rest of the program only knows these names."""
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from typing import Any, Callable, Container, Iterable, Iterator, Optional
+
+Box = tuple[float, float, float, float]  # x, y, width, height
+
+
+class Gone(Exception):
+    """An element or its program stopped answering, usually because the screen changed."""
+
+
+class NotPublished(Exception):
+    """The program does not publish its elements."""
+
+
+@dataclass(frozen=True)
+class Window:
+    id: int
+    app: str  # stable identifier of the program
+    name: str  # what a person calls the program
+    title: str
+    pid: int
+    size: tuple[int, int]
+    order: int = 0  # grows with each window that opens
+    focused_at: float = 0  # grows each time a window takes the focus
+    raw: Any = field(default=None, compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class Output:
+    """One monitor, in the coordinates of the desktop."""
+    name: str
+    x: float
+    y: float
+    width: float
+    height: float
+    scale: float = 1.0
+
+
+@dataclass(frozen=True)
+class Program:
+    name: str
+    about: str
+    app: str  # matches Window.app when it is open
+    launch: Callable[[], bool] = field(compare=False, repr=False)
+
+
+class Node:
+    """One element of a window. Roles use the AT-SPI names ("button", "check box", "entry"…) on every system.
+
+    States: active, checked, editable, focused, multi_line, pressed, selected, sensitive (it can be used), showing."""
+    __slots__ = ()
+    role = ""
+    name = ""
+    floats = False  # drawn outside the window and over everything, like the menus of macOS
+
+    def states(self) -> Container[str]: return ()
+    def attributes(self) -> dict[str, str]: return {}
+    def count(self) -> int: return 0
+    def children(self) -> Iterable[Node]: return ()
+    def parent(self) -> Optional[Node]: return None
+    def box(self) -> Optional[Box]:
+        """From the corner of the window, in the units of the program."""
+        return None
+    def at(self, x: float, y: float) -> Optional[Node]: return None
+    def reveal(self) -> None:
+        """Scrolls until the element is visible."""
+    def text(self, end: int = -1) -> str: raise Gone("no text")
+    def caret(self) -> int: raise Gone("no text")
+    def clickable(self) -> bool: return False
+    def cells(self) -> Iterable[Node]:
+        """The written cells on screen, when this is a table too big to list."""
+        return ()
+    def refresh(self, deep: bool = True) -> None:
+        """Forgets what was read before."""
+
+
+@dataclass
+class Frame:
+    """The root of a window, and how to read it."""
+    node: Node
+    pixels: bool = False  # answers in pixels, not in points
+    lazy: bool = False  # builds its tree only after somebody asks
+
+
+class Desktop(ABC):
+    """Windows, monitors and pictures."""
+    bar_in_pictures = True  # our own piece shows in the pictures of a window
+
+    @abstractmethod
+    def focused(self) -> Optional[Window]: ...
+    @abstractmethod
+    def windows(self) -> list[Window]: ...
+    @abstractmethod
+    def focus(self, id: int) -> bool: ...
+    @abstractmethod
+    def close(self, id: int) -> bool: ...
+    @abstractmethod
+    def output(self) -> Output:
+        """The monitor that has the focus."""
+    @abstractmethod
+    def free_area(self, out: Output) -> Box:
+        """What panels leave free, from the corner of the monitor. May be slow."""
+    @abstractmethod
+    def corner(self, win: Window, area: Box, out: Output) -> tuple[float, float]:
+        """Top left corner of the window, from the corner of the monitor."""
+    @abstractmethod
+    def layout(self, win: Window) -> Any:
+        """A value that changes when something moves or resizes the window."""
+    @abstractmethod
+    def picture(self, win: Window, box: Box):
+        """The window as an RGB picture. `box` is its place on the desktop."""
+
+    def settled(self, win: Window) -> Window:
+        """Waits until the window stops sliding into place."""
+        return win
+    def find(self, id: int) -> Optional[Window]: return next((w for w in self.windows() if w.id == id), None)
+    def opener(self, win: Window) -> Optional[Window]:
+        """The window of the same program that was there before this one: `win` is probably its dialog."""
+        return max((w for w in self.windows() if w.pid == win.pid and w.order < win.order), key=lambda w: w.order, default=None)
+
+
+class Platform(ABC):
+    name = ""
+    talk_key = 0  # code of the key that people hold to talk
+    talk_key_name = ""
+    back_keys: list[str] = []  # previous page in a browser
+    private_apps: tuple[str, ...] = ()  # they show passwords or run what you type
+    desktop: Desktop
+
+    @abstractmethod
+    def frame(self, win: Window) -> Frame:
+        """The elements of a window. Raises NotPublished."""
+    @abstractmethod
+    def frame_by_title(self, title: str) -> Frame: ...
+    @abstractmethod
+    def accessibility(self, on: Optional[bool] = None) -> bool:
+        """Reads or sets the switch that makes programs publish their elements."""
+    @abstractmethod
+    def actions(self) -> dict[str, Callable[[], str | bool | None]]:
+        """What this computer can do by itself. Each action answers what to tell the person, or something false."""
+    @abstractmethod
+    def programs(self) -> list[Program]: ...
+    @abstractmethod
+    def open_url(self, url: str) -> None: ...
+    @abstractmethod
+    def recorder(self, hands: str, microphone: str = "") -> list[str]:
+        """Command that writes the microphone to stdout: raw, 16 bits, 24 kHz, mono."""
+    def missing_permissions(self, hands: str, ask: bool = False) -> list[str]:
+        """Names of what the person still has to allow in the settings of the system. With `ask`, the system shows its own questions."""
+        return []
+    @abstractmethod
+    def checks(self, hands: str) -> Iterator[tuple[bool, str, str]]:
+        """(is it fine, what, how to fix it)"""

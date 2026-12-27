@@ -1,0 +1,90 @@
+"""Spoken orders on native programs, on your real desktop: simulated key, virtual microphone. The effect is checked from outside the agent.
+Usage, on niri: python3 -m tests.desktop [kcalc kwrite dolphin blind]   blind = a program that publishes nothing, read only from its picture.
+OPEN=1 leaves the microphone open for all the orders instead of holding the key for each one.
+Make the audio first: python3 vivo/voces.py frases/desktop.json"""
+import json, os, queue, re, shutil, signal, subprocess, sys, tempfile, threading, time
+A = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0] = [A]
+from cerebro import Manos
+from platforms.base import Gone
+from platforms.linux import atspi
+from platforms.linux.niri import action, query as niri
+from platforms.linux.system import volume
+from tests.voice import pcm
+TMP = tempfile.mkdtemp(prefix="sayhop-desk-"); F = TMP + "/prueba"; [os.makedirs(F + "/" + d) for d in ("Facturas", "Fotos")]; open(F + "/notas.txt", "w").write("Lista de prueba\n"); PIC = os.environ.get("PICS"); OPEN = os.environ.get("OPEN"); SINK = f"sayhop_test_{os.getpid()}"
+XDG = {f"XDG_{k}_HOME": f"{TMP}/{k.lower()}" for k in ("CONFIG", "DATA", "STATE", "CACHE")}; ENV = {k: v for k, v in os.environ.items() if k != "NO_AT_BRIDGE"} | XDG
+START = {x["id"] for x in niri("windows")}; mine = lambda app: sum(x["app_id"] == app and x["id"] not in START for x in niri("windows"))  # never counts or closes your own windows
+title = lambda w: next((x["title"] or "" for x in niri("windows") if x["id"] == w["id"]), "")
+def texts(w):
+    """What the program itself says it shows."""
+    L = []
+    def go(o, n=0):
+        try: v = o.text().strip()[-400:]  # a calculator pads its result with thousands of spaces
+        except Gone: v = ""
+        L.append(f"{o.name} {v}")
+        for c in (list(o.children())[:200] if n < 25 else ()): go(c, n + 1)
+    for a in atspi.programs():
+        if a.pid() == w["pid"]: a.refresh(); go(a)
+    return " | ".join(L)
+def moved(w):
+    """The next workspace has the focus. Then it goes back to the test window."""
+    a = next(x["workspace_id"] for x in niri("windows") if x["id"] == w["id"]); ok = not next(x["is_focused"] for x in niri("workspaces") if x["id"] == a); action("focus-window", "--id", str(w["id"])); return ok
+CASES = dict(kcalc=(["kcalc"], {}, [("siete más ocho, dale igual", lambda w: "15" in texts(w)), ("borra todo y suma nueve más seis", lambda w: "15" in texts(w) or "9+6" in texts(w).replace(" ", ""))]),
+    kwrite=(["kwrite", F + "/notas.txt"], {}, [("abre el menú archivo", None), ("nuevo", lambda w: "notas" not in title(w) or mine("org.kde.kwrite") == 2)]),
+    write=(["kwrite", F + "/notas.txt"], {}, [("escribe comprar pan y leche", lambda w: "lista de prueba comprar pan y leche" in " ".join(texts(w).lower().split())), ("borra todo y escribe llamar al banco", lambda w: "llamar al banco" in texts(w).lower() and "lista de prueba" not in texts(w).lower())]),
+    dolphin=(["dolphin", "--new-window", F], {}, [("abre la carpeta Facturas", lambda w: title(w).startswith("Facturas"))]),
+    dialog=(["kwrite", F + "/notas.txt"], {}, [("abre el menú preferencias", None), ("configurar atajos de teclado", lambda w: mine("org.kde.kwrite") == 2), ("cierra esa ventanita", lambda w: mine("org.kde.kwrite") == 1 and bool(title(w)))]),
+    menu=(["kwrite", F + "/notas.txt"], {}, [("abre el menú preferencias y dale a configurar atajos de teclado", lambda w: mine("org.kde.kwrite") == 2)]),
+    then=(["kclock"], {}, [("abre la calculadora y suma siete más ocho", lambda w: niri("focused-window")["app_id"] in ("org.kde.kalk", "org.kde.kcalc") and bool(re.search(r"\b15\b", texts(niri("focused-window")))))]),
+    thunar=(["thunar", F], {}, [("abre la carpeta Fotos", lambda w: title(w).startswith("Fotos"))]),
+    calc=(["soffice", f"-env:UserInstallation=file://{TMP}/lo", "--norestore", "--nologo", "--calc"], {}, [("pon la letra en negrita", None), ("abre el menú insertar", None)]),
+    desk=(["kclock"], {}, [("baja el volumen", lambda w: volume() < VOL - .05), ("sube el volumen", lambda w: volume() > VOL - .015), ("ve al espacio de trabajo de abajo", moved), ("cierra este programa", lambda w: not mine("org.kde.kclock"))]),
+    blind=(["kcalc"], dict(AT_SPI_BUS_ADDRESS="unix:path=/nonexistent", QT_ACCESSIBILITY="0"), [("siete más ocho, dale igual", None)]))
+VOL = volume()
+def main(names):
+    before = (niri("focused-window") or {}).get("id"); start = START; mod = subprocess.run(["pactl", "load-module", "module-null-sink", "sink_name=" + SINK], capture_output=True, text=True).stdout.strip(); app = None; ps = []; bad = 0; L = queue.Queue()
+    def cut(*_): signal.signal(signal.SIGTERM, signal.SIG_IGN); sys.exit("cut short")
+    signal.signal(signal.SIGTERM, cut)
+    try:
+        app = subprocess.Popen([sys.executable, "-u", *(os.environ.get("APP") or "-m sayhop").split()], cwd=A, env={**os.environ, "SAYHOP_TEST": "1", "SAYHOP_MIC": SINK + ".monitor"}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        threading.Thread(target=lambda: ([L.put(l.strip()) for l in app.stdout], L.put(None)), daemon=True).start()
+        def until(*starts, t=30):
+            end = time.time() + t
+            while time.time() < end:
+                try: l = L.get(timeout=.2)
+                except queue.Empty: continue
+                if l is None: raise SystemExit("the app closed")
+                if l and "WARN" not in l and "vkAcq" not in l: print("   ", l[:330], flush=True)
+                if l.startswith(starts): return l
+            return "[timeout]"
+        key = lambda s: app.stdin.write(json.dumps(dict(op="simular", s=s)) + "\n"); until("[ok] Sayhop listo")
+        if OPEN: key("abajo"); time.sleep(.1); key("arriba"); time.sleep(.5)
+        for n in names:
+            cmd, env, orders = CASES[n]; old = {w["id"] for w in niri("windows")}; p = subprocess.Popen(cmd, env=ENV | env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); ps.append(p); w = None
+            for _ in range(200):
+                time.sleep(.1); w = next((x for x in niri("windows") if x["id"] not in old), None)
+                if w: break
+            time.sleep(1.2); action("focus-window", "--id", str(w["id"])); time.sleep(.3); size = w["layout"]["window_size"]; print("==", n, w["app_id"], size)
+            if n == "dolphin":  # hide the side panel: it names your disks
+                m = Manos(A + "/sayhop-hands"); m(op="ventana", id=w["id"]); m(op="tecla", teclas=["f9"]); time.sleep(.5); m.p.stdin.close()
+            for i, (f, check) in enumerate(orders):
+                assert niri("focused-window")["id"] not in start, "another window has the focus"
+                OPEN or key("abajo"); time.sleep(.1); subprocess.run(["pacat", "--device=" + SINK, "--raw", "--format=s16le", "--rate=24000", "--channels=1", "--latency-msec=20", pcm(f)]); OPEN or key("arriba")
+                l = until("[ok]", "[stop]", "[ask]"); time.sleep(.4); now = next((x["layout"]["window_size"] for x in niri("windows") if x["id"] == w["id"]), size); now != size and print("     the window changed size:", size, now)
+                if PIC: subprocess.run(["grim", "-s", "0.6", f"{PIC}/{n}-{i}.png"])
+                good = check(w) if check else None; t = time.time()
+                while good is False and time.time() - t < 2: time.sleep(.2); good = check(w)  # a window takes a moment to close
+                bad += good is False; good is False and print("     windows:", [(x["app_id"], x["title"]) for x in niri("windows") if x["id"] not in start]); print("LOOK" if good is None else "GOOD" if good else "BAD ", n, "|", f, flush=True)
+            time.sleep(1.8); action("close-window", "--id", str(w["id"])); time.sleep(.3); os.killpg(p.pid, signal.SIGKILL); p.wait(5)  # it may be asking to save the test file
+    finally:
+        if app: app.send_signal(signal.SIGTERM); app.wait(8)
+        for x in niri("windows"):
+            if x["id"] not in start: action("close-window", "--id", str(x["id"]))  # also what the agent opened
+        for p in ps:
+            try: os.killpg(p.pid, signal.SIGTERM)
+            except ProcessLookupError: pass
+        for _ in range(20):  # little by little: some desktop panels undo a sudden rise to protect your ears
+            if volume() > VOL - .005: break
+            subprocess.run(["wpctl", "set-volume", "-l", str(VOL), "@DEFAULT_AUDIO_SINK@", "5%+"]); time.sleep(.4)
+        subprocess.run(["pactl", "unload-module", mod]); before and action("focus-window", "--id", str(before)); shutil.rmtree(TMP, ignore_errors=True)
+    return bad
+if __name__ == "__main__": sys.exit(main(sys.argv[1:] or list(CASES)))

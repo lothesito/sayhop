@@ -1,0 +1,89 @@
+/// Glass: a pointer with volume that leans and shines with the voice. Its triangles are turned and lit here, one frame at a time.
+namespace sayhop_ui
+
+const RIM: u64 = 16
+const BEVEL: u64 = 3
+/// Where the light comes from.
+const LIGHT: [f32; 3] = [-0.42, -0.62, 0.66]
+
+@derive(Copy) struct Lit { x: f32, y: f32, z: f32, ink: ui.Color }
+
+/// The outline at `i`: a corner of the pointer and the way out from it. Five steps round each tip, one at the notch.
+fn rim_at(i: u64) -> (f32, f32, f32, f32) {
+    if i % RIM == 5 { return (19.0 - 11.2, 10.2 - 11.2, 0.936, 0.351) }
+    let j = i % RIM
+    if j == 10 { return (12.6 - 11.2, 12.6 - 11.2, 0.777, 0.777) }
+    let (x, y, from, to, k): (f32, f32, f32, f32, f32) = if j < 5 { (-6.2, -6.2, 2.79, 5.06, j.to_f32() / 4.0) } else if j < 10 { (7.8, -1.0, -1.22, 1.21, (j - 5).to_f32() / 4.0) } else { (-1.0, 7.8, 0.36, 2.79, (j - 11).to_f32() / 4.0) }
+    let turn = from + (to - from) * k
+    (x, y, std.f32.cos(turn), std.f32.sin(turn))
+}
+
+fn glass(mut c: ui.canvas.Ctx, o: Voice, x: f32, y: f32) {
+    let f = o.clock
+    // the light behind it
+    for i in 0..11 {
+        let wide = 8.0 + i.to_f32() * (2.0 + 0.9 * o.loud)
+        let ink = blend(sunset(0.5 + 0.5 * std.f32.sin(f)), hex(MINT, 1.0), o.done)
+        dot(mut c, x, y, wide, ink.scale_alpha(0.012 + 0.04 * o.loud + 0.018 * o.done))
+    }
+    for i in 0..3 {
+        let k = fract(f * 0.55 + i.to_f32() / 3.0)
+        let ink = blend(sunset(k), hex(MINT, 1.0), o.done)
+        c.ring(ui.canvas.Pt.new(x, y), 8.0 + 11.0 * k, 0.0, motion.TAU, 1.0, ui.canvas.StrokeStyle { ink: ink.scale_alpha((1.0 - k) * (1.0 - k) * o.loud * 0.8), width: 1.0 })
+    }
+    // how it is turned
+    let lean = -0.28 + std.f32.sin(f * 1.7) * (0.1 + 0.5 * o.loud) - o.works * std.f32.cos(f * 2.3) * 0.35
+    let yaw = 0.32 + std.f32.cos(f * 1.35) * (0.14 + 0.55 * o.loud) + o.works * std.f32.sin(f * 2.3) * 0.5 + smooth(0.0, 1.0, o.done) * motion.TAU
+    let size = 0.86 + 0.16 * o.loud
+    let at = (x + o.works * std.f32.sin(f * 2.3) * 2.4, y + o.works * std.f32.cos(f * 2.3) * 1.8)
+    for side in 0..2 {
+        let face: f32 = if side == 0 { 1.0 } else { -1.0 }
+        let cap: [Lit; 4] = [corner(0, BEVEL, face, lean, yaw, size, at, o.done); 4]
+        cap[1] = corner(7, BEVEL, face, lean, yaw, size, at, o.done)
+        cap[2] = corner(10, BEVEL, face, lean, yaw, size, at, o.done)
+        cap[3] = corner(13, BEVEL, face, lean, yaw, size, at, o.done)
+        if facing(cap[0], cap[1], cap[2]) * face > 0.0 {
+            fill(mut c, cap[0], cap[1], cap[2])
+            fill(mut c, cap[0], cap[2], cap[3])
+        }
+        for b in 0..BEVEL {
+            for i in 0..RIM {
+                let p = corner(i, b, face, lean, yaw, size, at, o.done)
+                let q = corner(i + 1, b, face, lean, yaw, size, at, o.done)
+                let r = corner(i + 1, b + 1, face, lean, yaw, size, at, o.done)
+                let s = corner(i, b + 1, face, lean, yaw, size, at, o.done)
+                if facing(p, q, r) * face > 0.0 || facing(p, r, s) * face > 0.0 {
+                    fill(mut c, p, q, r)
+                    fill(mut c, p, r, s)
+                    // a line along it: its edge is smooth, the edge of a triangle is not
+                    c.line(ui.canvas.Pt.new(p.x, p.y), ui.canvas.Pt.new(q.x, q.y), ui.canvas.StrokeStyle { ink: p.ink, width: 1.0, caps: 3 })
+                }
+            }
+        }
+    }
+}
+
+/// One point of the solid: step `b` of the bevel, from the widest edge (0) to the flat face (BEVEL).
+fn corner(i: u64, b: u64, face: f32, lean: f32, yaw: f32, size: f32, at: (f32, f32), done: f32) -> Lit {
+    let (px, py, dx, dy) = rim_at(i)
+    let up = b.to_f32() / BEVEL.to_f32() * motion.TAU / 4.0
+    let out = std.f32.cos(up)
+    let tall = std.f32.sin(up)
+    let (vx, vy, vz) = turned(px + dx * 1.75 * out, py + dy * 1.75 * out, (0.8 + 2.1 * tall) * face, lean, yaw)
+    let (nx, ny, nz) = turned(dx * out, dy * out, tall * face, lean, yaw)
+    let hit = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]
+    let lamp = if hit > 0.0 { hit } else { 0.0 }
+    let own = blend(sunset(clamp((px + 7.0 + py + 7.0) / 23.0)), hex(MINT, 1.0), done)
+    let dark = blend(own, hex(0x3b2160, 1.0), 0.62 * (1.0 - smooth(-0.5, 0.75, hit)))
+    let shine = lamp * lamp * lamp * lamp * lamp * lamp * lamp * lamp
+    Lit { x: at.0 + vx * size, y: at.1 + vy * size, z: vz, ink: blend(dark, hex(0xffffff, 1.0), 0.62 * shine) }
+}
+fn turned(x: f32, y: f32, z: f32, lean: f32, yaw: f32) -> (f32, f32, f32) {
+    let a = x * std.f32.cos(yaw) + z * std.f32.sin(yaw)
+    let b = z * std.f32.cos(yaw) - x * std.f32.sin(yaw)
+    (a, y * std.f32.cos(lean) - b * std.f32.sin(lean), y * std.f32.sin(lean) + b * std.f32.cos(lean))
+}
+fn facing(p: Lit, q: Lit, r: Lit) -> f32 { (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) }
+fn fill(mut c: ui.canvas.Ctx, p: Lit, q: Lit, r: Lit) {
+    c.tri(ui.canvas.Pt.new(p.x, p.y), ui.canvas.Pt.new(q.x, q.y), ui.canvas.Pt.new(r.x, r.y), p.ink, q.ink, r.ink, 56)
+}

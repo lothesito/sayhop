@@ -1,0 +1,79 @@
+"""Windows, monitors and pictures on macOS."""
+import os
+import subprocess
+import tempfile
+
+import AppKit
+import Quartz
+from PIL import Image
+
+from ..base import Desktop, Gone, Output, Window
+from . import ax
+
+MODAL = 8  # level of the dialogs that block their program; normal windows are 0 and floating panels 3
+PIECE = "sayhop-ui"  # our own piece is not a window of the person
+MIN_SIDE = 40  # smaller ones are not windows that a person sees
+
+
+def _listed():
+    """Windows on screen, from front to back."""
+    found = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements, Quartz.kCGNullWindowID) or ()
+    return [w for w in found if 0 <= w["kCGWindowLayer"] <= MODAL and w.get("kCGWindowOwnerName") != PIECE and min(w["kCGWindowBounds"]["Width"], w["kCGWindowBounds"]["Height"]) >= MIN_SIDE]
+
+
+class MacDesktop(Desktop):
+    bar_in_pictures = False  # each window is photographed alone, whatever is over it
+
+    def _window(self, w, depth=0):
+        pid, b = w["kCGWindowOwnerPID"], w["kCGWindowBounds"]; app = AppKit.NSRunningApplication.runningApplicationWithProcessIdentifier_(pid); name = w.get("kCGWindowOwnerName") or ""
+        return Window(w["kCGWindowNumber"], app and app.bundleIdentifier() or name, app and app.localizedName() or name, w.get("kCGWindowName") or "", pid,
+                      (round(b["Width"]), round(b["Height"])), w["kCGWindowNumber"], -depth, (b["X"], b["Y"]))
+    def windows(self): return [self._window(w, i) for i, w in enumerate(_listed())]
+    def focused(self):
+        """The same rule as hands/internal/host/host_darwin.m: both must agree on which window it is."""
+        listed = _listed(); front = next((w for w in listed if w["kCGWindowLayer"] == 0), None)
+        if not front: return None
+        app = ax.application(front["kCGWindowOwnerPID"]); id = front["kCGWindowNumber"]
+        try:
+            if ax.get(app, "AXFrontmost") is False: return None  # the active program has no windows
+            id = ax.window_id(ax.get(app, "AXFocusedWindow")) or id
+        except Gone: pass
+        return next((self._window(w, i) for i, w in enumerate(listed) if w["kCGWindowNumber"] == id), None)
+
+    def _reference(self, id):
+        w = self.find(id)
+        if not w: return None, None
+        app = ax.application(w.pid); return app, next((r for r in ax.get(app, "AXWindows") or () if ax.window_id(r) == id), None)
+    def focus(self, id):
+        app, ref = self._reference(id)
+        if ref is None: return False
+        ax.AS.AXUIElementPerformAction(ref, "AXRaise"); ax.AS.AXUIElementSetAttributeValue(ref, "AXMain", True)
+        return ax.AS.AXUIElementSetAttributeValue(app, "AXFrontmost", True) == 0
+    def close(self, id):
+        ref = self._reference(id)[1]; button = ref is not None and (ax.get(ref, "AXCloseButton") or ax.get(ref, "AXCancelButton"))
+        return bool(button) and ax.AS.AXUIElementPerformAction(button, "AXPress") == 0
+
+    def _screen(self):
+        """The monitor that shows most of the focused window."""
+        screens = list(AppKit.NSScreen.screens()); w = self.focused()
+        if not w: return screens[0]
+        def shared(s): o = self._output(s); return max(0, min(o.x + o.width, w.raw[0] + w.size[0]) - max(o.x, w.raw[0])) * max(0, min(o.y + o.height, w.raw[1] + w.size[1]) - max(o.y, w.raw[1]))
+        return max(screens, key=shared)
+    def _output(self, s):
+        """AppKit counts from the bottom of the main monitor; everything else here, from its top."""
+        f = s.frame(); top = AppKit.NSScreen.screens()[0].frame().size.height
+        return Output(str(s.deviceDescription()["NSScreenNumber"]), f.origin.x, top - f.origin.y - f.size.height, f.size.width, f.size.height, s.backingScaleFactor())
+    def output(self): return self._output(self._screen())
+    def free_area(self, out):
+        s = next(s for s in AppKit.NSScreen.screens() if self._output(s) == out); f, v = s.frame(), s.visibleFrame()
+        return v.origin.x - f.origin.x, f.origin.y + f.size.height - v.origin.y - v.size.height, v.size.width, v.size.height
+
+    def corner(self, win, area, out): return win.raw[0] - out.x, win.raw[1] - out.y
+    def layout(self, win): return (w := self.find(win.id)) and (w.raw, w.size)
+    def picture(self, win, box):
+        """Only this window, without what covers it. The file never outlives the call."""
+        fd, path = tempfile.mkstemp(suffix=".png"); os.close(fd)
+        try:
+            subprocess.run(["screencapture", "-x", "-o", "-l", str(win.id), path], check=True, timeout=5)
+            with Image.open(path) as im: return im.convert("RGB")
+        finally: os.unlink(path)

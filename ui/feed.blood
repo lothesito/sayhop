@@ -1,0 +1,32 @@
+/// The words that arrive from the agent: one JSON line per change.
+namespace sayhop_ui
+
+/// `state`: idle, listen, hear, work, ok, stop, ask, or empty to hide everything; "level" only moves the halo.
+/// `sec`: how long an ok, stop or ask stays before `mic` decides between listen and idle.
+@derive(std.Json) pub struct Line { state: str, text: str, sec: f64, mic: bool, level: f64 }
+
+/// Long speech keeps its end: what was just said is what matters.
+fn fitted(text: str, most: u64, tail: bool) -> str {
+    let n: u64 = 0
+    for _ in text.chars() { n += 1 }
+    if n <= most { return text.clone() }
+    if !tail { return "${text[0..offset(text, most)]}…" }
+    let at = offset(text, n - most)
+    "…${text[at..text.len()]}"
+}
+fn offset(text: str, chars: u64) -> u64 {
+    let at: u64 = 0
+    for _ in 0..chars { at += std.text.decode_char(text, at).len }
+    at
+}
+
+fn apply(mut s: State, raw: str, now: u64) {
+    let got = std.json.decode<Line>(raw) catch { _ => return }
+    s.voice.heard = got.level.to_f32()
+    if got.state == "level" { return }
+    s.kind = got.state.clone()
+    if s.kind == "work" || s.kind == "" { s.choosing = false }  // the agent needs to see and touch what is under the panel
+    s.text = fitted(got.text, 64, s.kind == "hear")
+    s.mic = got.mic
+    s.until_ns = if got.sec > 0.0 { now + (got.sec * 1000000000.0).to_u64() } else { 0 }
+}

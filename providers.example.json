@@ -1,0 +1,7 @@
+{
+  "default": {"url": "https://api.example.com/v1", "key_env": "EXAMPLE_API_KEY", "model": "general-model"},
+  "decide": {"model": "fast-model"},
+  "vision": {"model": "vision-model"},
+  "look": {"model": "vision-model"},
+  "hear": {"url": "http://127.0.0.1:8000/v1", "model": "whisper-large-v3"}
+}

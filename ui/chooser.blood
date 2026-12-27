@@ -1,0 +1,54 @@
+/// The panel where a person chooses the animation. Every example moves as if somebody were talking.
+namespace sayhop_ui
+
+const CHOOSER_W: f32 = 422.0
+const CHOOSER_H: f32 = 268.0
+const CARD_W: f32 = 178.0
+const EXAMPLE_W: f32 = 154.0
+
+/// The volume of somebody who says a short order and rests, for the examples.
+fn pretend(o: Voice) -> f32 {
+    let t = fract(o.clock / 5.2)
+    if t > 0.72 { return 0.0 }
+    let beat = std.f32.sin(o.clock * 7.3) * 0.5 + 0.5
+    0.25 + 0.7 * beat * (0.6 + 0.4 * std.f32.sin(o.clock * 2.9))
+}
+
+fn chooser(s: State, mut v: ui.View<Msg>) {
+    let open = v.spring("panel", 1.0, motion.SETTLE)
+    v.col("around", ui.Box { h: .Fill, align: .Center, pad: ui.Insets { left: 14.0, right: 14.0, top: 8.0 * open, bottom: 18.0, specified: true } }) { mut v =>
+        let ground = v.style(ui.Style { bg: .Some(hex(NIGHT, 0.97)), radius: 22.0, opacity: open, pad: ui.Insets { left: 14.0, right: 14.0, top: 12.0, bottom: 14.0, specified: true }, shadow_blur: 12.0, shadow_dy: 4.0, shadow_alpha: 0.32 })
+        v.col("panel", ui.Box { w: .Fill, h: .Fill, gap: 10.0, style: ground }) { mut v =>
+            v.row("top", ui.Box { w: .Fill, h: .Fixed(24.0), align: .Center }) { mut v =>
+                v.row("title", ui.Box { w: .Fill, h: .Hug }) { mut v => v.text("name", "Elige la animación", v.style(letter(s, WHITE, 14.0))) }
+                let shut = v.style(ui.Style { bg: .Some(hex(GRAPHITE, 0.9)), hover_bg: .Some(hex(ROSE, 1.0)), corners: .Circle })
+                v.stack("close", ui.Box { w: .Fixed(24.0), h: .Fixed(24.0), style: shut }) { mut v =>
+                    v.canvas("cross", ui.Size { w: 24.0, h: 24.0 }) { mut c, _ =>
+                        let ink = ui.canvas.StrokeStyle { ink: hex(WHITE, 1.0), width: 1.6, caps: 3 }
+                        c.line(ui.canvas.Pt.new(8.5, 8.5), ui.canvas.Pt.new(15.5, 15.5), ink)
+                        c.line(ui.canvas.Pt.new(15.5, 8.5), ui.canvas.Pt.new(8.5, 15.5), ink)
+                    }
+                }
+                v.on_click(.Close)
+            }
+            for line in 0..2 {
+                v.row_at("line", line, ui.Box { w: .Fill, h: .Fixed(88.0), gap: 10.0 }) { mut v =>
+                    for side in 0..2 { card(s, mut v, LOOKS[line * 2 + side], line * 2 + side) }
+                }
+            }
+        }
+    }
+}
+
+fn card(s: State, mut v: ui.View<Msg>, look: Look, i: u64) {
+    let mine = s.look == look
+    let ground = v.style(ui.Style { bg: .Some(hex(NIGHT_HOVER, if mine { 1.0 } else { 0.55 })), hover_bg: .Some(hex(GRAPHITE, 1.0)), radius: 14.0, border_w: 1.6, border: .Some(hex(ROSE, if mine { 1.0 } else { 0.0 })) })
+    v.col_at("card", i, ui.Box { w: .Fixed(CARD_W), h: .Fill, align: .Center, justify: .Center, gap: 7.0, style: ground }) { mut v =>
+        let night = v.style(ui.Style { bg: .Some(hex(0x0e0e11, 1.0)), corners: .Capsule, clip_children: true })
+        v.stack("example", ui.Box { w: .Fixed(EXAMPLE_W), h: .Fixed(PILL_H), style: night }) { mut v =>
+            v.canvas("light", ui.Size { w: EXAMPLE_W, h: PILL_H }) { mut c, _ => paint_look(mut c, look, s.sample, EXAMPLE_W, PILL_H, (EXAMPLE_W - mark_width(look)) / 2.0) }
+        }
+        v.text("name", look_name(look), v.style(letter(s, if mine { WHITE } else { 0xb9b9c2 }, 12.5)))
+    }
+    v.on_click(.Pick(look))
+}

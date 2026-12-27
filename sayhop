@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Sayhop: say it, and it hops to it. This is the command; what changes between systems is in scripts/.
+set -euo pipefail
+here="$(cd "$(dirname "$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$0")")" && pwd)"
+agent="$here/agent"; config="$HOME/.config/sayhop"; key="$config/openrouter.key"
+case "$(uname -s)" in
+  Linux) . "$here/scripts/linux.sh" ;;
+  Darwin) . "$here/scripts/mac.sh" ;;
+  *) echo "Sayhop funciona en Linux y en macOS."; exit 1 ;;
+esac
+
+python() { if [ -x "$here/.venv/bin/python" ]; then "$here/.venv/bin/python" "$@"; else python3 "$@"; fi; }
+need() { command -v "$1" > /dev/null || { echo "Falta $1. $2"; exit 1; }; }
+built() { [ -x "$agent/sayhop-hands" ] && [ -x "$agent/sayhop-ui" ]; }
+build() {
+  export PATH="$HOME/.blood/bin:$PATH"
+  need go "Instálalo desde tu gestor de paquetes."
+  need blood "Instálalo con: curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh"
+  (cd "$here/hands" && go build -o "$agent/sayhop-hands" ./cmd/sayhop-hands)
+  (cd "$here/ui" && blood pkg fetch && blood build sayhop_ui.main -o "$agent/sayhop-ui" --release)
+}
+check() { (cd "$agent" && python -m sayhop.check); }
+save_key() {
+  if [ ! -t 0 ] || (cd "$agent" && python -c 'import nube; [nube.llave(r) for r in nube.ROLES[:7]]') 2> /dev/null; then return; fi
+  local k; read -rsp "Pega tu llave de OpenRouter (no se muestra; Enter para saltar): " k; echo
+  if [ -n "$k" ]; then (umask 077; mkdir -p "$config"; printf '%s' "$k" > "$key"); echo "Llave guardada."; fi
+}
+add_command() {
+  local link="$HOME/.local/bin/sayhop"; mkdir -p "${link%/*}"
+  if [ -e "$link" ] && [ ! -L "$link" ]; then echo "Ya existe otro $link; no lo toco."; else ln -sfn "$here/sayhop" "$link"; fi
+}
+
+case "${1:-run}" in
+  setup) platform_setup; build; save_key; add_command; platform_install; check && echo "Listo. Ábrelo desde el menú de programas (Sayhop) o con: sayhop start" ;;
+  build) build ;;
+  check) check ;;
+  run) built || build; cd "$agent"; python -u -m sayhop ;;
+  start)
+    if platform_running; then echo "Sayhop ya está encendido."; exit 0; fi
+    built || build
+    check > /dev/null || { check || true; [ -t 1 ] || platform_notify "Falta algo para encender. Corre: sayhop check"; exit 1; }
+    platform_start; sleep 3
+    if platform_running; then echo "Encendido. Toca la flecha de arriba, en el centro de la pantalla, y habla."; else platform_log 15; exit 1; fi ;;
+  stop) if platform_running; then platform_stop; echo "Apagado."; else echo "Ya estaba apagado."; fi ;;
+  status) if platform_running; then echo "Encendido."; else echo "Apagado."; fi ;;
+  log) platform_log "${2:-40}" ;;
+  *) echo "Uso: sayhop [setup|build|start|stop|status|check|log|run]"; exit 2 ;;
+esac

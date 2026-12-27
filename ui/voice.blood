@@ -1,0 +1,57 @@
+/// What the animations read: how loud the voice is now, how loud it was a moment ago, and what Sayhop is doing.
+/// Everything here moves smoothly from one frame to the next, so an animation only draws.
+namespace sayhop_ui
+
+/// Moments of the voice that are kept, from now to the past.
+const PAST: u64 = 40
+/// Seconds between two of them.
+const PAST_STEP: f32 = 0.011
+
+@derive(Copy) pub struct Voice {
+    /// The last volume that arrived, 0 to 1.
+    heard: f32 = 0.0
+    /// The volume, without jumps.
+    loud: f32 = 0.0
+    past: [f32; 40] = [0.0; 40]
+    since: f32 = 0.0
+    /// A clock that runs faster with the voice.
+    clock: f32 = 0.0
+    /// How much of each moment is on screen, 0 to 1.
+    listens: f32 = 0.0
+    works: f32 = 0.0
+    done: f32 = 0.0
+}
+
+fn toward(from: f32, to: f32, dt: f32, seconds: f32) -> f32 {
+    let k = dt / seconds
+    from + (to - from) * (if k > 1.0 { 1.0 } else { k })
+}
+
+fn tick(mut o: Voice, kind: str, dt: f32) {
+    let hears = kind == "listen" || kind == "hear"
+    let to: f32 = if hears { o.heard } else { 0.0 }
+    o.loud = toward(o.loud, to, dt, if to > o.loud { 0.06 } else { 0.16 })
+    o.listens = toward(o.listens, if hears || kind == "ask" { 1.0 } else { 0.0 }, dt, 0.13)
+    o.works = toward(o.works, if kind == "work" { 1.0 } else { 0.0 }, dt, 0.13)
+    o.done = toward(o.done, if kind == "ok" { 1.0 } else { 0.0 }, dt, 0.13)
+    o.clock += dt * (0.6 + 2.6 * o.loud + 1.2 * o.works)
+    o.since += dt
+    loop {
+        if o.since < PAST_STEP { break }
+        o.since -= PAST_STEP
+        for i in 1..PAST { o.past[PAST - i] = o.past[PAST - i - 1] }
+        o.past[0] = o.loud
+    }
+}
+/// The volume a while ago: 0 is now, 1 is the oldest moment kept.
+fn before(o: Voice, k: f32) -> f32 {
+    let at = clamp(k) * (PAST - 1).to_f32()
+    let i = at.to_u64()
+    if i + 1 >= PAST { return o.past[PAST - 1] }
+    let part_ = at - i.to_f32()
+    o.past[i] * (1.0 - part_) + o.past[i + 1] * part_
+}
+
+fn clamp(x: f32) -> f32 { if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x } }
+fn smooth(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a)); t * t * (3.0 - 2.0 * t) }
+fn fract(x: f32) -> f32 { x - std.f32.floor(x) }

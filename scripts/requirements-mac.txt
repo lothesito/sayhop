@@ -1,0 +1,5 @@
+Pillow>=11
+pyobjc-core>=11
+pyobjc-framework-ApplicationServices>=11
+pyobjc-framework-Cocoa>=11
+pyobjc-framework-Quartz>=11

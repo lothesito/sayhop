@@ -1,0 +1,35 @@
+"""Linux with Wayland, on a compositor that lets a program move the mouse: niri, sway or Hyprland."""
+import os
+import subprocess
+
+from ..base import Platform
+from . import checks, system
+
+
+def _compositor():
+    if os.environ.get("NIRI_SOCKET"): from .niri import Niri; return Niri()
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"): from .hyprland import Hyprland; return Hyprland()
+    if os.environ.get("SWAYSOCK"): from .sway import Sway; return Sway()
+
+
+class LinuxPlatform(Platform):
+    name = "linux"
+    talk_key = 97  # evdev code
+    talk_key_name = "Ctrl derecho"
+    back_keys = ["alt", "left"]
+    private_apps = ("1password", "bitwarden", "keepass", "seahorse", "secrets", "kwallet", "polkit",
+                    "kitty", "foot", "alacritty", "ghostty", "wezterm", "konsole", "terminal", "ptyxis")
+
+    def __init__(self): self.desktop = _compositor()
+    def frame(self, win): from . import atspi; return atspi.frame(win)
+    def frame_by_title(self, title): from . import atspi; return atspi.frame_by_title(title)
+    def accessibility(self, on=None):
+        switch = ["org.a11y.Bus", "/org/a11y/bus", "org.a11y.Status", "IsEnabled"]
+        if on is not None: subprocess.run(["busctl", "--user", "set-property", *switch, "b", "true" if on else "false"], capture_output=True)
+        return subprocess.run(["busctl", "--user", "get-property", *switch], capture_output=True, text=True).stdout.strip() == "b true"
+    def actions(self): return {**(self.desktop.workspace_actions() if self.desktop else {}), **system.actions()}
+    def programs(self): return system.programs()
+    def open_url(self, url): system.open_url(url)
+    def recorder(self, hands, microphone=""):
+        return ["parec", "--raw", "--format=s16le", "--rate=24000", "--channels=1", "--latency-msec=20", "--client-name=sayhop", *(["--device=" + microphone] if microphone else [])]
+    def checks(self, hands): return checks.run(self.desktop)

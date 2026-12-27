@@ -1,0 +1,95 @@
+/// What the person sees: a pointer that hangs from the top of the screen. When Sayhop listens or works it drops as a pill with the words.
+/// Behind the words goes the animation the person chose (look.blood). With the mouse over the pointer, a second button opens the choice (chooser.blood).
+namespace sayhop_ui
+
+const IDLE_W: f32 = 46.0
+const IDLE_H: f32 = 28.0
+const OVER_H: f32 = 56.0
+const FULL_H: f32 = 62.0
+const PILL_H: f32 = 40.0
+const STOP_ROOM: f32 = 40.0
+
+@derive(Copy, Eq) pub enum Msg { Talk, Stop, Choose, Pick(Look), Close }
+
+pub struct State {
+    kind: str = "idle"
+    text: str = ""
+    until_ns: u64 = 0
+    mic: bool = false
+    look: Look = .Horizon
+    voice: Voice = Voice {}
+    /// A voice that is not real, for the examples of the choice.
+    sample: Voice = Voice {}
+    choosing: bool = false
+    /// How wide the pill is going to be.
+    goal_w: f32 = 0.0
+    /// The mouse is over the pointer.
+    over: bool = false
+    /// The own letter is loaded.
+    own_letter: bool = false
+    clicked: Option<Msg> = .None
+}
+
+fn label(s: State) -> str { if s.text.is_empty() && s.kind == "listen" { "Te escucho" } else { s.text.clone() } }
+fn is_small(s: State) -> bool { !s.choosing && (s.kind == "idle" || s.kind == "") }
+fn is_moving(s: State) -> bool { !is_small(s) }
+fn tint(s: State) -> u32 { if s.kind == "ok" { MINT } else if s.kind == "ask" { AMBER } else { WHITE } }
+fn letter(s: State, color: u32, pt: f32) -> ui.Style { ui.Style { color: .Some(hex(color, 1.0)), font: ui.Font { size_pt: pt, face: letter_face(s.own_letter) } } }
+
+pub fn draw(s: State, mut v: ui.View<Msg>) {
+    if s.choosing { chooser(s, mut v) }
+    else if s.kind == "" { return }
+    else if is_small(s) { rest(s, mut v) }
+    else { pill(s, mut v) }
+}
+
+fn rest(s: State, mut v: ui.View<Msg>) {
+    let ground = v.style(ui.Style { bg: .Some(hex(NIGHT, 0.96)), radius: 13.0 })
+    v.col("root", ui.Box { w: .Fill, h: .Fill, align: .Center, style: ground }) { mut v =>
+        let part_ = v.style(ui.Style { hover_bg: .Some(hex(NIGHT_HOVER, 1.0)), radius: 13.0 })
+        v.stack("talk", ui.Box { w: .Fixed(IDLE_W), h: .Fixed(IDLE_H), style: part_ }) { mut v =>
+            v.canvas("mark", ui.Size { w: IDLE_W, h: IDLE_H }) { mut c, _ => pointer(mut c, 16.2, 6.9, 0.94) }
+        }
+        v.on_click(if s.mic { .Stop } else { .Talk })
+        if s.over {
+            v.stack("choose", ui.Box { w: .Fixed(IDLE_W), h: .Fixed(OVER_H - IDLE_H), style: part_ }) { mut v =>
+                v.canvas("sliders", ui.Size { w: IDLE_W, h: OVER_H - IDLE_H }) { mut c, _ => sliders(mut c, 16.5, 10.0) }
+            }
+            v.on_click(.Choose)
+        }
+    }
+}
+/// Two sliders: the usual sign for «how it looks».
+fn sliders(mut c: ui.canvas.Ctx, x: f32, y: f32) {
+    let ink = hex(WHITE, 0.75)
+    for i in 0..2 {
+        let at = y + i.to_f32() * 7.0
+        c.line(ui.canvas.Pt.new(x, at), ui.canvas.Pt.new(x + 13.0, at), ui.canvas.StrokeStyle { ink, width: 1.4, caps: 3 })
+        dot(mut c, x + if i == 0 { 9.0 } else { 4.0 }, at, 5.4, hex(WHITE, 1.0))
+    }
+}
+
+fn pill(s: State, mut v: ui.View<Msg>) {
+    let open = v.spring("open", 1.0, motion.SETTLE)
+    let wide = v.spring("wide", s.goal_w, motion.SETTLE)
+    v.col("low", ui.Box { h: .Fill, align: .Center, pad: ui.Insets { left: 0.0, right: 0.0, top: 8.0 * open, bottom: 0.0, specified: true } }) { mut v =>
+        let ground = v.style(ui.Style { bg: .Some(hex(NIGHT, 0.96)), corners: .Capsule, clip_children: true, opacity: open, shadow_blur: 10.0, shadow_dy: 3.0, shadow_alpha: 0.28 })
+        v.stack("pill", ui.Box { w: .Fixed(wide), h: .Fixed(PILL_H), style: ground }) { mut v =>
+            v.canvas("light", ui.Size { w: wide, h: PILL_H }) { mut c, _ => paint_look(mut c, s.look, s.voice, wide, PILL_H, 10.0) }
+            let before_words = 10.0 + mark_width(s.look) + 6.0
+            v.row("line", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets { left: before_words, right: 8.0, top: 0.0, bottom: 0.0, specified: true } }) { mut v =>
+                // the words keep their full width while the pill grows, so they never break in two lines
+                let seen = wide - before_words - STOP_ROOM
+                v.row("words", ui.Box { w: .Fixed(if seen > 0.0 { seen } else { 0.0 }), h: .Fill, align: .Center, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+                    v.row("whole", ui.Box { w: .Fixed(s.goal_w - before_words - STOP_ROOM + 2.0), h: .Hug }) { mut v => v.text("said", label(s), v.style(letter(s, tint(s), LETTER_PT))) }
+                }
+                v.row("space", ui.Box { w: .Fill, h: .Hug }) { mut v => () }
+                let stop = v.style(ui.Style { bg: .Some(hex(GRAPHITE, 0.85)), hover_bg: .Some(hex(ROSE, 1.0)), corners: .Circle })
+                v.col("stop", ui.Box { w: .Fixed(24.0), h: .Fixed(24.0), align: .Center, justify: .Center, style: stop }) { mut v =>
+                    v.rect("square", ui.Box { w: .Fixed(8.0), h: .Fixed(8.0), style: v.style(ui.Style { bg: .Some(hex(WHITE, 1.0)), radius: 2.0 }) })
+                }
+                v.on_click(.Stop)
+            }
+        }
+    }
+}

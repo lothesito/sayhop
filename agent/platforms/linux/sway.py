@@ -1,0 +1,25 @@
+"""sway, and i3-like compositors that answer to swaymsg."""
+from ..base import Output, Window
+from .compositor import Placed, ask, short, tell
+
+
+def _walk(node):
+    yield node
+    for c in node.get("nodes", []) + node.get("floating_nodes", []): yield from _walk(c)
+
+
+class Sway(Placed):
+    def _nodes(self): return [n for n in _walk(ask("swaymsg", "-r", "-t", "get_tree") or {}) if n.get("pid") and n.get("type") in ("con", "floating_con")]
+    def _window(self, n):
+        r, inner = n["rect"], n["window_rect"]; app = n.get("app_id") or (n.get("window_properties") or {}).get("class") or ""
+        return Window(n["id"], app, short(app), n.get("name") or "", n["pid"], (inner["width"], inner["height"]), n["id"], float(n["focused"]), (r["x"] + inner["x"], r["y"] + inner["y"]))
+    def windows(self): return [self._window(n) for n in self._nodes()]
+    def focused(self): return next((self._window(n) for n in self._nodes() if n["focused"]), None)
+    def focus(self, id): return tell("swaymsg", f"[con_id={id}] focus")
+    def close(self, id): return tell("swaymsg", f"[con_id={id}] kill")
+    def output(self):
+        outs = [o for o in ask("swaymsg", "-r", "-t", "get_outputs") if o.get("active")]; o = next((o for o in outs if o["focused"]), outs[0]); r = o["rect"]
+        return Output(o["name"], r["x"], r["y"], r["width"], r["height"], o.get("scale") or 1.0)
+    def workspace_actions(self):
+        do = lambda c: lambda: tell("swaymsg", c) and "Listo"
+        return dict(espacio_abajo=do("workspace next_on_output"), espacio_arriba=do("workspace prev_on_output"), ventana_izquierda=do("focus left"), ventana_derecha=do("focus right"))
