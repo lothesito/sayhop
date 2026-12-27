@@ -61,7 +61,7 @@ class Panels(unittest.TestCase):
 class AnyWindow(unittest.TestCase):
     """Orders on whole windows, on a desktop that only keeps what it was told."""
     def setUp(self):
-        self.done = []; self.open = {1: Window(1, "editor", "Editor", "", 1, (9, 9)), 2: Window(2, "org.foot", "foot terminal", "", 2, (9, 9))}
+        self.done = []; self.open = {1: Window(1, "editor", "Editor", "", 1, (9, 9)), 2: Window(2, "org.example.terminal", "Terminal", "", 2, (9, 9))}
         def tell(name): return lambda *a: self.done.append((name, *(getattr(x, "id", x) for x in a))) or True
         self.desktop = SimpleNamespace(focused=lambda: self.open.get(1), find=lambda id: self.open.get(id), windows=lambda: list(self.open.values()), window_actions=lambda: dict(mitad=tell("half")), close=lambda id: self.closes(id),
                                        spaces=lambda: [Space(1, True, (1,)), Space(2, False, (2,))], go_to_space=tell("go"), send_to_space=tell("send"))
