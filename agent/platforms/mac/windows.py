@@ -10,15 +10,14 @@ from PIL import Image
 from ..base import Desktop, Gone, Output, Window
 from . import ax
 
-MODAL = 8  # level of the dialogs that block their program; normal windows are 0 and floating panels 3
-PIECE = "sayhop-ui"  # our own piece is not a window of the person
+MODAL = 8  # level of the dialogs that block their program; normal windows are 0, floating panels 3 and our own piece 25
 MIN_SIDE = 40  # smaller ones are not windows that a person sees
 
 
 def _listed():
     """Windows on screen, from front to back."""
     found = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements, Quartz.kCGNullWindowID) or ()
-    return [w for w in found if 0 <= w["kCGWindowLayer"] <= MODAL and w.get("kCGWindowOwnerName") != PIECE and min(w["kCGWindowBounds"]["Width"], w["kCGWindowBounds"]["Height"]) >= MIN_SIDE]
+    return [w for w in found if 0 <= w["kCGWindowLayer"] <= MODAL and min(w["kCGWindowBounds"]["Width"], w["kCGWindowBounds"]["Height"]) >= MIN_SIDE]
 
 
 class MacDesktop(Desktop):

@@ -5,6 +5,8 @@ fn run_piece() -> u8 needs { std.sys.Stdio, std.sys.Env, ui.WindowHost, ui.Wayla
     let sh = ui.Window.open_layer(IDLE_W, IDLE_H, "Sayhop", .Dark, .OverlayHud {}, ui.WaylandOptions { top: .Some(0) })
     if !sh.is_open() { return 2 }
     defer sh.close()
+    // on macOS only the window has an icon in the Dock
+    let _ = sh.set_dock_icon_visible(false)
     let scene = ui.Scene.new<Msg>(IDLE_W, IDLE_H)
     let s = State {}
     load_letters(mut s, mut sh)
