@@ -7,7 +7,10 @@ from .windows import MacDesktop
 class MacPlatform(Platform):
     name = "mac"
     talk_key = 54  # virtual key code
-    talk_key_name = "Comando derecho"
+    stop_key = 53
+    shortcut_keys = {54: "Comando derecho", 61: "Opción derecha", 62: "Control derecho", 63: "Fn", 57: "Bloq Mayús", 53: "Esc",
+                     **dict(zip((122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90), (f"F{n}" for n in range(1, 21))))}
+    mouse_buttons = (-1,)
     back_keys = ["cmd", "["]
     private_apps = ("1password", "bitwarden", "keepass", "keychain", "com.apple.passwords", "securityagent",
                     "terminal", "iterm", "kitty", "alacritty", "ghostty", "wezterm", "dev.warp")

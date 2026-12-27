@@ -82,7 +82,7 @@ def llamar(msgs, n, **k):
 
 class Manos:
     def __init__(s, ruta, prueba=False, tecla=0, al_hablar=None, ciego=False):
-        s.al_alto = None; s.al_hablar = al_hablar; s.p = subprocess.Popen([ruta] + (["-prueba"] if prueba else []) + (["-ciego"] if ciego else []) + (["-hablar", str(tecla)] if tecla else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+        s.al_alto = s.al_capturar = None; s.al_hablar = al_hablar; s.p = subprocess.Popen([ruta] + (["-prueba"] if prueba else []) + (["-ciego"] if ciego else []) + (["-hablar", str(tecla)] if tecla else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         s.r = queue.Queue(); s.persona = threading.Event(); s.cuando = 0; threading.Thread(target=s._leer, daemon=True).start(); s.r.get(timeout=5)
     def _leer(s):
         for l in s.p.stdout:
@@ -90,6 +90,8 @@ class Manos:
             if m.get("ev") == "hablar":
                 if m["si"]: s.cuando = time.time(); s.persona.set()
                 s.al_hablar(m)
+            elif m.get("ev") == "captura":
+                if s.al_capturar: s.al_capturar(m["codigo"])
             elif m.get("ev") == "persona":
                 if not m.get("permiso"): s.cuando = time.time(); s.persona.set()
                 if m.get("alto") and s.al_alto: s.al_alto()

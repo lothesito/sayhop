@@ -1,0 +1,23 @@
+/// The panel that unfolds under the pointer: the shortcuts, the animation and the door to the window.
+namespace sayhop_ui
+
+const DROPDOWN_W: f32 = 422.0
+const DROPDOWN_H: f32 = 522.0
+
+fn dropdown(s: State, mut v: ui.View<Msg>) {
+    let open = v.spring("panel", 1.0, motion.SETTLE)
+    v.col("around", ui.Box { h: .Fill, align: .Center, pad: ui.Insets { left: 14.0, right: 14.0, top: 8.0 * open, bottom: 18.0, specified: true } }) { mut v =>
+        let ground = v.style(ui.Style { bg: .Some(hex(NIGHT, 0.98)), radius: 22.0, opacity: open, pad: ui.Insets { left: 14.0, right: 14.0, top: 12.0, bottom: 14.0, specified: true }, shadow_blur: 12.0, shadow_dy: 4.0, shadow_alpha: 0.32 })
+        v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 10.0, style: ground }) { mut v =>
+            v.row("top", ui.Box { w: .Fill, h: .Fixed(24.0), align: .Center }) { mut v =>
+                v.row("title", ui.Box { w: .Fill, h: .Hug }) { mut v => v.text("name", "Sayhop", v.style(title_letter(s, 17.0))) }
+                cross(mut v, .Fold)
+            }
+            section(s, mut v, "keys-name", "Atajos")
+            keys_list(s, mut v)
+            section(s, mut v, "looks-name", "Animación")
+            looks_grid(s, mut v)
+            word_button(s, mut v, "open", "Abrir Sayhop", false, .Fill, .Open)
+        }
+    }
+}

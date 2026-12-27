@@ -1,0 +1,37 @@
+/// The animations, to choose one. Every example moves as if somebody were talking.
+namespace sayhop_ui
+
+const CARD_W: f32 = 178.0
+const CARD_H: f32 = 88.0
+const EXAMPLE_W: f32 = 154.0
+
+/// The volume of somebody who says a short order and rests, for the examples.
+fn pretend(o: Voice) -> f32 {
+    let t = fract(o.clock / 5.2)
+    if t > 0.72 { return 0.0 }
+    let beat = std.f32.sin(o.clock * 7.3) * 0.5 + 0.5
+    0.25 + 0.7 * beat * (0.6 + 0.4 * std.f32.sin(o.clock * 2.9))
+}
+
+fn looks_grid(s: State, mut v: ui.View<Msg>) {
+    v.col("looks", ui.Box { w: .Hug, h: .Hug, gap: 10.0 }) { mut v =>
+        for line in 0..2 {
+            v.row_at("line", line, ui.Box { w: .Hug, h: .Fixed(CARD_H), gap: 10.0 }) { mut v =>
+                for side in 0..2 { look_card(s, mut v, LOOKS[line * 2 + side], line * 2 + side) }
+            }
+        }
+    }
+}
+
+fn look_card(s: State, mut v: ui.View<Msg>, look: Look, i: u64) {
+    let mine = s.look == look
+    let ground = v.style(ui.Style { bg: .Some(hex(NIGHT_HOVER, if mine { 1.0 } else { 0.55 })), hover_bg: .Some(hex(GRAPHITE, 1.0)), radius: 14.0, border_w: 1.6, border: .Some(hex(ROSE, if mine { 1.0 } else { 0.0 })) })
+    v.col_at("card", i, ui.Box { w: .Fixed(CARD_W), h: .Fill, align: .Center, justify: .Center, gap: 7.0, style: ground }) { mut v =>
+        let night = v.style(ui.Style { bg: .Some(hex(0x0e0e11, 1.0)), corners: .Capsule, clip_children: true })
+        v.stack("example", ui.Box { w: .Fixed(EXAMPLE_W), h: .Fixed(PILL_H), style: night }) { mut v =>
+            v.canvas("light", ui.Size { w: EXAMPLE_W, h: PILL_H }) { mut c, _ => paint_look(mut c, look, s.sample, EXAMPLE_W, PILL_H, (EXAMPLE_W - mark_width(look)) / 2.0) }
+        }
+        v.text("name", look_name(look), v.style(letter(s, if mine { WHITE } else { 0xb9b9c2 }, 12.5)))
+    }
+    v.on_click(.Pick(look))
+}

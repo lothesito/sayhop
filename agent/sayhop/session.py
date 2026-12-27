@@ -22,7 +22,7 @@ from .live import PIECE, Live
 from .report import report
 from .routes import Routes, opens_something
 from .screen import Moved, Screen, Unreadable
-from .settings import ASK_FOR, FORGET, MUTE, SAID, SURE
+from .settings import ASK_FOR, FORGET, SAID, SURE
 
 SEARCH = re.compile(r"\b(busc\w*|search|encuentr\w*|pesquis\w*)\b")
 NO_TEXT = "no acepta texto"  # what the hands say
@@ -37,8 +37,8 @@ def is_stop(phrase): return bool(PARAR.match(plano(phrase).strip()))
 
 
 class Session(Voz):
-    def __init__(self, hands, bar):
-        self.bar = bar; self.desktop = here.desktop; self.screen = hands.screen = Screen(); self.judge = Judge(self._paga, self._failed); self.routes = Routes(self.judge)
+    def __init__(self, hands, bar, choices):
+        self.bar = bar; self.choices = choices; self.grabadora = choices.microphone; self.desktop = here.desktop; self.screen = hands.screen = Screen(); self.judge = Judge(self._paga, self._failed); self.routes = Routes(self.judge)
         self.ear = None; self.busy = self.asking = self.halted = False; self.ended = self.warmed = 0
         self.last = (None, 0)  # window and time of the last order
         self.known = set(); self.fired = set(); self.asked = self.wrote = self.clears = None
@@ -228,4 +228,4 @@ class Session(Voz):
     def tick(self):
         """Once a second while nothing happens."""
         if self.arbol and (time.time() - self.last[1] > FORGET or (w := self.desktop.focused()) is None or w.id != self.arbol.win.id): self.arbol = None
-        if self.ear.open and time.time() - self.ear.heard > MUTE: self.microphone(False); self.bar("stop", "Cerré el micrófono: hace rato que no me pides nada", 5)
+        if self.ear.open and time.time() - self.ear.heard > self.choices.mute: self.microphone(False); self.bar("stop", "Cerré el micrófono: hace rato que no me pides nada", 5)

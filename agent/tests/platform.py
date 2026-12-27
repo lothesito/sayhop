@@ -1,20 +1,22 @@
 """Does this system do what platforms/base.py promises? Opens a small window, reads it, uses the mouse and the keyboard and checks the effect.
-No models and no microphone. It moves the real pointer: do not touch anything for half a minute.   python3 -m tests.platform [folder for pictures]"""
+No models and no microphone. It moves the real pointer: do not touch anything for half a minute.   python3 -m tests.platform [folder for pictures] [only these steps]"""
 import os
 import statistics
 import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 
 from PIL import Image
 
 from cerebro import Manos
 from platforms import here
-os.environ["SAYHOP_LOOK_FILE"] = os.path.join(tempfile.mkdtemp(), "look")  # not the choice of the person
-from sayhop import taste
+os.environ["SAYHOP_CHOICES"] = os.path.join(tempfile.mkdtemp(), "choices.json")  # not what the person chose
 from sayhop.bar import Bar
+from sayhop.choices import Choices
 from sayhop.live import Live
+from sayhop.panel import Panel
 from sayhop.screen import Screen
 from sayhop.settings import HANDS
 
@@ -87,21 +89,36 @@ class Test:
         second = self.open("Sayhop sample 2"); r = self.hands(op="tecla", teclas=["a"]); self.check("refuses another window", not r["ok"], str(r)); self.check("opener of the same program: none", desktop.opener(second) is None)
         self.check("gives the focus back", desktop.focus(self.first.id) and wait(lambda: (w := desktop.focused()) and w.id == self.first.id, 3)); self.check("closes a window", desktop.close(second.id) and wait(lambda: not desktop.find(second.id), 4))
     def piece(self, folder):
-        bar = Bar(); bar.listen(print); before = desktop.focused().id; count = len(desktop.windows())
+        bar = Bar(); pressed = []; ear = SimpleNamespace(open=False, tell=lambda **m: pressed.append(m)); panel = Panel(Choices.load(), self.hands, SimpleNamespace(ear=ear), bar, pressed.append); self.hands.al_capturar = panel.caught
+        panel.show(); bar.listen(panel); before = desktop.focused().id; count = len(desktop.windows())
         try:
             wait(lambda: bar.size[0], 8); bar("work", "Abriendo la calculadora"); self.check("the piece makes room for the words", wait(lambda: bar.size[0] > 200, 4), str(bar.size)); time.sleep(.6); self.check("the piece draws the words on its pill", *self.drawn(bar))
             bar("ok", "Listo", .5); self.check("a message goes away by itself", wait(lambda: 0 < bar.size[0] < 60, 3), str(bar.size)); bar("ask", "¿Toco «Pagar»? Di «sí»", 0); self.check("a question shows at once", wait(lambda: bar.size[0] > 200, 1), str(bar.size))
             self.check("the piece does not take the focus", (w := desktop.focused()) and w.id == before, str(w)); self.check("the piece is not a window of the person", len(desktop.windows()) == count, str([(w.name, w.title) for w in desktop.windows()]))
             folder and self.shot(f"{folder}/desktop.png")
-            self.choice(bar, folder)
+            self.dropdown(bar, folder); self.window(bar, panel, pressed, folder)
         finally: bar.close(); self.check("the piece closes with the agent", bar.p.wait(5) == 0)
-    def choice(self, bar, folder):
-        """With the mouse: the pointer, the button that appears under it, an animation, and the cross."""
+    def key(self, code): self.hands.enviar(op="simular", n=code)
+    def dropdown(self, bar, folder):
+        """With the mouse: the pointer, the button that appears under it, a new key, an animation, and the cross."""
+        other = next(c for c, name in here.shortcut_keys.items() if name == "F8"); saved = Choices.load
         def click(x, y): out = self.screen.out; self.hands(op="clic", x=out.x + out.width / 2 + x, y=bar.box(self.screen)[1] + y)
-        bar.rest(); wait(lambda: 0 < bar.size[0] < 60, 3); click(0, 14); self.check("the button of the choice appears under the pointer", wait(lambda: bar.size == (46, 56), 3), str(bar.size))
-        click(0, 42); self.check("the choice opens", wait(lambda: bar.size[0] > 400, 3), str(bar.size)); time.sleep(1.4); folder and self.shot(f"{folder}/choice.png")
-        click(-94, 196); self.check("the animation is kept for the next time", wait(lambda: taste.look() == "trail", 2), taste.look())
-        time.sleep(.3); folder and self.shot(f"{folder}/chosen.png"); click(171, 32); self.check("the choice closes", wait(lambda: 0 < bar.size[0] < 60, 3), str(bar.size))
+        bar.rest(); wait(lambda: 0 < bar.size[0] < 60, 3); click(0, 14); self.check("the button of the panel appears under the pointer", wait(lambda: bar.size == (46, 56), 3), str(bar.size))
+        click(0, 42); self.check("the panel unfolds", wait(lambda: bar.size[0] > 400, 3), str(bar.size)); time.sleep(1.2); folder and self.shot(f"{folder}/dropdown.png")
+        click(150, 100); time.sleep(.4); self.key(here.stop_key + 1); time.sleep(.3); folder and self.shot(f"{folder}/catching.png"); self.check("a key that writes is refused", saved().talk == here.talk_key)
+        self.key(other); self.check("the new talk key is kept", wait(lambda: saved().talk == other, 2), str(saved())); self.talks.clear(); self.key(other); self.check("the new talk key works at once", wait(lambda: [t["si"] for t in self.talks] == [True, False], 2), str(self.talks))
+        click(-94, 400); self.check("the animation is kept for the next time", wait(lambda: saved().look == "trail", 2), saved().look)
+        time.sleep(.3); folder and self.shot(f"{folder}/chosen.png"); click(171, 32); self.check("the panel folds to the pointer", wait(lambda: bar.size == (46, 28), 3), str(bar.size)); time.sleep(.6); folder and self.shot(f"{folder}/folded.png")
+    def window(self, bar, panel, pressed, folder):
+        """The window opens once, does the same as the panel, and closing it leaves the rest on."""
+        panel.open(); w = wait(lambda: (w := desktop.focused()) and w.pid == bar.window.p.pid and w, 8)
+        if not self.check("the window opens with the focus", w, "" if w else str(desktop.focused())): return
+        panel.open(); time.sleep(1); self.check("it opens only once", sum(x.pid == w.pid for x in desktop.windows()) == 1); screen = Screen(); screen.take(); self.hands(op="ventana", id=w.id)
+        def click(x, y): self.hands(op="clic", x=screen.x + x, y=screen.y + y); time.sleep(.5)
+        folder and self.shot(f"{folder}/general.png"); right = screen.w - 66
+        click(80, 112); click(right, 96); self.key(here.talk_key); self.check("a key can be changed in the window too", wait(lambda: Choices.load().talk == here.talk_key, 2), str(Choices.load())); time.sleep(.3); folder and self.shot(f"{folder}/shortcuts.png")
+        click(80, 148); time.sleep(.6); folder and self.shot(f"{folder}/looks.png"); click(80, 76); pressed.clear(); click(right + 6, 104); self.check("its button opens the microphone", wait(lambda: "talk" in pressed, 2), str(pressed))
+        self.check("the window closes", desktop.close(w.id) and wait(lambda: bar.window is None, 4)); self.check("the piece stays", bar.p.poll() is None); desktop.focus(self.first.id); self.screen.take(); self.hands(op="ventana", id=self.first.id)
     def drawn(self, bar):
         """Between the pointer and the button there are light letters on a dark pill. The light of the animation stays lower."""
         fd, path = tempfile.mkstemp(suffix=".png"); os.close(fd); self.shot(path); im = Image.open(path).convert("L"); os.unlink(path); out = self.screen.out; k = im.width / out.width; x, y, w, _ = bar.box(self.screen); x -= out.x; y -= out.y
@@ -113,10 +130,11 @@ class Test:
         p = subprocess.Popen(here.recorder(HANDS, os.environ.get("SAYHOP_MIC", "")), stdout=subprocess.PIPE, stderr=subprocess.PIPE); time.sleep(2); early = p.poll(); p.terminate(); sound, why = p.communicate(); self.check("the microphone gives sound at the right pace", early is not None or 48000 < len(sound) < 120000, f"{len(sound)} bytes in 2 s {why.decode().strip()}")
     def system(self): self.check("actions of the system", len(here.actions()) >= 9, " ".join(here.actions())); P = here.programs(); self.check("installed programs", MAC and len(P) > 10 or not MAC, str(len(P)))
 
-    def run(self, folder=None):
+    def run(self, folder=None, *only):
         try:
             self.first = self.open("Sayhop sample"); time.sleep(.5); self.enter()
-            for step in (self.reading, self.picture, self.mouse, self.typing, *((self.menus, self.person) if MAC else ()), self.focus, self.piece, self.microphone, self.system):
+            steps = (self.reading, self.picture, self.mouse, self.typing, *((self.menus, self.person) if MAC else ()), self.focus, self.piece, self.microphone, self.system)
+            for step in [s for s in steps if not only or s.__name__ in only]:
                 try: step(*([folder] if step in (self.picture, self.menus, self.piece) else []))
                 except Exception as x: self.check(step.__name__, False, f"{type(x).__name__}: {x}")
         finally:

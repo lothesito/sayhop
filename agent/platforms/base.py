@@ -126,7 +126,9 @@ class Desktop(ABC):
 class Platform(ABC):
     name = ""
     talk_key = 0  # code of the key that people hold to talk
-    talk_key_name = ""
+    stop_key = 0  # two taps stop everything
+    shortcut_keys: dict[int, str] = {}  # the keys that can be a shortcut, because they write nothing, and what a person calls them
+    mouse_buttons: tuple[int, ...] = ()  # the ones that always mean a click
     back_keys: list[str] = []  # previous page in a browser
     private_apps: tuple[str, ...] = ()  # they show passwords or run what you type
     desktop: Desktop
@@ -149,6 +151,9 @@ class Platform(ABC):
     @abstractmethod
     def recorder(self, hands: str, microphone: str = "") -> list[str]:
         """Command that writes the microphone to stdout: raw, 16 bits, 24 kHz, mono."""
+    def microphones(self) -> list[tuple[str, str]]:
+        """(identifier for `recorder`, name). Empty when only the settings of the system can choose."""
+        return []
     def missing_permissions(self, hands: str, ask: bool = False) -> list[str]:
         """Names of what the person still has to allow in the settings of the system. With `ask`, the system shows its own questions."""
         return []

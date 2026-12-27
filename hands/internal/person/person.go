@@ -1,5 +1,5 @@
 // Package person keeps track of what the person does with the keyboard and the mouse while the agent works:
-// anything they press stops the action, two short taps of the talk key give permission, and Esc twice stops everything.
+// anything they press stops the action, two short taps of the talk key give permission, and the stop key twice stops everything.
 package person
 
 import (
@@ -12,9 +12,9 @@ import (
 )
 
 const (
-	tap       = 300 * time.Millisecond // a shorter press of the talk key is a tap
-	doubleTap = 700 * time.Millisecond // between the two taps that give permission
-	doubleEsc = time.Second
+	tap        = 300 * time.Millisecond // a shorter press of the talk key is a tap
+	doubleTap  = 700 * time.Millisecond // between the two taps that give permission
+	doubleStop = time.Second
 )
 
 var (
@@ -27,7 +27,7 @@ var (
 type Keys struct {
 	Talk  int // held to talk; 0 = there is none, and one tap of Allow gives permission
 	Allow int
-	Esc   int
+	Stop  int // twice in a row stops everything
 }
 
 type Person struct {
@@ -40,7 +40,10 @@ type Person struct {
 	answer chan bool               // question in progress
 	talkAt time.Time
 	tapAt  time.Time // end of the last short tap
-	escAt  time.Time
+	stopAt time.Time
+
+	catching bool // the next key is a new shortcut, not an order
+	skip     int  // the key that was caught: letting go of it means nothing
 }
 
 func New(k Keys, tell func(protocol.Fields)) *Person {
@@ -49,16 +52,22 @@ func New(k Keys, tell func(protocol.Fields)) *Person {
 
 // Key is called for every key or mouse button that goes down or up.
 func (p *Person) Key(code int, down bool) {
-	if p.Keys.Talk != 0 && code == p.Keys.Talk {
+	if p.caught(code, down) {
+		return
+	}
+	p.mu.Lock()
+	keys := p.Keys
+	p.mu.Unlock()
+	if keys.Talk != 0 && code == keys.Talk {
 		p.Talk(down)
 		return
 	}
 	if !down {
 		return
 	}
-	allows := p.Keys.Talk == 0 && code == p.Keys.Allow
+	allows := keys.Talk == 0 && code == keys.Allow
 	p.mu.Lock()
-	stopAll := p.esc(code)
+	stopAll := p.twice(code)
 	asked := p.reply(allows)
 	if !asked {
 		p.interrupt(ErrPerson)
@@ -91,6 +100,45 @@ func (p *Person) Talk(down bool) {
 	}
 	p.mu.Unlock()
 	p.Tell(f)
+}
+
+// Shortcuts changes the keys while it runs.
+func (p *Person) Shortcuts(talk, stop int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.Keys.Talk, p.Keys.Stop = talk, stop
+	p.stopAt = time.Time{}
+}
+
+// TalkKey is the code of the talk key now.
+func (p *Person) TalkKey() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.Keys.Talk
+}
+
+// Catch makes the next key a new shortcut: its code goes to the agent and it does nothing else.
+func (p *Person) Catch(on bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.catching = on
+}
+
+func (p *Person) caught(code int, down bool) bool {
+	p.mu.Lock()
+	catches := down && p.catching
+	if catches {
+		p.catching, p.skip = false, code
+	}
+	released := !down && p.skip != 0 && code == p.skip
+	if released {
+		p.skip = 0
+	}
+	p.mu.Unlock()
+	if catches {
+		p.Tell(protocol.Fields{"ev": "captura", "codigo": code})
+	}
+	return catches || released
 }
 
 // Stop cuts the action and answers «no» to a pending question.
@@ -153,16 +201,16 @@ func (p *Person) reply(yes bool) bool {
 	return true
 }
 
-func (p *Person) esc(code int) bool {
-	if code != p.Keys.Esc {
-		p.escAt = time.Time{}
+func (p *Person) twice(code int) bool {
+	if code != p.Keys.Stop {
+		p.stopAt = time.Time{}
 		return false
 	}
 	now := p.Now()
-	if now.Sub(p.escAt) < doubleEsc {
-		p.escAt = time.Time{}
+	if now.Sub(p.stopAt) < doubleStop {
+		p.stopAt = time.Time{}
 		return true
 	}
-	p.escAt = now
+	p.stopAt = now
 	return false
 }

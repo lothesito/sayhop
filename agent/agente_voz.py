@@ -6,7 +6,7 @@ D = os.path.dirname(os.path.abspath(__file__)) + "/"; igual = lambda t: re.sub(r
 class Voz(Jev):
     def __init__(s, *a, **k):
         super().__init__(*a, **k); s.pre = None; s.salta = False
-        s.oido = subprocess.Popen(["node", D + "vivo/oido.mjs"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1); s._di(conf={**nube.oido(), "graba": here.recorder(D + "sayhop-hands", os.environ.get("SAYHOP_MIC", ""))}); assert s._oye()["e"] == "listo"
+        s.oido = subprocess.Popen(["node", D + "vivo/oido.mjs"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1); s._di(conf={**nube.oido(), "graba": here.recorder(D + "sayhop-hands", getattr(s, "grabadora", ""))}); assert s._oye()["e"] == "listo"
     def _di(s, **m): s.oido.stdin.write(json.dumps(m) + "\n"); s.oido.stdin.flush()
     def els_ids(s): return {f"e{i}" for i in s.els}
     def _oye(s): return json.loads(s.oido.stdout.readline())

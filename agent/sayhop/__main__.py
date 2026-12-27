@@ -16,18 +16,24 @@ import time
 from platforms import here
 
 from .bar import Bar
+from .choices import Choices
 from .hands import Hands
 from .keys import Keys
+from .panel import Panel
 from .screen import Unreadable
 from .session import Session
 from .settings import HANDS, TEST
 
 
 def only_one():
-    """Keeps a second Sayhop from starting. The lock lasts while the returned file is open."""
-    lock = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir(), "sayhop.lock"), "w")
-    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB); return lock
-    except OSError: sys.exit("Sayhop ya está abierto.")
+    """Keeps a second Sayhop from starting: it asks the first one to show its window, and ends. The lock lasts while the returned file is open."""
+    signal.signal(signal.SIGUSR1, signal.SIG_IGN); lock = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir(), "sayhop.lock"), "a+")
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        lock.seek(0); first = lock.read().strip()
+        if first.isdigit(): os.kill(int(first), signal.SIGUSR1)
+        sys.exit(0 if first else "Sayhop ya está abierto.")
+    lock.truncate(0); lock.write(str(os.getpid())); lock.flush(); return lock
 
 
 def stop_cleanly(*_): signal.signal(signal.SIGTERM, signal.SIG_IGN); raise SystemExit  # a second signal must not cut the cleanup
@@ -58,10 +64,13 @@ def serve(session, keys, hands):
 
 def main():
     lock = only_one(); before = here.accessibility(); here.accessibility(True)
-    bar = Bar(); keys = Keys(); hands = session = None; signal.signal(signal.SIGTERM, stop_cleanly)
+    choices = Choices.load(); bar = Bar(); keys = Keys(); hands = session = None; signal.signal(signal.SIGTERM, stop_cleanly)
     try:
-        wait_permissions(bar); hands = Hands(bar, keys); session = Session(hands, bar); session.listen(keys.orders.put); keys.agent = session; hands.al_alto = lambda: keys.press("stop"); bar.listen(keys.press)
+        wait_permissions(bar); hands = Hands(bar, keys, choices.talk); session = Session(hands, bar, choices); session.listen(keys.orders.put); keys.agent = session; hands.al_alto = lambda: keys.press("stop")
+        panel = Panel(choices, hands, session, bar, keys.press); hands.al_capturar = panel.caught; panel.apply(); panel.show(); bar.listen(panel)
+        signal.signal(signal.SIGUSR1, lambda *_: threading.Thread(target=panel.open, daemon=True).start())
         bar("ok", "Sayhop listo · toca la flecha y habla", 6)
+        if not TEST: panel.open()
         if TEST: threading.Thread(target=simulated_keys, args=(hands,), daemon=True).start()
         serve(session, keys, hands)
     except KeyboardInterrupt: pass
@@ -69,6 +78,7 @@ def main():
         here.accessibility(before)
         if session: session.ear.close()
         if hands: hands.close()
+        if bar.window: bar.window.close()
         bar.close(); lock.close()
 
 

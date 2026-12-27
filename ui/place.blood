@@ -7,7 +7,7 @@ const MACOS: u8 = 1
 const SHADOW: f32 = 28.0
 
 fn size_of(mut s: State, sh: ui.Window) -> (f32, f32) needs { ui.WindowHost } {
-    if s.choosing { return (CHOOSER_W, CHOOSER_H) }
+    if s.unfolded { return (DROPDOWN_W, DROPDOWN_H) }
     if is_small(s) { return (IDLE_W, if s.over { OVER_H } else { IDLE_H }) }
     let words = std.f32.ceil(sh.measure_text(label(s), LETTER_PT, letter_face(s.own_letter), ""))
     s.goal_w = 10.0 + mark_width(s.look) + 6.0 + words + STOP_ROOM

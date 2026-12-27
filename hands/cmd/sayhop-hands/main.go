@@ -33,15 +33,15 @@ func main() {
 func serve(talk int, blind, virtual bool) error {
 	out := protocol.NewOut(os.Stdout)
 	info := host.About()
-	who := person.New(person.Keys{Talk: talk, Allow: info.Allow, Esc: info.Esc}, out.Send)
-	simulate := func(down bool) { who.Talk(down) } // in here: a virtual keyboard would reach the real desktop
+	who := person.New(person.Keys{Talk: talk, Allow: info.Allow, Stop: info.Esc}, out.Send)
+	simulate := func(code int, down bool) { who.Key(code, down) } // in here: a virtual keyboard would reach the real desktop
 	if virtual {
 		k, err := host.NewVirtualKey(info.Allow)
 		if err != nil {
 			return err
 		}
 		defer k.Close()
-		simulate = k.Press
+		simulate = func(_ int, down bool) { k.Press(down) }
 	}
 	if !blind {
 		if err := host.Watch(who.Key); err != nil {
@@ -62,9 +62,17 @@ func serve(talk int, blind, virtual bool) error {
 			switch {
 			case o.Op == "parar": // it does not wait in the queue
 				who.Stop(person.ErrStop)
+			case o.Op == "atajos":
+				who.Shortcuts(o.Hablar, o.Alto)
+			case o.Op == "capturar":
+				who.Catch(o.Si)
 			case o.Op == "simular":
 				if blind || virtual {
-					simulateKey(o.S, simulate)
+					code := o.N
+					if code == 0 {
+						code = who.TalkKey()
+					}
+					simulateKey(o.S, func(down bool) { simulate(code, down) })
 				}
 			default:
 				orders <- o
