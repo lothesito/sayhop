@@ -77,13 +77,17 @@ class Test:
         if e:
             self.click(e.nombre); opened = wait(lambda: self.find("Verde"), 3); folder and self.shot(f"{folder}/list.png"); self.check("the list opens", opened, "" if opened else self.tree.texto)
             self.click("Verde"); self.check("chooses from the list", self.shows("«Color: Verde»"))
+    def key(self, code):
+        """A key of the person. On macOS it is a real one; on Linux the hands of the tests do not listen to the keyboard and it is simulated inside them."""
+        if not MAC: return self.hands.enviar(op="simular", n=code)
+        import Quartz as Q
+        for down in (True, False):
+            e = Q.CGEventCreateKeyboardEvent(None, code, down); Q.CGEventSetFlags(e, 0x100010 if down and code == here.talk_key else 0); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.1)
     def person(self):
         """What the person presses stops the agent. The keys come from outside the hands."""
-        import Quartz as Q
-        def press(code, down, flags=0): e = Q.CGEventCreateKeyboardEvent(None, code, down); Q.CGEventSetFlags(e, flags); Q.CGEventPost(Q.kCGHIDEventTap, e)
         self.hands.persona.clear(); self.click("Contar"); time.sleep(.2); self.check("our own click is not the person", not self.hands.persona.is_set())
-        press(123, True); press(123, False); self.check("a key of the person is noticed", self.hands.persona.wait(2))
-        press(here.talk_key, True, 0x100010); time.sleep(.1); press(here.talk_key, False); self.check("the talk key goes down and up", wait(lambda: [t["si"] for t in self.talks] == [True, False], 2), str(self.talks))
+        self.key(123); self.check("a key of the person is noticed", self.hands.persona.wait(2))
+        self.key(here.talk_key); self.check("the talk key goes down and up", wait(lambda: [t["si"] for t in self.talks] == [True, False], 2), str(self.talks))
     def focus(self):
         """The hands refuse to touch a window that is not the chosen one."""
         second = self.open("Sayhop sample 2"); r = self.hands(op="tecla", teclas=["a"]); self.check("refuses another window", not r["ok"], str(r)); self.check("opener of the same program: none", desktop.opener(second) is None)
@@ -98,7 +102,6 @@ class Test:
             folder and self.shot(f"{folder}/desktop.png")
             self.dropdown(bar, folder); self.window(bar, panel, pressed, folder)
         finally: bar.close(); self.check("the piece closes with the agent", bar.p.wait(5) == 0)
-    def key(self, code): self.hands.enviar(op="simular", n=code)
     def dropdown(self, bar, folder):
         """With the mouse: the pointer, the button that appears under it, a new key, an animation, and the cross."""
         other = next(c for c, name in here.shortcut_keys.items() if name == "F8"); saved = Choices.load; letter = next(c for c in range(1, 50) if c not in here.shortcut_keys and c != here.stop_key)
@@ -115,9 +118,9 @@ class Test:
         if not self.check("the window opens with the focus", w, "" if w else str(desktop.focused())): return
         panel.open(); time.sleep(1); self.check("it opens only once", sum(x.pid == w.pid for x in desktop.windows()) == 1); screen = Screen(); screen.take(); self.hands(op="ventana", id=w.id)
         def click(x, y): self.hands(op="clic", x=screen.x + x, y=screen.y + y); time.sleep(.5)
-        folder and self.shot(f"{folder}/general.png"); right = screen.w - 66
-        click(80, 112); click(right, 96); self.key(here.talk_key); self.check("a key can be changed in the window too", wait(lambda: Choices.load().talk == here.talk_key, 2), str(Choices.load())); time.sleep(.3); folder and self.shot(f"{folder}/shortcuts.png")
-        click(80, 148); time.sleep(.6); folder and self.shot(f"{folder}/looks.png"); click(80, 76); pressed.clear(); click(right + 6, 104); self.check("its button opens the microphone", wait(lambda: "talk" in pressed, 2), str(pressed))
+        folder and self.shot(f"{folder}/general.png"); right = screen.w - 66; low = 22 if MAC else 0  # the list goes below the buttons of a Mac window
+        click(80, 112 + low); click(right, 96); self.key(here.talk_key); self.check("a key can be changed in the window too", wait(lambda: Choices.load().talk == here.talk_key, 2), str(Choices.load())); time.sleep(.3); folder and self.shot(f"{folder}/shortcuts.png")
+        click(80, 148 + low); time.sleep(.6); folder and self.shot(f"{folder}/looks.png"); click(80, 76 + low); pressed.clear(); click(right + 6, 104); self.check("its button opens the microphone", wait(lambda: "talk" in pressed, 2), str(pressed))
         self.check("the window closes", desktop.close(w.id) and wait(lambda: bar.window is None, 4)); self.check("the piece stays", bar.p.poll() is None); desktop.focus(self.first.id); self.screen.take(); self.hands(op="ventana", id=self.first.id)
     def drawn(self, bar):
         """Between the pointer and the button there are light letters on a dark pill. The light of the animation stays lower."""

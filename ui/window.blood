@@ -4,6 +4,8 @@ namespace sayhop_ui
 const WINDOW_W: f32 = 640.0
 const WINDOW_H: f32 = 460.0
 const SIDE_W: f32 = 176.0
+/// macOS puts the three buttons of the window over its top left corner.
+const MAC_BUTTONS: f32 = 22.0
 const MUTES: [u64; 3] = [60, 180, 600]
 
 pub fn draw_window(s: State, mut v: ui.View<Msg>) {
@@ -26,7 +28,8 @@ pub fn draw_window(s: State, mut v: ui.View<Msg>) {
 fn page_name(p: Page) -> str { match p { .General => "General", .Shortcuts => "Atajos", .Looks => "Animación" } }
 
 fn side(s: State, mut v: ui.View<Msg>) {
-    v.col("side", ui.Box { w: .Fixed(SIDE_W), h: .Fill, gap: 4.0, pad: ui.Insets { left: 12.0, right: 12.0, top: 18.0, bottom: 14.0, specified: true } }) { mut v =>
+    let top: f32 = 18.0 + if std.os.target_os() == MACOS { MAC_BUTTONS } else { 0.0 }
+    v.col("side", ui.Box { w: .Fixed(SIDE_W), h: .Fill, gap: 4.0, pad: ui.Insets { left: 12.0, right: 12.0, top: top, bottom: 14.0, specified: true } }) { mut v =>
         v.row("name", ui.Box { w: .Fill, h: .Fixed(38.0), align: .Start, gap: 2.0 }) { mut v =>
             v.canvas("mark", ui.Size { w: 28.0, h: 26.0 }) { mut c, _ => pointer(mut c, 6.0, 3.5, 1.1) }
             v.text("sayhop", "Sayhop", v.style(title_letter(s, 18.0)))
