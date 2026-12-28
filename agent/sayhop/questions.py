@@ -7,9 +7,9 @@ def _yes_no(ask, yes, no):
 
 # A button that sends, pays or deletes is pressed without asking when the person said exactly that.
 SAID = _yes_no(
-    "La persona maneja su computadora con la voz. El agente está por tocar este botón, que tiene un efecto que no se puede deshacer. ¿La frase pide justo ese efecto, sobre eso mismo y ahora?",
-    "Sí: la persona dijo con sus palabras que quiere ese efecto (enviar, pagar, comprar, borrar, publicar, transferir…) sobre eso mismo, aunque lo diga con otras palabras, dé rodeos o lo confirme con «sí, dale» después de haberlo pedido o de que el agente se lo preguntara.",
-    "No: pidió otra cosa, solo preparar o revisar, lo pidió para otro elemento, lo negó o lo dejó para después, solo lo comenta, o el efecto sería una consecuencia que no mencionó.",
+    "La persona maneja su computadora con la voz. El agente está por tocar este botón, que tiene un efecto que no se puede deshacer. En «escrito» está lo que el agente escribió y dónde. ¿La frase pide justo ese efecto, sobre eso mismo y ahora?",
+    "Sí: la persona dijo con sus palabras que quiere ese efecto (enviar, pagar, comprar, borrar, publicar, transferir…) sobre eso mismo, aunque lo diga con otras palabras, dé rodeos o lo confirme con «sí, dale» después de haberlo pedido o de que el agente se lo preguntara. Si dijo que le da igual a quién o cuál («a cualquiera», «al primero», «al que sea»), vale el que eligió el agente.",
+    "No: pidió otra cosa, solo preparar o revisar, lo pidió para otro elemento o para otra persona, lo escrito dice otra cosa, lo negó, lo dejó para después, quiere revisarlo o terminarlo antes, solo lo comenta, o el efecto sería una consecuencia que no mencionó.",
 )
 REPLACE = _yes_no(
     "Una persona dicta texto en un documento que ya tiene contenido. ¿La frase pide borrar o reemplazar todo lo que ya está escrito?",
@@ -47,6 +47,13 @@ WHOLE = _yes_no(
     "Sí: pedía ir a ese sitio, buscar eso o ver esos resultados, y nada más.",
     "No: falta algo, como elegir, abrir o reproducir un resultado, escribir, comprar, hacer algo en un programa, o que la computadora le diga con palabras lo que encontró.",
 )
+FOLLOWS = _yes_no(
+    "Una persona maneja su computadora con la voz. En «antes» está lo último que pidió y lo que hizo la computadora. ¿La frase nueva depende de eso para saber qué hay que hacer?",
+    "Sí: corrige, rechaza, cambia o continúa lo anterior, o señala algo que solo se sabe por lo anterior: «no, en el otro», «ábrelo desde ahí», «no quería eso», «y ahora mándalo».",
+    "No: es un pedido nuevo que se entiende solo, aunque sea en el mismo programa, o no es un pedido.",
+)
+TAB = "La persona pide abrir un sitio web, y ya tiene abiertas estas pestañas de ese sitio en su navegador. ¿A cuál hay que pasar para cumplir lo que pide?"
+NEW_TAB = "Ninguna: pide una pestaña o ventana nueva, u otra búsqueda, página, video, producto o cuenta que no está en estas pestañas."
 SITE = dict(type="extract_text", instructions="Nombre o dirección del sitio web que la persona quiere abrir. Nulo si no lo dijo.")
 
 HEARD = " La frase viene de un transcriptor que se equivoca y escribe los nombres como le suenan."
@@ -98,6 +105,8 @@ WINDOW = dict(
 )
 GO_TO_SPACE = "Ir a un espacio de trabajo que la persona dice por su número o por lo que tiene."
 TARGET = "La persona pide algo sobre una ventana entera de su computadora. ¿Sobre cuál?"
+BROWSER = "La persona pide abrir un sitio web. ¿Dice con qué navegador? El transcriptor escribe los nombres como le suenan."
+ANY_BROWSER = "No dice con cuál."
 THIS = "La ventana actual, o no dijo cuál."
 SPACE = "La persona nombra un espacio de trabajo de su computadora. ¿Cuál es?"
 SPACES = dict(siguiente="El siguiente, el de abajo, o uno nuevo.", anterior="El anterior, el de arriba.", ninguno="No nombra ninguno.")

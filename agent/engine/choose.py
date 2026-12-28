@@ -125,6 +125,11 @@ def read(answers):
 # --- asking
 
 
+def with_other_quotes(phrase):
+    """The transcription writes straight quotes. The model that copies a text out of the phrase left a bar where they were."""
+    return re.sub(r'"([^"]*)"', r"«\1»", phrase).replace('"', "")
+
+
 class Dictated:
     """What the person wants to write in each field of the window. It is asked in the background."""
 
@@ -158,7 +163,7 @@ class Dictated:
         for _ in range(2):
             try:
                 answer = providers.lines("extract").ask(
-                    models.DECISIONS, dict(model=models.EXTRACT, state=dict(frase=phrase), questions=questions)
+                    models.DECISIONS, dict(model=models.EXTRACT, state=dict(frase=with_other_quotes(phrase)), questions=questions)
                 )
                 ledger.paid(answer)
                 for i, field in fields.items():

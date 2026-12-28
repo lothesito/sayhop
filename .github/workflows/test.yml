@@ -36,7 +36,7 @@ jobs:
       - name: Logic, without a screen
         run: cd agent && ../.venv/bin/python -m unittest tests.test_logic tests.test_engine tests.test_contract
       - name: The ear, with an invented microphone
-        run: cd agent && node --test tests/ending.test.mjs tests/ear.test.mjs
+        run: cd agent && node --test tests/ending.test.mjs tests/room.test.mjs tests/ear.test.mjs
       - name: What macOS allows here
         run: agent/sayhop-hands -permisos ver
       - name: The platform keeps its promises

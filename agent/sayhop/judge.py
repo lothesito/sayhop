@@ -4,7 +4,7 @@ import providers
 from engine import models
 
 from . import questions as Q
-from .settings import SAID
+from .settings import ALLOWED, SAID
 from .site import spoken
 
 OPENS, REPLACES, WHOLE = 0.5, 0.7, 0.5  # how sure it has to be
@@ -34,9 +34,10 @@ class Judge:
                 return 0
         return self.known[key]
 
-    def asked_for(self, phrase, before, button, of, screen):
-        """Did the person ask for this very button?"""
-        return self._sure("dicho", Q.SAID, frase=phrase, pidio_antes=before or "nada", boton=button, de=of, pantalla=screen) >= SAID
+    def asked_for(self, phrase, before, button, of, screen, written=""):
+        """Did the person ask for this very button? `written` is what the agent wrote and where: a good message to the wrong person was not asked for."""
+        about = dict(escrito=written or "nada", boton=button, de=of, pantalla=screen)
+        return self._sure("dicho", Q.SAID, frase=phrase, pidio_antes=before or "nada", **about) >= ALLOWED
 
     def opens(self, phrase, item, program):
         return self._sure("abrir", Q.OPEN, frase=phrase, item=item, programa=program) >= OPENS
@@ -47,6 +48,17 @@ class Judge:
     def whole(self, phrase, url):
         """Does opening that address do everything that the person asked for?"""
         return self._sure("todo", Q.WHOLE, frase=phrase, hecho="se abrió " + spoken(url)) >= WHOLE
+
+    def follows(self, phrase, before):
+        """How likely it is that the phrase needs what happened before to make sense."""
+        return self._sure("sigue", Q.FOLLOWS, frase=phrase, antes=before)
+
+    def tab(self, phrase, url, tabs):
+        """The one of those tabs of the same site that the person wants, or None when it is better to open the address."""
+        options = {f"t{i}": f"«{t.title[:80]}» {t.url[:120]}".strip() for i, t in enumerate(tabs)}
+        asked = dict(type="choice", instructions=Q.TAB, criteria={**options, "ninguna": Q.NEW_TAB})
+        chosen = self.ask(dict(pestana=asked), frase=phrase, direccion=spoken(url))["pestana"]["choice"]
+        return None if chosen == "ninguna" else tabs[int(chosen[1:])]
 
     def told(self, phrase, fact):
         return self._sure("dijo", Q.TOLD, frase=phrase, dato=fact) >= SAID

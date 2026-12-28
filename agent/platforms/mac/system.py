@@ -100,11 +100,23 @@ def _program(bundle):
         return None
     name = AppKit.NSFileManager.defaultManager().displayNameAtPath_(str(bundle)).removesuffix(".app")
     about = str(info.get("LSApplicationCategoryType", "")).removeprefix("public.app-category.").replace("-", " ")
-    return Program(name, about, info.get("CFBundleIdentifier", bundle.stem), lambda: _run("open", str(bundle)).returncode == 0)
+    visit = lambda url: _run("open", "-a", str(bundle), url).returncode == 0
+    opens = any("https" in kind.get("CFBundleURLSchemes", ()) for kind in info.get("CFBundleURLTypes", ()))
+    return Program(
+        name,
+        about,
+        info.get("CFBundleIdentifier", bundle.stem),
+        lambda: _run("open", str(bundle)).returncode == 0,
+        visit=visit if opens else None,
+    )
 
 
 def programs():
     return [p for f in FOLDERS for b in sorted(Path(f).expanduser().glob("*.app")) if (p := _program(b))]
+
+
+def browsers():
+    return [p for p in programs() if p.visit]
 
 
 def open_url(url):

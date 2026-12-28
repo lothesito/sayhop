@@ -38,7 +38,7 @@ class Session:
         self.desktop = here.desktop
         self.ledger = Ledger()
         self.judge = Judge(self.ledger)
-        self.routes = Routes(self.judge)
+        self.routes = Routes(self.judge, lambda: self.steps.before())
         self.screen = hands.screen = Screen()
         self.worker = Worker(
             self.screen, hands, Looks(self.ledger), Piece(bar.box, self._aside), self.judge, self._allow_button, self.ledger

@@ -6,7 +6,7 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Container, Iterable, Iterator
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NamedTuple
 
 Box = tuple[float, float, float, float]  # x, y, width, height
 
@@ -30,6 +30,15 @@ class Window:
     order: int = 0  # grows with each window that opens
     focused_at: float = 0  # grows each time a window takes the focus
     raw: Any = field(default=None, compare=False, repr=False)
+
+
+class Tab(NamedTuple):
+    """A page that is open in a browser."""
+
+    browser: Program
+    title: str
+    url: str  # nothing when the browser does not say it
+    show: Callable[[], bool]  # brings it to the front
 
 
 @dataclass(frozen=True)
@@ -60,6 +69,7 @@ class Program:
     app: str
     launch: Callable[[], bool] = field(compare=False, repr=False)
     alias: str = ""  # its windows may use another name
+    visit: Callable[[str], bool] | None = field(default=None, compare=False, repr=False)  # opens an address with it
 
     def owns(self, win: Window) -> bool:
         return bool(win.app) and win.app.lower() in (self.app.lower(), self.alias.lower())
@@ -269,8 +279,16 @@ class Platform(ABC):
     @abstractmethod
     def programs(self) -> list[Program]: ...
     @abstractmethod
-    def open_url(self, url: str) -> None:
-        """Opens a page, and brings its window to the front."""
+    def open_url(self, url: str, browser: Program | None = None) -> None:
+        """Opens a page in that browser or in the usual one, and brings its window to the front."""
+
+    def browsers(self) -> list[Program]:
+        """The ones that are installed."""
+        return []
+
+    def tabs(self, browsers: list[Program]) -> list[Tab]:
+        """The pages that are open in them. Not every system says it."""
+        return []
 
     @abstractmethod
     def recorder(self, hands: str, microphone: str = "") -> list[str]:

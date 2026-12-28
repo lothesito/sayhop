@@ -108,7 +108,58 @@ def opened(*words):
     return check
 
 
+def pages():
+    """How many addresses the usual browser was asked to open."""
+    return len(open(TMP + "/opened").read().splitlines()) if os.path.exists(TMP + "/opened") else 0
+
+
+def chat(file, **env):
+    """An invented chat. What it sent is in a file, whatever the agent says."""
+    electron = os.environ.get("ELECTRON") or shutil.which("electron") or "electron43"
+    command = [electron, "--ozone-platform=wayland", f"--user-data-dir={TMP}/chat", A + "/tests/sample_chat"]
+    return command, dict(SENT=f"{TMP}/{file}", **env)
+
+
+def sent(to, *words, times=1, file="sent"):
+    def check(w):
+        found = [json.loads(line) for line in open(f"{TMP}/{file}")] if os.path.exists(f"{TMP}/{file}") else []
+        found and print("     sent:", found[-1]["to"], "·", found[-1]["text"], flush=True)
+        return len(found) == times and to in found[-1]["to"] and all(x in found[-1]["text"].lower() for x in words)
+
+    return check
+
+
 CASES = dict(
+    # written is not sent
+    chat=(
+        *chat("sent"),
+        [
+            ("Mándale un hola a Rosa Medina.", sent("Rosa Medina", "ola")),
+            ("Escríbele a cualquiera que ya llegué.", sent("", "llegu", times=2)),
+        ],
+    ),
+    chat_enter=(*chat("sent2", NO_BUTTON="1"), [("Mándale un hola a Rosa Medina.", sent("Rosa Medina", "ola", file="sent2"))]),
+    # a page that is already open is not opened again, and a browser that the person names is the one that opens it
+    tabs=(
+        ["kclock"],
+        {},
+        [
+            ("Abre Google.", page_in_front),
+            ("Abre YouTube.", page_in_front),
+            ("Abre Google.", lambda w: pages() == 2 and "Google" in title(niri("focused-window") or w) and page_in_front(w)),
+        ],
+    ),
+    named=(
+        ["kclock"],
+        {},
+        [
+            ("Abre YouTube en Chromium.", lambda w: pages() == 0 and page_in_front(w)),
+            (
+                "No, ahí no, ábrelo en Chromium.",
+                lambda w: pages() == 0 and mine("chromium") == 1 and page_in_front(w),
+            ),  # it was already there
+        ],
+    ),
     kcalc=(
         ["kcalc"],
         {},
@@ -403,6 +454,8 @@ def main(names):
             time.sleep(0.5)
         for n in names:
             cmd, env, orders = CASES[n]
+            if os.path.exists(TMP + "/opened"):
+                os.remove(TMP + "/opened")  # each case counts its own pages
             old = {w["id"] for w in niri("windows")}
             p = subprocess.Popen(cmd, env=ENV | env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             ps.append(p)

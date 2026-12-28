@@ -1,5 +1,6 @@
 """An order that is more than one action in one program: it crosses programs, or the person wants to know something. The director says what comes next and this does it, one thing after another."""
 
+import collections
 import re
 import time
 from typing import NamedTuple
@@ -13,26 +14,33 @@ from .routes import opens_something
 from .settings import MANY, SETTLE, STEPS
 from .site import address
 
+TALK = 3  # exchanges that are remembered
 LOADING = 1.2  # seconds more for a window that is still empty
 STOPPED = "stop", "Me detuve"
 
 
 class Told(NamedTuple):
-    """What the person said last, and what they were told."""
+    """What the person said, and what they were told."""
 
     phrase: str
     answer: str
     asked: bool  # it was a question
     when: float
 
+    def __str__(self):
+        return f"la persona dijo «{self.phrase}» y tú {'preguntaste' if self.asked else 'respondiste'} «{self.answer}»"
+
 
 class Finished(NamedTuple):
-    """The last order that ended without telling or asking anything."""
+    """An order that ended without an answer or a question."""
 
     phrase: str
     did: str
     end: str
     when: float
+
+    def __str__(self):
+        return f"la persona pidió «{self.phrase}»{self.did and f', tú hiciste: {self.did}'}, y terminó así: «{self.end}»"
 
 
 def reading_time(text):
@@ -43,8 +51,7 @@ class Steps:
     def __init__(self, session):
         self.s = session
         self.first = None  # (scene, step) that was worked out before the person ended
-        self.last = None  # Told
-        self.finished_last = None  # Finished
+        self.talk = collections.deque(maxlen=TALK)  # Told and Finished
         self.scene = None
 
     # --- the conversation
@@ -52,27 +59,27 @@ class Steps:
         """Is this order for here? After an answer or a question, what is not clearly for another place goes on with it."""
         if way.many >= MANY or way.know >= MANY:
             return True
-        last = self._recent()
-        return bool(last) and (last.asked or way.to == "aqui")
+        last = self.talk and self._recent()
+        if last and isinstance(last[-1], Told) and (last[-1].asked or way.to == "aqui"):
+            return True
+        return way.follows >= MANY and not (way.to == "aqui" and self.s.worker.last)  # the engine knows what it did in this same window
 
     def _recent(self):
-        return self.last if self.last and time.time() - self.last.when < FORGET else None
+        return [t for t in self.talk if time.time() - t.when < FORGET]
 
-    def _before(self):
-        last, order = self._recent(), self.finished_last
-        if order and time.time() - order.when < FORGET and (not last or last.when < order.when):
-            return f"la persona pidió «{order.phrase}», tú hiciste: {order.did or 'nada'}, y terminó así: «{order.end}»"
-        return f"la persona dijo «{last.phrase}» y tú {'preguntaste' if last.asked else 'respondiste'} «{last.answer}»" if last else ""
+    def before(self):
+        """What was said and done just before, for whoever has to understand «no, in the other one»."""
+        return "; después ".join(map(str, self._recent()))
 
     def _tell(self, text, asked=False):
-        self.last = Told(self.scene.phrase, text, asked, time.time())
+        self.talk.append(Told(self.scene.phrase, text, asked, time.time()))
         return "answer", text, reading_time(text)
 
     def finished(self, phrase, told):
-        """Keeps how an order ended: the next phrase may correct it, «no, not there»."""
+        """Keeps how an order ended: the next phrase may correct it."""
         if told[0] != "answer":
             did = "; ".join(self.scene.done) if self.scene and self.scene.phrase == phrase else ""
-            self.finished_last = Finished(phrase, did, told[1], time.time())
+            self.talk.append(Finished(phrase, did, told[1], time.time()))
 
     # --- one thing after another
     def run(self, heard, touched):
@@ -119,7 +126,7 @@ class Steps:
             s.routes.think(text)
 
     def _scene(self, phrase):
-        return director.Scene(phrase, about=memory.read(), before=self._before())
+        return director.Scene(phrase, about=memory.read(), before=self.before())
 
     def _look(self, scene):
         s, called = self.s, self.s.routes.called

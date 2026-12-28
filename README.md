@@ -59,7 +59,7 @@ It does not touch what is outside the windows: the bar, its menus and the notifi
 
 **The mouse moves like a hand**: it speeds up, slows down and bends a little, so you see where it goes. In an open menu it goes down inside the menu, without crossing the one next to it. Move your own mouse and it starts from there.
 
-**It does what you say without asking.** «Haz la transferencia» presses the transfer button. It asks only when a button sends, pays or deletes something that you did not say, and before it closes a terminal or a password manager.
+**It does what you say without asking.** «Haz la transferencia» presses the transfer button. It asks only when a button sends, pays or deletes something that you did not say, and before it closes a terminal or a password manager. For a message, it also compares what it wrote, and to whom, with what you said.
 
 More commands: `sayhop check` says what is missing, `sayhop log` shows the last orders, `sayhop status`, and `sayhop run` stays in the terminal.
 
@@ -75,13 +75,15 @@ More commands: `sayhop check` says what is missing, `sayhop log` shows the last 
 - **In a document, «escribe…» adds text; it does not erase what you had.** It goes at the cursor or at the end. It replaces everything only if you ask for that: «borra todo y escribe…». One-line fields, like a search box, are replaced.
 - **Some programs publish no buttons, or hide part of them** (menus, icons, files). It reads those from a picture of the window. That works, but it is slow: see The product.
 - **It never writes a new line**: in a chat, that key sends the message. A list goes in one line.
-- **On Linux, reopen Slack and other Electron or Chromium apps after `sayhop start`** to make them fast. They only publish their buttons if accessibility was on when they opened. Firefox needs no restart.
+- **On Linux, reopen Slack and other Electron or Chromium apps after `sayhop start`** to make them fast. They only publish their buttons if accessibility was on when they opened. Firefox needs no restart. Sayhop tells you when one of them has to be opened again.
+- **If a site is already open in a tab, it goes to that tab** (Linux; Firefox gives the address of the tabs it has loaded, Chromium only their titles). Name a browser, «abre YouTube en Chromium», and it uses that one. Otherwise it uses the one in front, or your usual one.
+- **It remembers the last three orders and how they ended**, so «no, ahí no, ábrelo en Chromium» makes sense.
 
 ### Privacy
 
 - With the microphone open, everything it hears goes to the `hear` provider. As soon as there are words, the window is read, even if the phrase turns out not to be an order. Phrases that are not orders are ignored, but they are sent: the words also go to the `decide` provider, and to the `plan` provider, which writes the address in case you ask for a website. With the microphone closed, nothing is heard or read, and nothing of yours is sent: only 0.02 s of made-up silence every 10 s, which keeps the connection to the `hear` provider. That provider hangs up after 15 s without sound, and a new connection takes 2 to 3 s.
 - Each order sends your providers: your voice, the text of the focused window, and small crops of unnamed icons and rows. This includes private text on that window.
-- **When a program does not publish its buttons, an order for its window sends a picture of it**, to the `decide` provider and, if that is not enough, to the `look` provider. An order for something else, such as «abre Google», sends no picture. The names of your open apps and installed programs also go out.
+- **When a program does not publish its buttons, an order for its window sends a picture of it**, to the `decide` provider and, if that is not enough, to the `look` provider. An order for something else, such as «abre Google», sends no picture. The names of your open apps and installed programs also go out. When you ask for a website that you already have open, the titles and addresses of the tabs of that site go to the `decide` provider; those of other sites do not.
 - A question may go to a search engine through the `search` provider: only the words to look for, which the planner writes. `about.txt` goes with every question and every order that crosses programs.
 - The log keeps your orders, but not the answers.
 - Password fields: it never reads or types them.
@@ -97,8 +99,8 @@ voice audio -> Scribe v3 Live -> Jev 1.16 -> hands -> click or typing
 1. **Hearing.** Scribe only transcribes. It produces no sound and calls no tools.
 2. **Screen.** The accessibility tree becomes a list of elements with type, name, owner, state and value. When a program publishes nothing and one click is enough, Jev finds the place in the picture, in two looks. For the rest, what the tree does not say comes from a picture: Gemini 3.1 Flash Lite lists the controls it sees and where they are. It does not choose. Code adds what the page does not say: button colours, text of unnamed rows, windows that cover a target.
 3. **Decision.** Jev picks one element, or a reason not to act. The element type sets the tool: a field means typing, anything else means a click.
-4. **Safety.** Jev rates the risk of every button while you speak. For a risky button, a second question checks if you asked for exactly that. If you did, it acts. If not, it asks.
-5. **Addresses.** When an order goes to a website, DeepSeek V4.1 Flash writes the address, with the search in it, from your words alone. Sayhop opens it only if it is a normal http or https address. Then Jev says if that page is all you asked for.
+4. **Safety.** Jev rates the risk of every button while you speak. For a risky button, a second question checks if you asked for exactly that. It gets your words, the button, and what Sayhop wrote and in which field. If you did ask for it, it acts. If not, it asks.
+5. **Addresses.** When an order goes to a website, DeepSeek V4.1 Flash writes the address, with the search in it, from your words alone. Sayhop opens it only if it is a normal http or https address. Then Jev says if that page is all you asked for, and which open tab of that site to use, if any.
 6. **Doubt.** When Jev is unsure, a planner (DeepSeek V4.1 Flash) takes over. Claude Haiku 5.5 joins if it takes more than 2.5 s.
 
 **The words show while you say them**, and the window is read meanwhile, in the background. An order for another program does not wait for a window that is slow to read. With the microphone open, nothing is read until there are words, so a noise costs nothing.
@@ -155,6 +157,7 @@ The cases were written by the author of the prompts, so treat them as a check, n
 - Orders by voice were only tested on niri with one screen. sway and Hyprland have not been tested, and Hyprland 0.57 is configured in Lua: its commands may have changed too.
 - In a small window, the entries of a menu that sticks out of it may not be read.
 - On macOS the window does not list the microphones: use the one of the system or `SAYHOP_MIC`. Opening Sayhop.app again does not show the window: use the panel or `sayhop start`.
+- On macOS it does not see the tabs of the browser: it always opens a new one.
 - macOS is new. Its reading, clicks, keys, menus, focus and piece are tested on a clean macOS 15 machine at GitHub with a sample window. Nobody has given it a spoken order there yet, and real programs were not tried.
 
 ## Providers

@@ -122,10 +122,22 @@ class LinuxPlatform(Platform):
     def programs(self):
         return system.programs()
 
-    def open_url(self, url):
+    def browsers(self):
+        return system.browsers()
+
+    def tabs(self, browsers):
+        from . import atspi
+
+        found = []
+        for w in self.desktop.windows() if self.desktop else []:
+            if browser := next((b for b in browsers if b.owns(w)), None):
+                found += atspi.tabs(browser, w, self.desktop.focus)
+        return found
+
+    def open_url(self, url, browser=None):
         """A browser that is already open gets a new page, and Wayland leaves its window where it was."""
-        system.open_url(url)
-        browser = system.browser()
+        browser.visit(url) if browser else system.open_url(url)
+        browser = browser or system.browser()
         mine = [w for w in self.desktop.windows() if browser.owns(w)] if browser and self.desktop else []
         if mine:
             self.desktop.focus(max(mine, key=lambda w: w.focused_at).id)

@@ -79,8 +79,11 @@ class MacPlatform(Platform):
     def programs(self):
         return system.programs()
 
-    def open_url(self, url):
-        system.open_url(url)
+    def browsers(self):
+        return system.browsers()
+
+    def open_url(self, url, browser=None):
+        browser.visit(url) if browser else system.open_url(url)
 
     def recorder(self, hands, microphone=""):
         return [hands, "-microfono", *(["-dispositivo", microphone] if microphone else [])]

@@ -3,6 +3,7 @@
 import threading
 import time
 from dataclasses import dataclass, field, replace
+from urllib.parse import urlsplit
 
 from engine.privacy import is_private
 from engine.words import bare
@@ -16,6 +17,7 @@ from .settings import MANY, SURE
 WAIT = 4  # seconds for an answer
 PLAYS = "suena_"  # and the name of the program that plays
 CLEAR = 0.9  # which program it is, without a second question
+TABS = 8  # of the same site, for the model to choose
 GROUP = 90  # Jev takes a limited number of options per question, so the programs go in groups
 
 
@@ -28,7 +30,8 @@ class Way:
     more: float = 0  # how likely it is that something is left to do after opening that
     many: float = 0  # how likely it is that it needs several programs
     know: float = 0  # how likely it is that the person wants an answer in words
-    about: dict = field(default_factory=dict)  # which window and which workspace: (choice, certainty)
+    about: dict = field(default_factory=dict)  # which window, which workspace and which browser: (choice, certainty)
+    follows: float = 0  # how likely it is that it needs what happened before to make sense
 
 
 def is_window(route):
@@ -47,13 +50,28 @@ def asks_more(way):
     return way.to == "web" and max(way.more, way.many, way.know) >= MANY
 
 
+def same_site(tab, url):
+    """Is that tab of the site of the address? One that nobody visited since the browser opened only has a title."""
+    host = lambda url: urlsplit(url).netloc.removeprefix("www.")
+    if tab.url:
+        return host(tab.url) == host(url)
+    names = [name for name in host(url).split(".")[:-1] if len(name) > 3]
+    return any(name in bare(tab.title).split() for name in names)
+
+
 class Thought:
     """What is worked out about a phrase in the background: where it goes and, in case it is a website, its address. Both at once: the second costs almost nothing, and asking it later would be one more wait."""
 
-    def __init__(self, phrase, route, site, whole):
+    def __init__(self, phrase, route, site, whole, tab=None, follows=None):
         self._way = self._ask(route, phrase)
         self._site = self._ask(site, phrase)
         self._whole = self._ask(lambda phrase: self._is_whole(phrase, whole), phrase)
+        self._tab = self._ask(lambda phrase: self._open_tab(phrase, tab), phrase) if tab else None
+        self._follows = self._ask(follows, phrase) if follows else None
+
+    def _open_tab(self, phrase, tab):
+        way = self._answer(self._way, WAIT)
+        return way and way.to == "web" and (url := self.site()) and tab(phrase, url, way)
 
     def _is_whole(self, phrase, whole):
         way = self._answer(self._way, WAIT)
@@ -84,15 +102,23 @@ class Thought:
     def way(self, wait):
         """An address may already carry everything that was asked: then nothing is left to do after opening it."""
         way = self._answer(self._way, wait) or Way()
+        if self._follows:
+            way = replace(way, follows=self._answer(self._follows, wait) or 0)
         return replace(way, more=0, many=0, know=0) if asks_more(way) and self._answer(self._whole, wait) else way
 
     def site(self, wait=WAIT):
         return self._answer(self._site, wait)
 
+    def tab(self, wait=WAIT):
+        """The page of that site that is already open and is the one that the person wants."""
+        return self._tab and self._answer(self._tab, wait)
+
 
 class Routes:
-    def __init__(self, judge):
+    def __init__(self, judge, recent=lambda: ""):
         self.judge = judge
+        self.recent = recent  # what the person said and what was done just before
+        self.browsers = here.browsers()
         self.desktop = here.desktop
         self.later, self.latest = {}, None
         self.lock = threading.Lock()
@@ -147,15 +173,39 @@ class Routes:
             mas=Q.MORE,
             varios=Q.MANY,
             saber=Q.KNOW,
+            **self._which_browser(),
             **self.arrange.questions(now, others, self.called),
         )
+
+    def _which_browser(self):
+        if len(self.browsers) < 2:
+            return {}
+        names = {f"n{i}": b.name for i, b in enumerate(self.browsers)}
+        return dict(navegador=dict(type="choice", instructions=Q.BROWSER, criteria={**names, "ninguno": Q.ANY_BROWSER}))
+
+    def _browser(self, way):
+        """The one that the person names, or the one in front. None is the usual one."""
+        name, sure = way.about.get("navegador", ("ninguno", 0))
+        if name != "ninguno" and sure >= MANY:
+            return self.browsers[int(name[1:])]
+        now = self.desktop.focused()
+        return next((b for b in self.browsers if now and b.owns(now)), None)
+
+    def _tab(self, phrase, url, way):
+        """The tab to go to, if that site is already open. Only the ones of that site are shown to a model."""
+        browser = self._browser(way)
+        named = way.about.get("navegador", ("ninguno", 0))[0] != "ninguno"
+        open_ones = [t for t in here.tabs([browser] if browser and named else self.browsers) if same_site(t, url)][:TABS]
+        return self.judge.tab(phrase, url, open_ones) if open_ones else None
 
     def think(self, phrase):
         """Starts to work out the route of a phrase in the background: the person may still be talking."""
         key = bare(phrase)
         with self.lock:
             if key not in self.later:
-                self.later[key] = self.latest = Thought(phrase, self.route, self.site, self.judge.whole)
+                before = self.recent()
+                follows = before and (lambda phrase: self.judge.follows(phrase, before))
+                self.later[key] = self.latest = Thought(phrase, self.route, self.site, self.judge.whole, self._tab, follows)
             return self.later[key]
 
     def early(self, phrase):
@@ -207,7 +257,7 @@ class Routes:
                 sure = named * (votes.get("web", 0) + votes.get("programa", 0))
             about = {
                 k: (answers[k]["choice"], answers[k]["probabilities"].get(answers[k]["choice"], 0))
-                for k in ("sobre", "espacio")
+                for k in ("sobre", "espacio", "navegador")
                 if k in answers
             }
             if (
@@ -258,9 +308,12 @@ class Routes:
         if is_program(route):
             return self._open(self.programs[int(route[1:])])
         if route == "web":
-            if not (url := self.think(phrase).site()):
+            thought = self.think(phrase)
+            if not (url := thought.site()):
                 return None
-            here.open_url(url)
+            if (tab := thought.tab()) and tab.show():
+                return f"Pasé a la pestaña de {site.called(url)}"
+            here.open_url(url, self._browser(way))
             return f"Abrí {site.called(url)}"
         if route.startswith(PLAYS):
             play = here.players().get(route.removeprefix(PLAYS))

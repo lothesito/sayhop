@@ -9,7 +9,7 @@ gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi, GLib
 
 from .. import base
-from ..base import Frame, Gone, Node, NotPublished
+from ..base import Frame, Gone, Node, NotPublished, Tab
 
 Atspi.init()
 _S, _WINDOW = Atspi.StateType, Atspi.CoordType.WINDOW
@@ -70,6 +70,20 @@ class Element(Node):
     @_safe
     def count(self):
         return self.o.get_child_count()
+
+    def press(self):
+        """What it does when it is clicked, without the mouse."""
+        try:
+            return bool(self.o.do_action(0))
+        except GLib.Error:
+            return False
+
+    def address(self):
+        """Of a web page."""
+        try:
+            return Atspi.Document.get_document_attribute_value(self.o, "DocURL") or ""
+        except GLib.Error:
+            return ""
 
     def children(self):
         for i in range(self.count()):
@@ -312,6 +326,35 @@ def frame(win):
     if not score:
         raise NotPublished(win.name)
     return _frame(p, f)
+
+
+def _tabs_and_pages(node, depth=0):
+    """What a browser has around its pages, and the pages without what is in them."""
+    if depth > 14:
+        return
+    try:
+        role = node.role
+        if role == "page tab" or role.startswith("document"):
+            yield role, node
+        else:
+            for child in node.children():
+                yield from _tabs_and_pages(child, depth + 1)
+    except Gone:
+        return
+
+
+def tabs(browser, win, focus):
+    """Firefox says the address of the pages that it already loaded. A tab that nobody visited since it opened only has a title."""
+    try:
+        found = list(_tabs_and_pages(frame(win).node))
+    except (Gone, NotPublished):
+        return []
+    urls = {page.name: page.address() for role, page in found if role != "page tab"}
+
+    def show(tab):
+        return lambda: tab.press() and bool(focus(win.id))
+
+    return [Tab(browser, tab.name, urls.get(tab.name, ""), show(tab)) for role, tab in found if role == "page tab"]
 
 
 def frame_by_title(title):

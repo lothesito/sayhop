@@ -60,7 +60,9 @@ class Case(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         hands = mock.Mock(side_effect=self.desk.hands, person=self.desk.person)
-        judge = mock.Mock(asked_for=lambda *a: self.answers["asked_for"], opens=lambda *a: True, replaces=lambda *a: False)
+        self.judged = []
+        asked_for = lambda *a: self.judged.append(a) or self.answers["asked_for"]
+        judge = mock.Mock(asked_for=asked_for, opens=lambda *a: True, replaces=lambda *a: False)
         ledger = Ledger()
         self.worker = Worker(
             Screen(),
@@ -264,6 +266,36 @@ class Enter(Case):
         self.do("mándale un hola a Rosa")
         self.assertEqual((self.did[0], self.keys(), self.asks), (("Mensaje para Rosa", "Hola"), [["enter"]], []))
         self.assertIn("pulsé Enter en «Mensaje para Rosa»", self.order.notes[-1])
+
+    def test_who_decides_knows_what_was_written_and_where(self):
+        """Without it, a message in the chat of somebody else would look the same."""
+        self.chat(yes=True)
+        self.do("mándale un hola a Rosa")
+        self.assertEqual(self.judged[0][-1], "«Hola» en «Mensaje para Rosa»")
+
+    def test_what_was_written_for_the_phrase_before_also_counts(self):
+        name = "Mensaje para Rosa"
+        self.window(
+            field(name), picks=[(name, 0.4)] * 2, plans=[f"escribe [{name}] «Hola»\nlisto", f"enter [{name}] «{name}»\nlisto"], yes=True
+        )
+        self.do("escríbele hola a Rosa")
+        self.do("ya, envíalo")
+        self.assertEqual(self.judged[0][-1], "«Hola» en «Mensaje para Rosa»")
+
+    def test_what_was_already_sent_or_written_over_does_not_count(self):
+        name = "Mensaje para Rosa"
+        self.window(
+            field(name),
+            picks=[(name, 0.4)] * 2,
+            plans=[
+                f"escribe [{name}] «Hola»\nenter [{name}] «{name}»\nlisto",
+                f"escribe [{name}] «Ya voy»\nescribe [{name}] «Ya llegué»\nenter [{name}] «{name}»\nlisto",
+            ],
+            asked_for=True,
+        )
+        self.do("mándale un hola a Rosa")
+        self.do("y dile que ya llegué")
+        self.assertEqual([asked[-1] for asked in self.judged], ["«Hola» en «Mensaje para Rosa»", "«Ya llegué» en «Mensaje para Rosa»"])
 
     def test_it_asks_when_nobody_asked_to_send(self):
         self.chat()
@@ -510,6 +542,13 @@ class Words(unittest.TestCase):
             ("¿Para qué sirve?", False),
         ):
             self.assertEqual(is_stop(phrase), stop, phrase)
+
+
+class Quotes(unittest.TestCase):
+    def test_the_quotes_of_the_transcription_do_not_get_into_the_text(self):
+        """With straight quotes, the model that copies the text left a bar at the end of it."""
+        self.assertEqual(choose.with_other_quotes('Mándale un "hola". A Rosa, y un "chau"'), "Mándale un «hola». A Rosa, y un «chau»")
+        self.assertEqual(choose.with_other_quotes('mide 15"'), "mide 15")
 
 
 class Plan(unittest.TestCase):

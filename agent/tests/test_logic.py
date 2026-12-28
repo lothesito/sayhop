@@ -16,7 +16,7 @@ import providers
 from engine import hands as engine_hands
 from engine.order import Order, Step
 from platforms import here
-from platforms.base import Desktop, Output, Program, Space, Window
+from platforms.base import Desktop, Output, Program, Space, Tab, Window
 from sayhop import arrange, choices, director, site
 from sayhop.ahead import Ahead
 from sayhop.bar import Bar
@@ -25,7 +25,7 @@ from sayhop.ear import Ear, Heard
 from sayhop.hands import Hands
 from sayhop.panel import Panel
 from sayhop.report import report
-from sayhop.routes import Routes, Thought, Way, is_program, is_window, opens_something
+from sayhop.routes import Routes, Thought, Way, is_program, is_window, opens_something, same_site
 from sayhop.session import Session
 from sayhop.site import address
 from sayhop.steps import Steps
@@ -156,8 +156,7 @@ class SameQuestion(unittest.TestCase):
 
         for _ in range(5):
             r = Routes.__new__(Routes)
-            r.lock = threading.Lock()
-            r.later = {}
+            r.lock, r.later, r.recent = threading.Lock(), {}, lambda: ""
             asked = []
             got = []
             r.route = lambda phrase: asked.append(phrase) or Way("web", 1)
@@ -176,7 +175,7 @@ class WhileTalking(unittest.TestCase):
     def setUp(self):
         self.asked, self.go = [], threading.Event()
         r = self.routes = Routes.__new__(Routes)
-        r.lock, r.later, r.latest, r.judge = threading.Lock(), {}, None, mock.Mock()
+        r.lock, r.later, r.latest, r.judge, r.recent = threading.Lock(), {}, None, mock.Mock(), lambda: ""
         r.site = lambda phrase: "https://x.com"
         r.route = lambda phrase: (self.asked.append(phrase), self.go.wait(5)) and Way("web", 1)
         self.addCleanup(self.go.set)
@@ -230,6 +229,27 @@ class EarlySite(unittest.TestCase):
         self.assertIsNone(t.site(1))
 
 
+class Follows(unittest.TestCase):
+    """Whether a phrase needs the one before is asked beside the rest, and only when there is one."""
+
+    def follows(self, before):
+        r = Routes.__new__(Routes)
+        r.lock, r.later, r.latest, r.recent = threading.Lock(), {}, None, lambda: before
+        r.site, r.route = lambda phrase: None, lambda phrase: Way("p1", 0.9)
+        r.judge = mock.Mock(follows=mock.Mock(return_value=0.8))
+        return r.answer("ábrelo desde ahí"), r.judge.follows
+
+    def test_with_something_before(self):
+        way, asked = self.follows("la persona pidió «abre x»")
+        self.assertEqual(way, Way("p1", 0.9, follows=0.8))
+        asked.assert_called_once_with("ábrelo desde ahí", "la persona pidió «abre x»")
+
+    def test_with_nothing_before(self):
+        way, asked = self.follows("")
+        self.assertEqual(way, Way("p1", 0.9))
+        asked.assert_not_called()
+
+
 class NothingLeft(unittest.TestCase):
     """«busca en Google cómo hacer pan»: the address already carries the search, so opening it is all there is to do."""
 
@@ -260,7 +280,7 @@ class Votes(unittest.TestCase):
     def setUp(self):
         r = self.routes = Routes.__new__(Routes)
         r.programs = [Program("Firefox", "", "firefox", None), Program("Spotify", "", "spotify", None)]
-        r.known = {p.app: p for p in r.programs}
+        r.known, r.browsers = {p.app: p for p in r.programs}, []
         r.arrange = SimpleNamespace(does={}, routes=dict, questions=lambda *a: {})
         r.actions = {}
         self.open = [
@@ -323,6 +343,75 @@ class Votes(unittest.TestCase):
 
     def test_talk_that_is_not_an_order_stays_here(self):
         self.assertEqual(self.route("nada").to, "aqui")
+
+
+class Browsers(unittest.TestCase):
+    """Which browser opens a page, and what happens when the page was already open."""
+
+    def setUp(self):
+        self.did = []
+        visit = lambda name: lambda url: self.did.append((name, url)) or True
+        self.programs = [Program(n, "", n.lower(), None, visit=visit(n)) for n in ("Firefox", "Chromium")]
+        self.front = Window(1, "chat", "Chat", "", 1, (9, 9))
+        r = self.routes = Routes.__new__(Routes)
+        r.lock, r.later, r.latest, r.recent = threading.Lock(), {}, None, lambda: ""
+        r.arrange, r.actions, r.browsers = SimpleNamespace(handles=lambda route: False), {}, self.programs
+        r.desktop = SimpleNamespace(focused=lambda: self.front)
+        r.site = lambda phrase: "https://web.whatsapp.com"
+        r.judge = SimpleNamespace(tab=lambda phrase, url, tabs: tabs[0], whole=lambda *a: False)
+        self.tabs, self.named = [], "ninguno"
+        r.route = lambda phrase: Way("web", 0.9, about=dict(navegador=(self.named, 0.9)))
+        open_url = lambda url, browser=None: self.did.append((browser and browser.name, url))
+        for p in (
+            mock.patch.object(here, "open_url", open_url),
+            mock.patch.object(here, "tabs", lambda browsers: [t for t in self.tabs if t.browser in browsers]),
+        ):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def tab(self, browser, title, url=""):
+        return Tab(self.programs[browser], title, url, lambda: self.did.append(title) or True)
+
+    def go(self):
+        self.said = self.routes.go(self.routes.answer("abre whatsapp"), "abre whatsapp", None, None, None)
+        return self.did
+
+    def test_the_default_one(self):
+        self.assertEqual(self.go(), [(None, "https://web.whatsapp.com")])
+
+    def test_the_one_that_the_person_names(self):
+        self.named = "n1"
+        self.assertEqual(self.go(), [("Chromium", "https://web.whatsapp.com")])
+
+    def test_the_one_in_front(self):
+        self.front = Window(2, "chromium", "Chromium", "", 1, (9, 9))
+        self.assertEqual(self.go(), [("Chromium", "https://web.whatsapp.com")])
+
+    def test_a_page_that_is_open_is_brought_to_the_front(self):
+        self.tabs = [self.tab(0, "Noticias", "https://noticias.pe/"), self.tab(0, "(3) WhatsApp", "https://web.whatsapp.com/")]
+        self.assertEqual(self.go(), ["(3) WhatsApp"])
+        self.assertEqual(self.said, "Pasé a la pestaña de web.whatsapp.com")
+
+    def test_not_in_another_browser_than_the_named_one(self):
+        self.tabs, self.named = [self.tab(0, "WhatsApp", "https://web.whatsapp.com/")], "n1"
+        self.assertEqual(self.go(), [("Chromium", "https://web.whatsapp.com")])
+
+    def test_the_person_wants_another_one(self):
+        self.tabs = [self.tab(0, "WhatsApp", "https://web.whatsapp.com/")]
+        self.routes.judge.tab = lambda *a: None
+        self.assertEqual(self.go(), [(None, "https://web.whatsapp.com")])
+
+    def test_a_tab_that_is_gone_is_opened_again(self):
+        self.tabs = [self.tab(0, "WhatsApp", "https://web.whatsapp.com/")._replace(show=lambda: False)]
+        self.assertEqual(self.go(), [(None, "https://web.whatsapp.com")])
+
+    def test_only_the_tabs_of_that_site_are_shown_to_a_model(self):
+        same = lambda title, url="", site="https://web.whatsapp.com": same_site(self.tab(0, title, url), site)
+        self.assertTrue(same("x", "https://web.whatsapp.com/a?b"))
+        self.assertTrue(same("(3) WhatsApp"))  # not loaded since the browser opened: it only has a title
+        self.assertFalse(same("Descarga WhatsApp", "https://blog.com/whatsapp"))
+        self.assertFalse(same("Mi banco"))
+        self.assertTrue(same("Inicio", "https://www.youtube.com/", "https://youtube.com/results?search_query=pan"))
 
 
 class Music(unittest.TestCase):
@@ -549,6 +638,18 @@ class Answers(unittest.TestCase):
         self.assertIn("mándale el informe a Rosa", self.scene.before)
         self.assertIn("abre el correo y escribe el informe a Rosa", self.scene.before)
         self.assertIn("Listo · 1 paso", self.scene.before)
+
+    def test_a_phrase_that_needs_the_one_before(self):
+        """«open it from there»: the program is clear, what to open is not."""
+        self.s.worker.last = None
+        self.steps.finished("abre x", ("ok", "Abrí x.com"))
+        self.steps.finished("no, espera", ("stop", "Me detuve"))
+        self.assertIn("Abrí x.com", self.steps.before())  # not only the last one
+        self.assertTrue(self.steps.wants(Way("p1", 0.9, follows=0.9)))
+        self.assertFalse(self.steps.wants(Way("p1", 0.9, follows=0.2)))
+        self.assertTrue(self.steps.wants(Way("aqui", 0.9, follows=0.9)))
+        self.s.worker.last = object()  # the engine remembers what it did in this same window
+        self.assertFalse(self.steps.wants(Way("aqui", 0.9, follows=0.9)))
 
     def test_what_happened_long_ago_is_not_corrected(self):
         self.steps.finished("abre el correo", ("ok", "Abrí el correo"))
