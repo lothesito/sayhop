@@ -1,6 +1,7 @@
 """What Sayhop needs from an operating system. Each system implements this once; the rest of the program only knows these names."""
 from __future__ import annotations
 
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Callable, Container, Iterable, Iterator, Optional
@@ -52,8 +53,11 @@ class Space:
 class Program:
     name: str
     about: str
-    app: str  # matches Window.app when it is open
+    app: str
     launch: Callable[[], bool] = field(compare=False, repr=False)
+    alias: str = ""  # its windows may use another name
+
+    def owns(self, win: Window) -> bool: return bool(win.app) and win.app.lower() in (self.app.lower(), self.alias.lower())
 
 
 class Node:
@@ -133,6 +137,15 @@ class Desktop(ABC):
     def go_to_space(self, number: int) -> bool: return False
     def send_to_space(self, win: Window, number: int) -> bool: return False
 
+    def full_screen(self) -> bool:
+        """Does the window that has the focus take its whole monitor? Then our own piece goes away while it has nothing to say, like every bar."""
+        w = self.focused()
+        if not w: return False
+        o = self.output(); return w.size[0] >= o.width and w.size[1] >= o.height
+    def changes(self) -> Iterator[None]:
+        """One value each time that the windows may have changed. A desktop that can tell it should not be asked all the time."""
+        while True: yield; time.sleep(1)
+
     def settled(self, win: Window) -> Window:
         """Waits until the window stops sliding into place."""
         return win
@@ -169,7 +182,8 @@ class Platform(ABC):
     @abstractmethod
     def programs(self) -> list[Program]: ...
     @abstractmethod
-    def open_url(self, url: str) -> None: ...
+    def open_url(self, url: str) -> None:
+        """Opens a page, and brings its window to the front."""
     @abstractmethod
     def recorder(self, hands: str, microphone: str = "") -> list[str]:
         """Command that writes the microphone to stdout: raw, 16 bits, 24 kHz, mono."""

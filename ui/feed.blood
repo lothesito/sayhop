@@ -3,7 +3,8 @@ namespace sayhop_ui
 
 /// `state`: idle, listen, hear, work, aside (works, but small), ok, stop, ask, answer, or empty to hide everything; "level" only moves the halo.
 /// `sec`: how long an ok, stop, ask or answer stays before `mic` decides between listen and idle.
-@derive(std.Json) pub struct Words { state: str, text: str, sec: f64, mic: bool, level: f64 }
+/// `covered`: a full screen window is under the piece.
+@derive(std.Json) pub struct Words { state: str, text: str, sec: f64, mic: bool, level: f64, covered: bool }
 /// `mics`: names, and `mic` is the chosen one. `catching`: the shortcut that waits for a key. `note`: why the last key does not work.
 @derive(std.Json) pub struct Facts { look: str, talk: str, stop: str, catching: str, note: str, mics: Vec<str>, mic: u64, mute: u64 }
 @derive(std.Json) pub struct Line { words: Option<Words>, facts: Option<Facts> }
@@ -46,6 +47,7 @@ fn apply(mut s: State, raw: str, now: u64) {
 
 fn hear(mut s: State, got: Words, now: u64) {
     s.voice.heard = got.level.to_f32()
+    s.covered = got.covered
     if got.state == "level" { return }
     s.kind = got.state.clone()
     if s.kind == "work" || s.kind == "aside" || s.kind == "" { s.unfolded = false }  // the agent needs to see and touch what is under the panel

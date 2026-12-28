@@ -35,7 +35,7 @@ class Judge:
     def __init__(self, paid, failed): self.paid, self.failed = paid, failed; self.known = {}; self.lines = {r: Lines(r) for r in ("decide", "extract")}  # paid(answer) adds up the cost; failed(what, error) keeps a note
     def reset(self): self.known = {}
 
-    def warm(self): self.lines["decide"].open(2)  # a phrase may be heard in two parts, and each part asks
+    def warm(self): [line.open(2) for line in self.lines.values()]  # a phrase may be heard in two parts, and each part asks
 
     def ask(self, questions, role="decide", model=M.JEV, **state):
         j = self.lines[role].ask(dict(model=model, state=state, questions=questions)); self.paid(j); return j["answers"]

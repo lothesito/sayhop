@@ -35,7 +35,10 @@ class LinuxPlatform(Platform):
         return subprocess.run(["busctl", "--user", "get-property", *switch], capture_output=True, text=True).stdout.strip() == "b true"
     def actions(self): return {**(self.desktop.workspace_actions() if self.desktop else {}), **system.actions()}
     def programs(self): return system.programs()
-    def open_url(self, url): system.open_url(url)
+    def open_url(self, url):
+        """A browser that is already open gets a new page, and Wayland leaves its window where it was."""
+        system.open_url(url); browser = system.browser(); mine = [w for w in self.desktop.windows() if browser.owns(w)] if browser and self.desktop else []
+        if mine: self.desktop.focus(max(mine, key=lambda w: w.focused_at).id)
     def recorder(self, hands, microphone=""):
         return ["parec", "--raw", "--format=s16le", "--rate=24000", "--channels=1", "--latency-msec=20", "--client-name=sayhop", *(["--device=" + microphone] if microphone else [])]
     def microphones(self): return system.microphones()

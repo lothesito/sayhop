@@ -50,8 +50,13 @@ def programs():
     import gi
     gi.require_version("Gio", "2.0")
     from gi.repository import Gio
-    return [Program(a.get_name(), a.get_generic_name() or a.get_description() or "", (a.get_id() or "").removesuffix(".desktop"), lambda a=a: _launch(a))
-            for a in Gio.AppInfo.get_all() if a.should_show()]
+    return [_program(a) for a in Gio.AppInfo.get_all() if a.should_show()]
+def _program(a): return Program(a.get_name(), a.get_generic_name() or a.get_description() or "", (a.get_id() or "").removesuffix(".desktop"), lambda: _launch(a), a.get_startup_wm_class() or "")
+def browser():
+    import gi
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio
+    a = Gio.AppInfo.get_default_for_uri_scheme("https"); return a and _program(a)
 
 
 def microphones():

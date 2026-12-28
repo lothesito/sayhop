@@ -15,6 +15,7 @@ MINE = TMP + "/mine"; os.makedirs(MINE); os.makedirs(TMP + "/bin"); open(F + "/a
 open(TMP + "/bin/xdg-open", "w").write(f'#!/bin/sh\nexec chromium --user-data-dir={TMP}/browser --no-first-run --ozone-platform=wayland --force-renderer-accessibility "$1"\n'); os.chmod(TMP + "/bin/xdg-open", 0o755)  # never your own browser
 XDG = {f"XDG_{k}_HOME": f"{TMP}/{k.lower()}" for k in ("CONFIG", "DATA", "STATE", "CACHE")}; ENV = {k: v for k, v in os.environ.items() if k != "NO_AT_BRIDGE"} | XDG
 LAST = [""]  # what the piece answered
+os.makedirs(XDG["XDG_CONFIG_HOME"]); open(XDG["XDG_CONFIG_HOME"] + "/mimeapps.list", "w").write("[Default Applications]\nx-scheme-handler/https=chromium.desktop\n")
 def said(*words): return all(w in LAST[0].lower() for w in words)
 START = {x["id"] for x in niri("windows")}; mine = lambda app: sum(x["app_id"] == app and x["id"] not in START for x in niri("windows"))  # never counts or closes your own windows
 title = lambda w: next((x["title"] or "" for x in niri("windows") if x["id"] == w["id"]), "")
@@ -32,6 +33,9 @@ def texts(w):
 def moved(w):
     """The next workspace has the focus. Then it goes back to the test window."""
     a = next(x["workspace_id"] for x in niri("windows") if x["id"] == w["id"]); ok = not next(x["is_focused"] for x in niri("workspaces") if x["id"] == a); action("focus-window", "--id", str(w["id"])); return ok
+def page_in_front(w):
+    """The browser has the focus, also when it was already open behind. Then it goes back to the test window."""
+    ok = "chromium" in (focus_app() or "").lower(); ok and action("focus-window", "--id", str(w["id"])); return ok
 CASES = dict(kcalc=(["kcalc"], {}, [("siete más ocho, dale igual", lambda w: "15" in texts(w)), ("borra todo y suma nueve más seis", lambda w: "15" in texts(w) or "9+6" in texts(w).replace(" ", ""))]),
     kwrite=(["kwrite", F + "/notas.txt"], {}, [("abre el menú archivo", None), ("nuevo", lambda w: "notas" not in title(w) or mine("org.kde.kwrite") == 2)]),
     write=(["kwrite", F + "/notas.txt"], {}, [("escribe comprar pan y leche", lambda w: "lista de prueba comprar pan y leche" in " ".join(texts(w).lower().split())), ("borra todo y escribe llamar al banco", lambda w: "llamar al banco" in texts(w).lower() and "lista de prueba" not in texts(w).lower())]),
@@ -57,6 +61,8 @@ CASES = dict(kcalc=(["kcalc"], {}, [("siete más ocho, dale igual", lambda w: "1
     search=(["kclock"], {}, [("¿cuál es la última versión de Blender?", lambda w: said("blender") and any(c.isdigit() for c in LAST[0]))]),
     # a window that never stays still and publishes nothing: the words and the next program do not wait for it
     busy=([sys.executable, A + "/tests/sample_busy.py", "Chat"], dict(AT_SPI_BUS_ADDRESS="unix:path=/nonexistent", GTK_A11Y="none"), [("Necesito que revises, este, el reloj.", lambda w: focus_app() == "org.kde.kclock" and len(LAST[0]) > 5)]),
+    # the second one: the browser is behind, and the person repeats the verb because nothing happened yet
+    web=(["kclock"], {}, [("Abre Google.", page_in_front), ("Abre YouTube. | Abre. | Abre.", page_in_front)]),
     thunar=(["thunar", F], {}, [("abre la carpeta Fotos", lambda w: title(w).startswith("Fotos"))]),
     calc=(["soffice", f"-env:UserInstallation=file://{TMP}/lo", "--norestore", "--nologo", "--calc"], {}, [("pon la letra en negrita", None), ("abre el menú insertar", None)]),
     desk=(["kclock"], {}, [("baja el volumen", lambda w: volume() < VOL - .05), ("sube el volumen", lambda w: volume() > VOL - .015), ("ve al espacio de trabajo de abajo", moved), ("cierra este programa", lambda w: not mine("org.kde.kclock"))]),
@@ -73,6 +79,9 @@ def tell_calendar():
     os.makedirs(MINE + "/sayhop", exist_ok=True); open(MINE + "/sayhop/about.txt", "w").write(f"su calendario está en http://calendario.localhost:{server.server_port}\n"); return True
 VOL = volume()
 CALC = ("org.kde.kalk", "org.kde.kcalc")
+def sound(f):
+    """The voice of a phrase. «a | b» is a person who says something else a moment later."""
+    return (b"\0" * 14400).join(open(pcm(x), "rb").read() for x in f.split(" | "))
 def focus_app(): return (niri("focused-window") or {}).get("app_id")
 def space_of(apps): return next((x["workspace_id"] for x in niri("windows") if x["app_id"] in apps and x["id"] not in START), None)
 def main(names):
@@ -80,7 +89,7 @@ def main(names):
     def cut(*_): signal.signal(signal.SIGTERM, signal.SIG_IGN); sys.exit("cut short")
     signal.signal(signal.SIGTERM, cut)
     try:
-        app = subprocess.Popen([sys.executable, "-u", *(os.environ.get("APP") or "-m sayhop").split()], cwd=A, env={**os.environ, "SAYHOP_TEST": "1", "SAYHOP_CHOICES": MINE + "/sayhop/choices.json", "PATH": f"{TMP}/bin:" + os.environ["PATH"], "SAYHOP_MIC": SINK + ".monitor"}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        app = subprocess.Popen([sys.executable, "-u", *(os.environ.get("APP") or "-m sayhop").split()], cwd=A, env={**os.environ, "SAYHOP_TEST": "1", "SAYHOP_CHOICES": MINE + "/sayhop/choices.json", "PATH": f"{TMP}/bin:" + os.environ["PATH"], "SAYHOP_MIC": SINK + ".monitor", "XDG_CONFIG_HOME": XDG["XDG_CONFIG_HOME"]}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         threading.Thread(target=lambda: ([L.put(l.strip()) for l in app.stdout], L.put(None)), daemon=True).start()
         def until(*starts, t=30):
             end = time.time() + t
@@ -103,8 +112,8 @@ def main(names):
                 m = Manos(A + "/sayhop-hands"); m(op="ventana", id=w["id"]); m(op="tecla", teclas=["f9"]); time.sleep(.5); m.p.stdin.close()
             for i, (f, check, *yes) in enumerate(orders):
                 assert niri("focused-window")["id"] not in start, "another window has the focus"
-                OPEN or key("abajo"); time.sleep(.1); subprocess.run(["pacat", "--device=" + SINK, "--raw", "--format=s16le", "--rate=24000", "--channels=1", "--latency-msec=20", pcm(f)]); OPEN or key("arriba")
-                LAST[0] = ""; l = until("[ok]", "[stop]", "[ask]", "[answer]"); LAST[0] = l.removeprefix("[answer]") if l.startswith("[answer]") else ""
+                OPEN or key("abajo"); time.sleep(.1); began = time.time(); subprocess.run(["pacat", "--device=" + SINK, "--raw", "--format=s16le", "--rate=24000", "--channels=1", "--latency-msec=20"], input=sound(f)); first = began + len(sound(f.split(" | ")[0])) / 48000; OPEN or key("arriba")
+                LAST[0] = ""; l = until("[ok]", "[stop]", "[ask]", "[answer]"); LAST[0] = l.removeprefix("[answer]") if l.startswith("[answer]") else ""; print(f"     {time.time() - first:.2f} s from the end of the first words to the result")
                 if yes and l.startswith("[ask]"):
                     time.sleep(.5)
                     for s in ("abajo", "arriba") * 2: key(s); time.sleep(.08)

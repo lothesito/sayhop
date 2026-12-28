@@ -9,7 +9,7 @@ SMALL = 60  # wide: bigger than the pointer alone, smaller than any words
 
 
 class Bar(Ui):
-    def __init__(self): super().__init__("piece"); self.last = ("idle", "", 0); self.size = (0, 0); self.mic = False; self.window = None
+    def __init__(self): super().__init__("piece"); self.last = ("idle", "", 0); self.size = (0, 0); self.mic = self.covered = False; self.window = None
     def listen(self, each):
         """each(line) for what the person clicks."""
         def line(l):
@@ -24,7 +24,11 @@ class Bar(Ui):
     def tell(self, **line):
         self.send(**line)
         if window := self.window: window.send(**line)
-    def _words(self, state, text="", sec=0, level=0): return dict(words=dict(state=state, text=text, sec=sec, mic=self.mic, level=level))
+    def _words(self, state, text="", sec=0, level=0): return dict(words=dict(state=state, text=text, sec=sec, mic=self.mic, level=level, covered=self.covered))
+    def watch(self, desktop):
+        """Over a full screen window the piece only shows while it listens, works or has something to say."""
+        for _ in desktop.changes():
+            if (now := desktop.full_screen()) != self.covered: self.covered = now; self.level(0)
     def rest(self): self("listen" if self.mic else "idle")
 
     def box(self, screen):

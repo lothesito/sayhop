@@ -37,11 +37,25 @@ def is_program(route): return route[0] == "p" and route[1:].isdigit()
 def opens_something(route): return route == "web" or is_window(route) or is_program(route)
 
 
+class Thought:
+    """What is worked out about a phrase in the background: where it goes and, in case it is a website, which one. Both at once: the second costs almost nothing, and asking it later would be one more wait."""
+    def __init__(self, phrase, route, site): self._way = self._ask(route, phrase); self._site = self._ask(site, phrase)
+    def _ask(self, what, phrase):
+        box = []
+        def work():
+            try: box.append(what(phrase))
+            except Exception as x: print("thinking:", type(x).__name__, str(x)[:120], flush=True)
+        job = threading.Thread(target=work, daemon=True); job.start(); return job, box
+    def _answer(self, asked, wait): job, box = asked; job.join(wait); return box[0] if box else None
+    def way(self, wait): return self._answer(self._way, wait) or Way()
+    def site(self, wait=4): return self._answer(self._site, wait)
+
+
 class Routes:
     def __init__(self, judge):
         self.judge = judge; self.desktop = here.desktop; self.later = {}; self.lock = threading.Lock(); self.arrange = Arrange()
         self.actions = {"cerrar_aviso": self._close_dialog, **here.actions()}
-        self.programs = self._programs(); self.known = {p.app.lower(): p for p in self.programs}
+        self.programs = self._programs(); self.known = {n.lower(): p for p in self.programs for n in (p.alias, p.app) if n}
 
     def _programs(self):
         names = {}
@@ -66,9 +80,9 @@ class Routes:
     def think(self, phrase):
         """Starts to work out the route of a phrase in the background: the person may still be talking."""
         with self.lock:
-            if phrase not in self.later: box = {}; job = threading.Thread(target=lambda: box.update(r=self.route(phrase)), daemon=True); job.start(); self.later[phrase] = job, box
+            if phrase not in self.later: self.later[phrase] = Thought(phrase, self.route, self.judge.site)
             return self.later[phrase]
-    def answer(self, phrase, wait=4): job, box = self.think(phrase); job.join(wait); return box.get("r", Way())
+    def answer(self, phrase, wait=4): return self.think(phrase).way(wait)
     def reset(self): self.later = {}
     def settled(self, phrase):
         """Is it already clear that it is a question, or that the order goes somewhere else, and that nothing is missing?"""
@@ -115,7 +129,7 @@ class Routes:
         if is_window(route): return self.desktop.focus(int(route[1:])) and "Cambié de ventana"
         if is_program(route): return self._open(self.programs[int(route[1:])])
         if route == "web":
-            if not (site := self.judge.site(phrase)): return None
+            if not (site := self.think(phrase).site() or self.judge.site(phrase)): return None
             here.open_url(address(site)); return f"Abrí {site}"
         if not screen: return None
         middle = dict(op="scroll", x=screen.w / 2, y=screen.h * .6)
@@ -123,7 +137,7 @@ class Routes:
         return hands(**orders[route])["ok"] and "Listo"
 
     def _open(self, program):
-        w = next((w for w in self.desktop.windows() if w.app and w.app.lower() == program.app.lower()), None)
+        w = next((w for w in self.desktop.windows() if program.owns(w)), None)
         if w: return self.desktop.focus(w.id) and f"Pasé a {program.name}"
         return program.launch() and f"Abrí {program.name}"
     def _close_dialog(self):

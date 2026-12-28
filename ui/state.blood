@@ -27,6 +27,8 @@ pub struct State {
     facts: Facts = Facts { look: "", talk: "", stop: "", catching: "", note: "", mics: [], mic: 0, mute: 0 }
     unfolded: bool = false
     page: Page = .General
+    /// A full screen window is under it.
+    covered: bool = false
     /// How wide the pill is going to be.
     goal_w: f32 = 0.0
     /// How high the words of an answer are.

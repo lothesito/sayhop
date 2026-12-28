@@ -5,6 +5,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from types import SimpleNamespace
 
@@ -125,6 +126,20 @@ class Test:
             bar("answer", "Mañana lunes 28 tienes un café con Rosa a las 11:00 y, por la tarde, el dentista a las 4. El martes no tienes nada anotado.", 9); self.check("an answer opens a card with all its words", wait(lambda: bar.size[0] == 428 and bar.size[1] > 90, 3), str(bar.size)); time.sleep(.6); folder and self.shot(f"{folder}/answer.png")
             self.dropdown(bar, folder); self.window(bar, panel, pressed, folder)
         finally: bar.close(); self.check("the piece closes with the agent", bar.p.wait(5) == 0)
+    def covered(self, folder):
+        """Under a full screen window the piece at rest goes away, does not take clicks, and comes back when it has something to say."""
+        bar = Bar(); clicked = []; bar.listen(clicked.append); full = desktop.window_actions()["pantalla_completa"]; out = desktop.output(); dark = lambda: self.dark_in_the_middle(out, folder)
+        try:
+            threading.Thread(target=bar.watch, args=(desktop,), daemon=True).start(); wait(lambda: bar.size[0], 8); bar.rest(); time.sleep(.6); self.check("the piece shows over a normal window", dark() and not bar.covered)
+            full(desktop.focused()); t = time.time(); self.check("notices the full screen window", wait(lambda: bar.covered, 5), f"{time.time() - t:.2f} s"); time.sleep(1); self.check("the piece goes away", not dark())
+            self.hands(op="clic", x=out.x + out.width / 2, y=out.y + self.screen.area[1] + 12); time.sleep(.4); self.check("and takes no clicks", not clicked, str(clicked))
+            bar("work", "Abriendo la calculadora"); self.check("it comes back to say something", wait(dark, 3)); bar.rest(); self.check("and goes away again", wait(lambda: not dark(), 3))
+            full(desktop.focused()); self.check("out of full screen it is there", wait(lambda: not bar.covered and dark(), 6)); time.sleep(.8)
+        finally: bar.close(); bar.p.wait(5); self.screen.take()
+    def dark_in_the_middle(self, out, folder):
+        """The ground of the piece, somewhere between the top of the monitor and the place under the bars. The samples are light."""
+        path = os.path.join(folder or tempfile.gettempdir(), "covered.png"); self.shot(path); im = Image.open(path).convert("L"); k = im.width / out.width; middle, low = out.width / 2, int(self.screen.area[1]) + 25
+        return sum(im.getpixel((int((middle + a) * k), int(b * k))) < 70 for a in range(-20, 21) for b in range(low)) > .4 * 41 * 13
     def dropdown(self, bar, folder):
         """With the mouse: the pointer, the button that appears under it, a new key, an animation, and the cross."""
         other = next(c for c, name in here.shortcut_keys.items() if name == "F8"); saved = Choices.load; letter = next(c for c in range(1, 50) if c not in here.shortcut_keys and c not in (*here.stop_key, *here.modifiers))
@@ -159,9 +174,9 @@ class Test:
     def run(self, folder=None, *only):
         try:
             self.first = self.open("Sayhop sample"); time.sleep(.5); self.enter()
-            steps = (self.reading, self.picture, self.mouse, self.typing, *((self.menus, self.person) if MAC else ()), self.focus, self.arrange, self.piece, self.microphone, self.system, self.travel)  # travel starts other hands, and Wayland lets only one program write
+            steps = (self.reading, self.picture, self.mouse, self.typing, *((self.menus, self.person) if MAC else ()), self.focus, self.arrange, self.piece, self.covered, self.microphone, self.system, self.travel)  # travel starts other hands, and Wayland lets only one program write
             for step in [s for s in steps if not only or s.__name__ in only]:
-                try: step(*([folder] if step in (self.picture, self.menus, self.piece) else []))
+                try: step(*([folder] if step in (self.picture, self.menus, self.piece, self.covered) else []))
                 except Exception as x: self.check(step.__name__, False, f"{type(x).__name__}: {x}")
         finally:
             self.hands.p.stdin.close()

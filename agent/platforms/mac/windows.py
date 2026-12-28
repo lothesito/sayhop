@@ -82,6 +82,12 @@ class MacDesktop(Desktop):
         s = next(s for s in AppKit.NSScreen.screens() if self._output(s) == out); f, v = s.frame(), s.visibleFrame()
         return v.origin.x - f.origin.x, f.origin.y + f.size.height - v.origin.y - v.size.height, v.size.width, v.size.height
 
+    def full_screen(self):
+        """Beside the camera of some screens there is no window, so the size does not tell it."""
+        w = self.focused(); ref = w and self._reference(w.id)[1]
+        try: return bool(ref is not None and ax.get(ref, "AXFullScreen"))
+        except Gone: return False
+
     def corner(self, win, area, out): return win.raw[0] - out.x, win.raw[1] - out.y
     def layout(self, win): return (w := self.find(win.id)) and (w.raw, w.size)
     def picture(self, win, box):

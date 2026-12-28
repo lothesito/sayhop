@@ -3,6 +3,7 @@ import functools
 import json
 import os
 import re
+import socket
 import time
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from . import niri_place, pictures
 from .compositor import Compositor, ask, short, tell
 
 SLIDE = .4  # seconds that a window may take to slide into place
+MOVES = tuple('{"' + e for e in ("WindowFocusChanged", "WindowLayoutsChanged", "WorkspaceActivated"))  # not the ones of each new title: a terminal may send ten per second
 
 
 def query(*a): return ask("niri", "msg", "-j", *a)
@@ -41,6 +43,16 @@ class Niri(Compositor):
     def close(self, id): return action("close-window", "--id", str(id))
     def output(self):
         o = query("focused-output"); v = o["logical"]; return Output(o["name"], v["x"], v["y"], v["width"], v["height"], v["scale"])
+    def changes(self):
+        """niri tells them as they happen."""
+        yield
+        try:
+            with socket.socket(socket.AF_UNIX) as s:
+                s.connect(os.environ["NIRI_SOCKET"]); s.sendall(b'"EventStream"\n')
+                for line in s.makefile():
+                    if line.startswith(MOVES): yield
+        except OSError: pass
+        yield from super().changes()
     def settled(self, win):
         ago = time.monotonic() - win.focused_at
         if not 0 <= ago < SLIDE: return win

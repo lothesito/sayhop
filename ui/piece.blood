@@ -12,12 +12,14 @@ const STOP_ROOM: f32 = 40.0
 fn label(s: State) -> str { if s.text.is_empty() && s.kind == "listen" { "Te escucho" } else { s.text.clone() } }
 /// «aside»: it works, but the agent reads the window from its picture, and the words would cover part of it.
 fn is_small(s: State) -> bool { !s.unfolded && (s.kind == "idle" || s.kind == "aside" || s.kind == "") }
+/// Nothing to say, and a window that wants the whole screen: like the bars of the desktop, it goes away.
+fn is_gone(s: State) -> bool { !s.unfolded && (s.kind == "" || s.kind == "idle" && s.covered) }
 fn is_moving(s: State) -> bool { !is_small(s) || s.kind == "aside" }
 fn tint(s: State) -> u32 { if s.kind == "ok" { MINT } else if s.kind == "ask" { AMBER } else { WHITE } }
 
 pub fn draw_piece(s: State, mut v: ui.View<Msg>) {
     if s.unfolded { dropdown(s, mut v) }
-    else if s.kind == "" { return }
+    else if is_gone(s) { return }
     else if is_small(s) { rest(s, mut v) }
     else if s.kind == "answer" { answer_card(s, mut v) }
     else { pill(s, mut v) }

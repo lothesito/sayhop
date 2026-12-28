@@ -13,16 +13,17 @@ from PIL import Image, ImageDraw
 
 from agente_arq import Arq
 from platforms import here
-from platforms.base import Space, Window
+from platforms.base import Desktop, Output, Program, Space, Window
 from sayhop import arrange, choices, director
 from sayhop.ahead import Ahead
+from sayhop.bar import Bar
 from sayhop.choices import Choices
 from sayhop.judge import IDLE, Lines
 from sayhop.live import PIECE, difference, fits, small_change, without_piece
 from sayhop.panel import Panel
 from sayhop.privacy import is_private
 from sayhop.report import report
-from sayhop.routes import Routes, Way, address, is_program, is_window, opens_something
+from sayhop.routes import Routes, Thought, Way, address, is_program, is_window, opens_something
 from sayhop.session import Session, addition, in_one_line
 from sayhop.steps import Steps
 
@@ -55,9 +56,37 @@ class SameQuestion(unittest.TestCase):
         class Slow(threading.Thread):  # between being made and being started there is time for somebody else to come
             def start(self): time.sleep(.01); super().start()
         for _ in range(5):
-            r = Routes.__new__(Routes); r.lock = threading.Lock(); r.later = {}; asked = []; got = []; r.route = lambda phrase: asked.append(phrase) or Way("web", 1); meet = threading.Barrier(6)
+            r = Routes.__new__(Routes); r.lock = threading.Lock(); r.later = {}; asked = []; got = []; r.route = lambda phrase: asked.append(phrase) or Way("web", 1); r.judge = mock.Mock(); meet = threading.Barrier(6)
             with mock.patch("sayhop.routes.threading.Thread", Slow): T = [threading.Thread(target=lambda: (meet.wait(), got.append(r.answer("abre x").to))) for _ in range(6)]; [t.start() for t in T]; [t.join(5) for t in T]
             self.assertEqual((asked, got), (["abre x"], ["web"] * 6))
+
+
+class EarlySite(unittest.TestCase):
+    """«abre Google»: where it goes and which site are asked at the same time, while the person may still be talking."""
+    def test_neither_question_waits_for_the_other(self):
+        both = threading.Barrier(2, timeout=2); ask = lambda answer: lambda phrase: both.wait() is not None and answer
+        t = Thought("abre Google", ask(Way("web", .9)), ask("Google")); self.assertEqual((t.way(3).to, t.site(3)), ("web", "Google"))
+    def test_knowing_the_way_does_not_wait_for_the_website(self):
+        go = threading.Event(); t = Thought("abre Google", lambda f: Way("web", .9), lambda f: go.wait(5) and "Google"); began = time.time()
+        self.assertEqual(t.way(1).to, "web"); self.assertLess(time.time() - began, .5); go.set(); self.assertEqual(t.site(1), "Google")
+    def test_a_failure_leaves_nobody_waiting(self):
+        broken = mock.Mock(side_effect=OSError("no network")); t = Thought("abre x", broken, broken); self.assertEqual(t.way(1), Way()); self.assertIsNone(t.site(1))
+
+
+class FullScreen(unittest.TestCase):
+    """Our own piece goes away under a window that takes the whole monitor."""
+    def test_only_a_window_as_big_as_the_monitor(self):
+        for size, full in (((1920, 1200), True), ((1920, 1160), False), ((960, 1200), False), (None, False)):
+            d = mock.Mock(focused=lambda: size and Window(1, "a", "a", "", 1, size), output=lambda: Output("eDP-1", 0, 0, 1920, 1200)); self.assertEqual(Desktop.full_screen(d), full, size)
+    def test_the_piece_is_told_once_per_change(self):
+        bar = Bar.__new__(Bar); bar.last = ("idle", "", 0); bar.mic = bar.covered = False; bar.window = None; sent = []; bar.send = lambda **l: sent.append(l["words"]["covered"]); full = iter([False, True, True, False])
+        bar.watch(mock.Mock(changes=lambda: range(4), full_screen=lambda: next(full))); self.assertEqual(sent, [True, False])
+
+
+class Names(unittest.TestCase):
+    def test_a_program_whose_windows_use_another_name(self):
+        p = Program("Spotify", "", "spotify-launcher", lambda: True, "Spotify"); win = lambda app: Window(1, app, app, "", 1, (9, 9))
+        self.assertTrue(p.owns(win("spotify"))); self.assertTrue(p.owns(win("Spotify-Launcher"))); self.assertFalse(p.owns(win("firefox"))); self.assertFalse(p.owns(win(""))); self.assertFalse(Program("X", "", "x", lambda: True).owns(win("")))
 
 
 class Connections(unittest.TestCase):

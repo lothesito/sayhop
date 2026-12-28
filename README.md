@@ -21,7 +21,7 @@ On macOS, `setup` makes `~/Applications/Sayhop.app`. The first time, it asks for
 
 ## Use it
 
-A small arrow stays at the top of the screen, in the middle. It never takes the focus, and no window changes its size.
+A small arrow stays at the top of the screen, in the middle. It never takes the focus, and no window changes its size. Like the bars of any desktop, it goes away under a full screen window: the talk key brings it back while it listens, works or answers.
 
 | You want to | Do this |
 |---|---|
@@ -102,7 +102,7 @@ voice audio -> Scribe v3 Live -> Jev 1.16 -> hands -> click or typing
 
 When it reads a window from its picture, the words would cover part of it: the piece shows them while you talk, and then folds into the small arrow until it has something to say.
 
-With the talk key there is no silence to wait for: releasing the key ends the order. With the microphone open, the order ends 0.6 s after you stop if it is already clear, or 1.3 s if it is not. It is clear when Jev is sure of the button, of the place it goes to, or that it is a question.
+With the talk key there is no silence to wait for: releasing the key ends the order. With the microphone open, the order ends 0.6 s after you stop if it is already clear, or 1.3 s if it is not. Once it is clear, a noise or saying the same again («abre, abre») holds it 0.9 s at most: only new words are part of the order. It is clear when Jev is sure of the button, of the place it goes to, or that it is a question.
 
 ## Results
 
