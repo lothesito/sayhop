@@ -33,7 +33,7 @@ class Voz(Jev):
             t[m["e"]] = m["t"]; ev(**{**m, "e": "voz_" + m["e"], "t": m["t"] / 1000})
             if m["e"] == "texto" and m["texto"]:
                 s._precalcula(m["texto"]); q, conf = s.pre[2][:2] if s.pre and s.pre[2] else (None, 0)  # sin ventana que leer no hay nada precalculado
-                if q and q in s.els_ids() and conf >= 0.7: s._di(seguro=True)
+                if q and q in s.els_ids() and conf >= 0.7: s._di(seguro=m["texto"])
             if m["e"] == "final": return m
     def _obedece(s, m):
         f = m["texto"]; s.salta = bool(s.pre and s.pre[0] == igual(f) and time.time() - s.pre[4] < 1.5)

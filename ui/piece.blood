@@ -18,6 +18,7 @@ pub fn draw_piece(s: State, mut v: ui.View<Msg>) {
     if s.unfolded { dropdown(s, mut v) }
     else if s.kind == "" { return }
     else if is_small(s) { rest(s, mut v) }
+    else if s.kind == "answer" { answer_card(s, mut v) }
     else { pill(s, mut v) }
 }
 

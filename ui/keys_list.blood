@@ -9,7 +9,7 @@ fn keys_list(s: State, mut v: ui.View<Msg>) {
         key_row(s, mut v, "talk", "Hablar", "mantén o toca", s.facts.talk, 1, .Talk, s.facts.catching == "talk")
         key_row(s, mut v, "stop", "Parar todo", "dos veces", s.facts.stop, 2, .Stop, s.facts.catching == "stop")
         key_row(s, mut v, "yes", "Decir que sí", "dos veces", s.facts.talk, 2, .None, false)
-        let help = if s.facts.catching == "" { "Haz clic en una tecla para cambiarla" } else if s.facts.note == "" { "Presiona la tecla nueva" } else { s.facts.note.clone() }
+        let help = if s.facts.catching == "" { "Haz clic en un atajo para cambiarlo" } else if s.facts.note == "" { "Presiona la tecla, o la combinación, y suéltala" } else { s.facts.note.clone() }
         v.row("help", ui.Box { w: .Fill, h: .Fixed(22.0), align: .End }) { mut v => v.text("note", help, v.style(letter(s, if s.facts.note == "" { 0x8d8d98 } else { AMBER }, 12.0))) }
     }
 }

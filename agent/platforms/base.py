@@ -97,6 +97,7 @@ class Frame:
 class Desktop(ABC):
     """Windows, monitors and pictures."""
     bar_in_pictures = True  # our own piece shows in the pictures of a window
+    lacks: dict[str, str] = {}  # the same as Platform.lacks, for this desktop
 
     @abstractmethod
     def focused(self) -> Optional[Window]: ...
@@ -142,12 +143,15 @@ class Desktop(ABC):
 
 class Platform(ABC):
     name = ""
-    talk_key = 0  # code of the key that people hold to talk
-    stop_key = 0  # two taps stop everything
-    shortcut_keys: dict[int, str] = {}  # the keys that can be a shortcut, because they write nothing, and what a person calls them
+    talk_key: tuple[int, ...] = ()  # codes of the keys that people hold to talk
+    stop_key: tuple[int, ...] = ()  # two taps stop everything
+    shortcut_keys: dict[int, str] = {}  # the keys that can be a shortcut by themselves, because they write nothing, and what a person calls them
+    modifiers: dict[int, str] = {}  # the ones of the left side that make a combination with any other key
+    other_keys: dict[int, str] = {}  # names of the keys that only serve in a combination
     mouse_buttons: tuple[int, ...] = ()  # the ones that always mean a click
     back_keys: list[str] = []  # previous page in a browser
     private_apps: tuple[str, ...] = ()  # they show passwords or run what you type
+    lacks: dict[str, str] = {}  # what this system cannot do → why. tests/contract.py fails when something is missing and is not here
     desktop: Desktop
 
     @abstractmethod

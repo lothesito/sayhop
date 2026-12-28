@@ -52,8 +52,9 @@ class MacDesktop(Desktop):
         ref = self._reference(id)[1]; button = ref is not None and (ax.get(ref, "AXCloseButton") or ax.get(ref, "AXCancelButton"))
         return bool(button) and ax.AS.AXUIElementPerformAction(button, "AXPress") == 0
 
+    lacks = dict(flotar="every window of macOS floats", spaces="macOS has no public way to choose a desktop by its number",
+                 ventana_izquierda="the windows of macOS have no order", ventana_derecha="the windows of macOS have no order")
     def window_actions(self):
-        """macOS has no public way to choose a desktop by its number, so there are no `spaces`."""
         def full(w): ref = self._reference(w.id)[1]; return ref is not None and ax.AS.AXUIElementSetAttributeValue(ref, "AXFullScreen", not ax.get(ref, "AXFullScreen")) == 0
         def put(place):
             """`place`: from the free area of its monitor and the window now, to the new window. All as (x, y, width, height)."""

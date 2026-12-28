@@ -96,6 +96,8 @@ func (r *Runner) perform(ctx context.Context, o protocol.Order, f protocol.Field
 		return r.write(ctx, p, o, f)
 	case "tecla":
 		return r.Host.Keys(ctx, o.Teclas)
+	case "mover":
+		return r.Host.Move(ctx, p)
 	case "scroll":
 		return r.Host.Scroll(ctx, p, o.Dy)
 	}

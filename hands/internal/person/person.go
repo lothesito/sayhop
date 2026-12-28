@@ -15,6 +15,7 @@ const (
 	tap        = 300 * time.Millisecond // a shorter press of the talk key is a tap
 	doubleTap  = 700 * time.Millisecond // between the two taps that give permission
 	doubleStop = time.Second
+	forgotten  = 30 * time.Second
 )
 
 var (
@@ -23,12 +24,19 @@ var (
 	ErrEnd    = errors.New("fin")     // the agent is gone
 )
 
-// Keys are the codes that mean something. The rest are never looked at nor kept.
+// Chord is a shortcut: one key, or several held together.
+type Chord []int
+
+// Keys are the codes that mean something. The rest are never kept.
 type Keys struct {
-	Talk  int // held to talk; 0 = there is none, and one tap of Allow gives permission
+	Talk  Chord // held to talk; empty = there is none, and one tap of Allow gives permission
 	Allow int
-	Stop  int // twice in a row stops everything
+	Stop  Chord // twice in a row stops everything
+	// Twins says which key of the left side does the same as one of the right. In a chord either one will do.
+	Twins map[int]int
 }
+
+const firstButton = 256 // codes from here on, and the negative ones, are mouse buttons: nobody holds them to make a chord
 
 type Person struct {
 	Keys Keys
@@ -42,12 +50,16 @@ type Person struct {
 	tapAt  time.Time // end of the last short tap
 	stopAt time.Time
 
-	catching bool // the next key is a new shortcut, not an order
-	skip     int  // the key that was caught: letting go of it means nothing
+	held    map[int]time.Time // the keys that are down now, and since when
+	talking bool              // the talk chord is down
+
+	catching bool         // the next keys are a new shortcut, not an order
+	chosen   Chord        // the ones pressed so far, in order
+	skip     map[int]bool // the keys that were caught: letting go of them means nothing
 }
 
 func New(k Keys, tell func(protocol.Fields)) *Person {
-	return &Person{Keys: k, Tell: tell, Now: time.Now}
+	return &Person{Keys: k, Tell: tell, Now: time.Now, held: map[int]time.Time{}, skip: map[int]bool{}}
 }
 
 // Key is called for every key or mouse button that goes down or up.
@@ -56,16 +68,24 @@ func (p *Person) Key(code int, down bool) {
 		return
 	}
 	p.mu.Lock()
-	keys := p.Keys
+	if down {
+		p.held[code] = p.Now()
+	} else {
+		delete(p.held, code)
+	}
+	keys, was := p.Keys, p.talking
+	p.talking = p.isDown(keys.Talk) && (was || p.alone(keys.Talk))
+	is := p.talking
+	waits := down && !is && len(keys.Talk) > 1 && p.isPart(code, keys.Talk) && code != keys.Talk[len(keys.Talk)-1] // half of the talk chord is not an answer nor a stop
 	p.mu.Unlock()
-	if keys.Talk != 0 && code == keys.Talk {
-		p.Talk(down)
+	if is != was {
+		p.Talk(is)
 		return
 	}
-	if !down {
+	if !down || waits {
 		return
 	}
-	allows := keys.Talk == 0 && code == keys.Allow
+	allows := len(keys.Talk) == 0 && code == keys.Allow
 	p.mu.Lock()
 	stopAll := p.twice(code)
 	asked := p.reply(allows)
@@ -103,42 +123,60 @@ func (p *Person) Talk(down bool) {
 }
 
 // Shortcuts changes the keys while it runs.
-func (p *Person) Shortcuts(talk, stop int) {
+func (p *Person) Shortcuts(talk, stop Chord) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.Keys.Talk, p.Keys.Stop = talk, stop
 	p.stopAt = time.Time{}
 }
 
-// TalkKey is the code of the talk key now.
-func (p *Person) TalkKey() int {
+// TalkKeys are the codes of the talk key now.
+func (p *Person) TalkKeys() Chord {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.Keys.Talk
 }
 
-// Catch makes the next key a new shortcut: its code goes to the agent and it does nothing else.
+// Catch makes the next keys a new shortcut: when the first one is let go, the codes go to the agent. They do nothing else.
 func (p *Person) Catch(on bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.catching = on
+	p.catching, p.chosen = on, nil
 }
 
 func (p *Person) caught(code int, down bool) bool {
 	p.mu.Lock()
-	catches := down && p.catching
-	if catches {
-		p.catching, p.skip = false, code
+	if !down && p.skip[code] { // it was pressed to choose
+		delete(p.skip, code)
+		if !p.catching || len(p.chosen) == 0 {
+			p.mu.Unlock()
+			return true
+		}
+	} else if !p.catching || !down {
+		p.mu.Unlock()
+		return false
 	}
-	released := !down && p.skip != 0 && code == p.skip
-	if released {
-		p.skip = 0
+	button := code < 0 || code >= firstButton
+	if down {
+		p.chosen = append(p.chosen, code)
+		p.skip[code] = !button || code > 0
+	}
+	var ready Chord
+	if !down || button {
+		ready, p.catching, p.chosen = p.chosen, false, nil
 	}
 	p.mu.Unlock()
-	if catches {
-		p.Tell(protocol.Fields{"ev": "captura", "codigo": code})
+	if len(ready) > 1 {
+		for i, c := range ready {
+			if left, ok := p.Keys.Twins[c]; ok {
+				ready[i] = left
+			}
+		}
 	}
-	return catches || released
+	if ready != nil {
+		p.Tell(protocol.Fields{"ev": "captura", "codigos": ready})
+	}
+	return true
 }
 
 // Stop cuts the action and answers «no» to a pending question.
@@ -202,8 +240,11 @@ func (p *Person) reply(yes bool) bool {
 }
 
 func (p *Person) twice(code int) bool {
-	if code != p.Keys.Stop {
+	if !p.isPart(code, p.Keys.Stop) {
 		p.stopAt = time.Time{}
+		return false
+	}
+	if !p.isDown(p.Keys.Stop) {
 		return false
 	}
 	now := p.Now()
@@ -213,4 +254,41 @@ func (p *Person) twice(code int) bool {
 	}
 	p.stopAt = now
 	return false
+}
+
+// same says if a key that is down does for one of a chord. Alone, the right key is not the left one.
+func (p *Person) same(key, wanted int, c Chord) bool {
+	return key == wanted || len(c) > 1 && (p.Keys.Twins[key] == wanted || p.Keys.Twins[wanted] == key) && key != 0
+}
+
+// alone says if nothing else is down: Ctrl+Super+Space is not Ctrl+Space. A key that seems down for very long is one whose release was missed.
+func (p *Person) alone(c Chord) bool {
+	for key, since := range p.held {
+		if len(c) > 1 && !p.isPart(key, c) && p.Now().Sub(since) < forgotten {
+			return false
+		}
+	}
+	return true
+}
+
+func (p *Person) isPart(key int, c Chord) bool {
+	for _, wanted := range c {
+		if p.same(key, wanted, c) {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *Person) isDown(c Chord) bool {
+	for _, wanted := range c {
+		found := false
+		for key := range p.held {
+			found = found || p.same(key, wanted, c)
+		}
+		if !found {
+			return false
+		}
+	}
+	return len(c) > 0
 }

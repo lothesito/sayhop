@@ -10,6 +10,7 @@ from platforms import here
 from . import questions as Q
 from .arrange import Arrange
 from .privacy import is_private
+from .settings import MANY, SURE
 
 GROUP = 90  # Jev takes a limited number of options per question, so the programs go in groups
 
@@ -21,13 +22,14 @@ class Way:
     sure: float = 0
     more: float = 0  # how likely it is that something is left to do after opening that
     many: float = 0  # how likely it is that it needs several programs
+    know: float = 0  # how likely it is that the person wants an answer in words
     about: dict = field(default_factory=dict)  # which window and which workspace: (choice, certainty)
 
 
 def address(site):
     """«youtube» is a search; «youtube punto com» is an address."""
     site = site.strip(); u = re.sub(r"^https?://", "", site.lower()).replace(" punto ", ".").replace(" ", "") if "." in site or " punto " in site.lower() else ""
-    return "https://" + u if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+(/[^\s\"'<>]*)?", u) else "https://www.google.com/search?q=" + quote(site)
+    return ("http://" if site.lower().startswith("http://") else "https://") + u if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(/[^\s\"'<>]*)?", u) else "https://www.google.com/search?q=" + quote(site)
 
 
 def is_window(route): return route[0] == "v" and route[1:].isdigit()
@@ -59,14 +61,19 @@ class Routes:
         for w in sorted(self.desktop.windows(), key=lambda w: -w.focused_at):
             if (not now or w.id != now.id) and w.app: others.setdefault(w.app, w)
         others = list(others.values()); options = {"aqui": Q.HERE, **Q.BUILT_IN, **offered, **self.arrange.routes(), **{f"v{w.id}": Q.window(self.called(w)) for w in others}, "programa": Q.PROGRAM}
-        return now, dict(ruta=dict(type="choice", instructions=Q.ROUTE, criteria=options), mas=Q.MORE, varios=Q.MANY, **self.arrange.questions(now, others, self.called))
+        return now, dict(ruta=dict(type="choice", instructions=Q.ROUTE, criteria=options), mas=Q.MORE, varios=Q.MANY, saber=Q.KNOW, **self.arrange.questions(now, others, self.called))
 
     def think(self, phrase):
         """Starts to work out the route of a phrase in the background: the person may still be talking."""
-        if not phrase or phrase in self.later: return
-        box = {}; job = threading.Thread(target=lambda: box.update(r=self.route(phrase)), daemon=True); self.later[phrase] = (job, box); job.start()
-    def answer(self, phrase, wait=4): self.think(phrase); job, box = self.later[phrase]; job.join(wait); return box.get("r", Way())
+        if not phrase or phrase in self.later: return self.later.get(phrase)
+        box = {}; job = threading.Thread(target=lambda: box.update(r=self.route(phrase)), daemon=True); self.later[phrase] = (job, box); job.start(); return job, box
+    def answer(self, phrase, wait=4): job, box = self.think(phrase); job.join(wait); return box.get("r", Way())
     def reset(self): self.later = {}
+    def settled(self, phrase):
+        """Is it already clear that it is a question, or that the order goes somewhere else, and that nothing is missing?"""
+        way = self.answer(phrase)
+        if way.know >= .9 and way.many < MANY: return True
+        return way.to != "aqui" and way.sure >= SURE and max(way.more, way.many, way.know) < MANY and not self.arrange.lacks(way.to, way.about)
 
     def route(self, phrase):
         """Any failure means «this window»."""
@@ -80,7 +87,7 @@ class Routes:
             about = {k: (answers[k]["choice"], answers[k]["probabilities"].get(answers[k]["choice"], 0)) for k in ("sobre", "espacio") if k in answers}
             if route in self.arrange.does and route != "cerrar":  # «maximize» and «full screen» share the votes, and so does going to that same window
                 p = answers["ruta"]["probabilities"]; sure = sum(p.get(k, 0) for k in {*self.arrange.does, about["sobre"][0]} - {"cerrar"})
-            return Way(route, sure, answers["mas"]["noul"], answers["varios"]["noul"], about)
+            return Way(route, sure, answers["mas"]["noul"], answers["varios"]["noul"], answers["saber"]["noul"], about)
         except Exception as x: print("route:", type(x).__name__, str(x)[:120], flush=True); return Way()
 
     def _program(self, phrase, answers, sure):

@@ -48,4 +48,5 @@ class Niri(Compositor):
     def workspace_actions(self):
         do = lambda c: lambda: action(c) and "Listo"
         return dict(espacio_abajo=do("focus-workspace-down"), espacio_arriba=do("focus-workspace-up"), ventana_izquierda=do("focus-column-left"),
-                    ventana_derecha=do("focus-column-right"), ver_todo=do("toggle-overview"))
+                    ventana_derecha=do("focus-column-right"), ver_todo=do("toggle-overview"),
+                    captura=lambda: action("screenshot-screen") and "Listo, quedó guardada")

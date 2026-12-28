@@ -4,6 +4,7 @@ from .compositor import Placed, ask, short, tell
 
 
 class Hyprland(Placed):
+    lacks = dict(ver_todo="Hyprland has no overview without a plugin")
     def windows(self):
         return [self._window(c, i) for i, c in enumerate(ask("hyprctl", "-j", "clients") or []) if c.get("mapped", True)]
     def _window(self, c, order):
@@ -29,4 +30,4 @@ class Hyprland(Placed):
     def send_to_space(self, win, number): return tell("hyprctl", "dispatch", "movetoworkspacesilent", f"{number},address:{win.id:#x}")
     def workspace_actions(self):
         do = lambda *c: lambda: tell("hyprctl", "dispatch", *c) and "Listo"
-        return dict(espacio_abajo=do("workspace", "r+1"), espacio_arriba=do("workspace", "r-1"), ventana_izquierda=do("movefocus", "l"), ventana_derecha=do("movefocus", "r"))
+        return {**super().workspace_actions(), **dict(espacio_abajo=do("workspace", "r+1"), espacio_arriba=do("workspace", "r-1"), ventana_izquierda=do("movefocus", "l"), ventana_derecha=do("movefocus", "r"))}

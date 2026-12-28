@@ -31,7 +31,6 @@ def actions():
         wpctl=dict(volumen_mas=_louder, volumen_menos=_do(*_VOLUME, "10%-"), silencio=_do("wpctl", "set-mute", _SINK, "toggle")),
         brightnessctl=dict(brillo_mas=_do("brightnessctl", "set", "10%+"), brillo_menos=_do("brightnessctl", "set", "10%-")),
         playerctl=dict(musica_pausa=_do("playerctl", "play-pause"), musica_siguiente=_do("playerctl", "next"), musica_anterior=_do("playerctl", "previous")))
-    if os.environ.get("NIRI_SOCKET"): tools["niri"] = dict(captura=lambda: _run("niri", "msg", "action", "screenshot-screen").returncode == 0 and "Listo, quedó guardada")
     tools["loginctl"] = dict(bloquear=_do("loginctl", "lock-session"))
     return {name: do for tool, group in tools.items() if shutil.which(tool) for name, do in group.items()}
 

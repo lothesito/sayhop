@@ -3,6 +3,7 @@ import time
 
 from platforms import here
 
+from .settings import TEST
 from .ui import Ui
 
 LISTENING = ("listen", "hear")
@@ -17,8 +18,8 @@ class Bar(Ui):
             else: each(l)
         super().listen(line)
     def __call__(self, state, text="", sec=3):
-        if state not in LISTENING and text: print(f"[{state}] {text}", flush=True)
-        self.last = (state, text, sec if state in ("ok", "stop") else 0); self.again()
+        if state not in LISTENING and text: print(f"[{state}] " + (f"({len(text)} letters)" if state == "answer" and not TEST else text), flush=True)  # an answer may be private: the log does not keep it
+        self.last = (state, text, sec if state in ("ok", "stop", "answer") else 0); self.again()
     def again(self): self.tell(**self._words(*self.last))
     def level(self, v): self.tell(**self._words("level", level=v))
     def tell(self, **line):

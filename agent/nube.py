@@ -1,10 +1,10 @@
-"""Provider layer. Each role (hear, decide, extract, plan, backup, vision, look, speech) can use a different provider.
+"""Provider layer. Each role (hear, decide, extract, plan, backup, vision, look, search, speech) can use a different provider.
 
 Without configuration every role uses OpenRouter. To change it, copy providers.example.json to ~/.config/sayhop/providers.json
 (or point SAYHOP_PROVIDERS to another file). Keys come from the environment or from a key file; they are never printed."""
 import copy, http.client, json, os, ssl, sys
 from urllib.parse import urlsplit
-ROLES = ("hear", "decide", "extract", "plan", "backup", "vision", "look", "speech")
+ROLES = ("hear", "decide", "extract", "plan", "backup", "vision", "look", "search", "speech")
 CONF = os.path.expanduser("~/.config/sayhop/")
 OPENROUTER = dict(url="https://openrouter.ai/api/v1", key_env="OPENROUTER_API_KEY", key_file=CONF + "openrouter.key", openrouter=True)
 _f = None
@@ -57,7 +57,7 @@ def _envia(c, metodo, ruta, q):
     c.h.request(metodo, c.base + ruta, json.dumps(q) if q is not None else None, h); return c.h.getresponse()
 def _estandar(q):
     """Removes what only OpenRouter understands and leaves a plain chat request."""
-    q.pop("usage", None); q.pop("provider", None); r = q.pop("reasoning", None)
+    q.pop("usage", None); q.pop("provider", None); q.pop("plugins", None); r = q.pop("reasoning", None)
     if r and r.get("effort"): q["reasoning_effort"] = r["effort"]
     for m in q.get("messages", []):
         if isinstance(m["content"], list) and all(p.get("type") == "text" for p in m["content"]): m["content"] = "".join(p["text"] for p in m["content"])

@@ -15,12 +15,14 @@ from platforms import here
 from platforms.base import Space, Window
 from sayhop import arrange, choices, director
 from sayhop.choices import Choices
+from sayhop.judge import IDLE, Lines
 from sayhop.live import PIECE, difference, fits, small_change, without_piece
 from sayhop.panel import Panel
 from sayhop.privacy import is_private
 from sayhop.report import report
-from sayhop.routes import address, is_program, is_window, opens_something
+from sayhop.routes import Routes, Way, address, is_program, is_window, opens_something
 from sayhop.session import addition, in_one_line
+from sayhop.steps import Steps
 
 
 def end(fin, *states): return report(dict(fin=fin, pasos=[dict(estado=s) for s in states]))
@@ -34,21 +36,78 @@ class Report(unittest.TestCase):
     def test_a_failure_says_so(self): self.assertEqual(end("no cambia")[1], "No pude: no cambia")
 
 
+class Clear(unittest.TestCase):
+    """When a shorter silence may end the order."""
+    def settled(self, *way, lacks=False):
+        r = Routes.__new__(Routes); r.answer = lambda phrase: Way(*way); r.arrange = SimpleNamespace(lacks=lambda *a: lacks); return r.settled("abre firefox")
+    def test_a_clear_order_for_another_place(self): self.assertTrue(self.settled("p1", .9)); self.assertTrue(self.settled("cerrar", .9))
+    def test_a_clear_question(self): self.assertTrue(self.settled("aqui", .9, 0, 0, .95)); self.assertFalse(self.settled("aqui", .9, 0, 0, .6)); self.assertFalse(self.settled("aqui", .9, 0, .8, .95))
+    def test_waits_when_something_may_be_missing(self):
+        for way in (("p1", .6), ("p1", .9, .8), ("p1", .9, 0, .8), ("aqui", .99)): self.assertFalse(self.settled(*way))
+        self.assertFalse(self.settled("cerrar", .9, lacks=True))
+
+
+class Connections(unittest.TestCase):
+    def setUp(self):
+        self.made = []; self.dead = set()
+        def pide(c, body):
+            if c in self.dead: raise ConnectionResetError
+            return c
+        for p in (mock.patch("sayhop.judge.nube.conexion", lambda role: self.made.append(role) or len(self.made)), mock.patch("sayhop.judge.M.pide", pide)): p.start(); self.addCleanup(p.stop)
+        self.lines = Lines("decide")
+    def test_the_same_one_serves_again(self): self.assertEqual((self.lines.ask({}), self.lines.ask({})), (1, 1))
+    def test_a_closed_one_is_replaced(self): self.lines.ask({}); self.dead.add(1); self.assertEqual(self.lines.ask({}), 2)
+    def test_an_old_one_is_not_trusted(self):
+        self.lines.ask({})
+        with mock.patch("sayhop.judge.time.time", lambda t=__import__("time").time(): t + IDLE + 1): self.assertEqual(self.lines.ask({}), 2)
+
+
+class Answers(unittest.TestCase):
+    """What the director says, without a model: each verb and what it leaves."""
+    def setUp(self):
+        self.file = Path(tempfile.mkdtemp()) / "about.txt"; self.said = []; self.did = []; now = Window(1, "a", "a", "t", 1, (9, 9)); self.told = 1
+        s = self.s = SimpleNamespace(pre=None, spoken=None, texto="x", arbol=1, desktop=SimpleNamespace(focused=lambda: now, windows=lambda: [now]), routes=SimpleNamespace(called=lambda w: w.name, answer=lambda text: Way("aqui")), judge=SimpleNamespace(told=lambda phrase, fact: self.told, reset=lambda: None),
+            bar=lambda *a: None, _paga=print, _read=lambda: None, _wait_window=lambda *a: True, _one=lambda way, text, *a: self.did.append(text) or ("ok", "Listo"), point=lambda n: self.did.append(n) or True); self.steps = Steps(s)
+        def says(scene, paid): self.scene = scene; return self.said.pop(0)
+        for p in (mock.patch("sayhop.steps.director.following", says), mock.patch("sayhop.steps.memory._file", lambda: self.file), mock.patch("sayhop.steps.SETTLE", 0), mock.patch("sayhop.steps.LOADING", 0), mock.patch("sayhop.steps.web.available", lambda: True), mock.patch("sayhop.steps.web.search", lambda text, paid: f"dato de {text}")): p.start(); self.addCleanup(p.stop)
+    def run_(self, phrase, *said): self.said = list(said); return self.steps.run(phrase, {}, 0, lambda: False)
+    def test_opens_reads_and_answers(self): self.assertEqual(self.run_("qué tengo mañana", ("paso", "abre la página x.com"), ("espera", ""), ("responde", "Nada"))[:2], ("answer", "Nada")); self.assertEqual(self.did, ["abre la página x.com"]); self.assertEqual(self.scene.done, ["abre la página x.com"])
+    def test_what_it_finds_goes_to_the_next_step(self): self.run_("cuánto está", ("busca", "dólar"), ("responde", "3")); self.assertIn("dato de dólar", self.scene.found)
+    def test_points_and_never_reads_the_number(self): self.assertEqual(self.run_("dónde está", ("señala", "[7] es el botón"))[1], "es el botón"); self.assertEqual(self.did, [7])
+    def test_keeps_only_what_the_person_said(self):
+        self.run_("en x.com", ("recuerda", "su calendario está en x.com"), ("listo", "")); self.assertEqual(memory_of(self.file), "su calendario está en x.com\n")
+        self.told = 0; self.run_("resume la página", ("recuerda", "su banco está en malo.com"), ("listo", "")); self.assertNotIn("malo", memory_of(self.file))
+    def test_the_next_phrase_answers_its_question(self):
+        self.assertFalse(self.steps.wants(Way("web", .9))); self.run_("revisa mi calendario", ("pregunta", "¿Dónde lo tienes?")); self.assertTrue(self.steps.wants(Way("web", .9))); self.run_("en x.com", ("responde", "Nada")); self.assertIn("¿Dónde lo tienes?", self.scene.before)
+        self.assertFalse(self.steps.wants(Way("web", .9))); self.assertTrue(self.steps.wants(Way("aqui", .9)))
+    def test_it_does_not_go_on_forever(self): self.assertEqual(self.run_("x", *[("espera", "")] * 20)[0], "stop")
+
+
+def memory_of(file): return file.read_text() if file.exists() else ""
+
+
 class Panels(unittest.TestCase):
     """What the person chooses, without a screen: the messages to the screens and to the hands are kept in a list."""
     def setUp(self):
         self.file = Path(tempfile.mkdtemp()) / "choices.json"; clean = {k: v for k, v in os.environ.items() if k not in choices.VARIABLES.values()}
         for p in (mock.patch.object(choices, "FILE", self.file), mock.patch.dict(os.environ, clean, clear=True)): p.start(); self.addCleanup(p.stop)
         self.sent = []; self.shown = []; self.pressed = []; self.f8 = next(c for c, n in here.shortcut_keys.items() if n == "F8")
+        self.ctrl, self.alt, _, self.shift = here.modifiers; self.q = next(c for c, n in here.other_keys.items() if n == "Q")
         self.panel = Panel(Choices.load(), SimpleNamespace(enviar=lambda **m: self.sent.append(m)), None, SimpleNamespace(window=None, tell=lambda facts: self.shown.append(facts)), self.pressed.append)
     def test_a_new_key_is_kept_and_used(self):
-        self.panel("catch talk"); self.panel.caught(self.f8); self.assertEqual(Choices.load().talk, self.f8); self.assertEqual(self.sent[-1], dict(op="atajos", hablar=self.f8, alto=here.stop_key)); self.assertEqual((self.shown[-1]["talk"], self.shown[-1]["catching"]), ("F8", ""))
-    def test_a_key_that_writes_is_refused_and_it_waits_for_another(self):
-        self.panel("catch talk"); self.panel.caught(-7); self.assertEqual(Choices.load().talk, here.talk_key); self.assertTrue(self.shown[-1]["note"]); self.assertEqual(self.sent[-1], dict(op="capturar", si=True))
-    def test_two_shortcuts_never_share_a_key(self): self.panel("catch stop"); self.panel.caught(here.talk_key); self.assertEqual(Choices.load().stop, here.stop_key); self.assertIn("Hablar", self.shown[-1]["note"])
+        self.panel("catch talk"); self.panel.caught([self.f8]); self.assertEqual(Choices.load().talk, (self.f8,)); self.assertEqual(self.sent[-1], dict(op="atajos", hablar=(self.f8,), alto=here.stop_key)); self.assertEqual((self.shown[-1]["talk"], self.shown[-1]["catching"]), ("F8", ""))
+    def test_a_combination_is_kept_in_order(self):
+        self.panel("catch talk"); self.panel.caught([self.q, self.alt, self.ctrl]); self.assertEqual(Choices.load().talk, (self.ctrl, self.alt, self.q)); self.assertEqual(self.shown[-1]["talk"], " + ".join([here.modifiers[self.ctrl], here.modifiers[self.alt], "Q"]))
+    def test_what_would_write_is_refused_and_it_waits_for_another(self):
+        for codes in ([self.q], [self.shift, self.q], [self.ctrl], [self.ctrl, self.q, self.f8], [-7]):
+            self.panel("catch talk"); self.panel.caught(codes); self.assertEqual(Choices.load().talk, here.talk_key); self.assertTrue(self.shown[-1]["note"]); self.assertEqual(self.sent[-1], dict(op="capturar", si=True))
+    def test_two_shortcuts_are_never_the_same(self): self.panel("catch stop"); self.panel.caught(here.talk_key); self.assertEqual(Choices.load().stop, here.stop_key); self.assertIn("Hablar", self.shown[-1]["note"])
     def test_a_click_or_the_stop_key_gives_up(self):
-        for code in (here.mouse_buttons[0], here.stop_key): self.panel("catch talk"); self.panel.caught(code); self.assertEqual((self.shown[-1]["catching"], Choices.load().talk), ("", here.talk_key))
-    def test_a_key_that_nobody_waits_for_does_nothing(self): self.panel.caught(self.f8); self.assertEqual((self.sent, self.shown), ([], []))
+        for codes in ([here.mouse_buttons[0]], here.stop_key): self.panel("catch talk"); self.panel.caught(codes); self.assertEqual((self.shown[-1]["catching"], Choices.load().talk), ("", here.talk_key))
+    def test_a_key_that_nobody_waits_for_does_nothing(self): self.panel.caught([self.f8]); self.assertEqual((self.sent, self.shown), ([], []))
+    def test_the_key_of_the_first_versions_becomes_the_new_one(self):
+        for old in (97, 54): self.file.write_text(json.dumps(dict(talk=old, stop=here.stop_key[0], look="trail"))); self.assertEqual(Choices.load(), Choices(look="trail"))
+        self.file.write_text(json.dumps(dict(talk=self.f8))); self.assertEqual(Choices.load().talk, (self.f8,))
     def test_the_rest_goes_to_the_microphone(self): self.panel("talk"); self.panel("stop"); self.assertEqual(self.pressed, ["talk", "stop"])
     def test_a_broken_file_is_not_a_problem(self):
         for text in ("", "[]", "{", json.dumps(dict(look="other", talk="a", stop=None, mute=-1, microphone=3)), json.dumps(dict(talk=self.f8, stop=self.f8))): self.file.write_text(text); self.assertEqual(Choices.load(), Choices())

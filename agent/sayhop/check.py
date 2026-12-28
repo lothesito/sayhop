@@ -7,7 +7,7 @@ from platforms import here
 
 from .settings import HANDS, PIECE
 
-ROLES = nube.ROLES[:7]
+ROLES = nube.ROLES[:8]
 
 
 def programs():

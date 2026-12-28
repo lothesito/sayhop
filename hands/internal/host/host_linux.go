@@ -13,7 +13,9 @@ import (
 // Without an input method, symbols may come out as another key of the physical layout: better not to write them.
 const plain = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,"
 
-func About() Info { return Info{Esc: 1, Allow: 97, FocusEvery: 10 * time.Millisecond} } // evdev codes; 97 is Right Ctrl
+func About() Info { // evdev codes; 97 is Right Ctrl. AltGr is not here: it writes other letters
+	return Info{Esc: 1, Allow: 97, Twins: map[int]int{97: 29, 54: 42, 126: 125}, FocusEvery: 10 * time.Millisecond}
+}
 
 // Modes adds the options that only exist on this system.
 func Modes() func() bool { return func() bool { return false } }
@@ -52,6 +54,7 @@ func (h *linux) Type(ctx context.Context, text string) (bool, error) {
 	}
 	return whole, h.in.Type(ctx, text)
 }
+func (h *linux) Move(ctx context.Context, p desktop.Point) error { return h.in.Move(ctx, p) }
 func (h *linux) Scroll(ctx context.Context, p desktop.Point, lines int) error {
 	return h.in.Scroll(ctx, p, 0, lines)
 }

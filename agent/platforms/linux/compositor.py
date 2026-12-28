@@ -21,7 +21,7 @@ class Compositor(Desktop):
     def picture(self, win, box): return pictures.shot(box)
     def workspace_actions(self):
         """Actions on windows and workspaces, by the names of sayhop/questions.py."""
-        return {}
+        return dict(captura=lambda: pictures.save() and "Listo, quedó guardada")
 
 
 class Placed(Compositor):

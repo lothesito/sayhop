@@ -80,10 +80,12 @@ class Test:
             self.click("Verde"); self.check("chooses from the list", self.shows("«Color: Verde»"))
     def key(self, code):
         """A key of the person. On macOS it is a real one; on Linux the hands of the tests do not listen to the keyboard and it is simulated inside them."""
-        if not MAC: return self.hands.enviar(op="simular", n=code)
+        codes = code if isinstance(code, tuple) else (code,)
+        if not MAC: return self.hands.enviar(op="simular", codigos=codes)
         import Quartz as Q
-        for down in (True, False):
-            e = Q.CGEventCreateKeyboardEvent(None, code, down); Q.CGEventSetFlags(e, 0x100010 if down and code == here.talk_key else 0); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.1)
+        control = 0x40001 if 59 in codes else 0  # Control of the left side
+        for c, down in [*((c, True) for c in codes), *((c, False) for c in reversed(codes))]:
+            e = Q.CGEventCreateKeyboardEvent(None, c, down); Q.CGEventSetFlags(e, 0 if c == 59 and not down else control); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.1)
     def person(self):
         """What the person presses stops the agent. The keys come from outside the hands."""
         self.hands.persona.clear(); self.click("Contar"); time.sleep(.2); self.check("our own click is not the person", not self.hands.persona.is_set())
@@ -114,16 +116,17 @@ class Test:
             bar("ok", "Listo", .5); self.check("a message goes away by itself", wait(lambda: 0 < bar.size[0] < 60, 3), str(bar.size)); bar("ask", "¿Toco «Pagar»? Di «sí»", 0); self.check("a question shows at once", wait(lambda: bar.size[0] > 200, 1), str(bar.size))
             self.check("the piece does not take the focus", (w := desktop.focused()) and w.id == before, str(w)); self.check("the piece is not a window of the person", len(desktop.windows()) == count, str([(w.name, w.title) for w in desktop.windows()]))
             folder and self.shot(f"{folder}/desktop.png")
+            bar("answer", "Mañana lunes 28 tienes un café con Rosa a las 11:00 y, por la tarde, el dentista a las 4. El martes no tienes nada anotado.", 9); self.check("an answer opens a card with all its words", wait(lambda: bar.size[0] == 428 and bar.size[1] > 90, 3), str(bar.size)); time.sleep(.6); folder and self.shot(f"{folder}/answer.png")
             self.dropdown(bar, folder); self.window(bar, panel, pressed, folder)
         finally: bar.close(); self.check("the piece closes with the agent", bar.p.wait(5) == 0)
     def dropdown(self, bar, folder):
         """With the mouse: the pointer, the button that appears under it, a new key, an animation, and the cross."""
-        other = next(c for c, name in here.shortcut_keys.items() if name == "F8"); saved = Choices.load; letter = next(c for c in range(1, 50) if c not in here.shortcut_keys and c != here.stop_key)
+        other = next(c for c, name in here.shortcut_keys.items() if name == "F8"); saved = Choices.load; letter = next(c for c in range(1, 50) if c not in here.shortcut_keys and c not in (*here.stop_key, *here.modifiers))
         def click(x, y): out = self.screen.out; self.hands(op="clic", x=out.x + out.width / 2 + x, y=bar.box(self.screen)[1] + y)
         bar.rest(); wait(lambda: 0 < bar.size[0] < 60, 3); click(0, 14); self.check("the button of the panel appears under the pointer", wait(lambda: bar.size == (46, 56), 3), str(bar.size))
         click(0, 42); self.check("the panel unfolds", wait(lambda: bar.size[0] > 400, 3), str(bar.size)); time.sleep(1.2); folder and self.shot(f"{folder}/dropdown.png")
         click(150, 100); time.sleep(.4); self.key(letter); time.sleep(.3); folder and self.shot(f"{folder}/catching.png"); self.check("a key that writes is refused", saved().talk == here.talk_key)
-        self.key(other); self.check("the new talk key is kept", wait(lambda: saved().talk == other, 2), str(saved())); self.talks.clear(); self.key(other); self.check("the new talk key works at once", wait(lambda: [t["si"] for t in self.talks] == [True, False], 2), str(self.talks))
+        self.key(other); self.check("the new talk key is kept", wait(lambda: saved().talk == (other,), 2), str(saved())); self.talks.clear(); self.key(other); self.check("the new talk key works at once", wait(lambda: [t["si"] for t in self.talks] == [True, False], 2), str(self.talks))
         click(-94, 400); self.check("the animation is kept for the next time", wait(lambda: saved().look == "trail", 2), saved().look)
         time.sleep(.3); folder and self.shot(f"{folder}/chosen.png"); click(171, 32); self.check("the panel folds to the pointer", wait(lambda: bar.size == (46, 28), 3), str(bar.size)); time.sleep(.6); folder and self.shot(f"{folder}/folded.png")
     def window(self, bar, panel, pressed, folder):

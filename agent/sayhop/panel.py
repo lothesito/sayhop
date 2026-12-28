@@ -5,6 +5,7 @@ import threading
 
 from platforms import here
 
+from . import shortcut
 from .choices import LOOKS
 from .settings import HANDS
 from .ui import Ui
@@ -25,8 +26,8 @@ class Panel:
 
     # --- what it shows
     def facts(self):
-        mine = self.choices; name = lambda code: here.shortcut_keys.get(code, f"Tecla {code}"); ids = [i for i, _ in self.microphones]
-        return dict(look=mine.look, talk=name(mine.talk), stop=name(mine.stop), catching=self.catching, note=self.note,
+        mine = self.choices; ids = [i for i, _ in self.microphones]
+        return dict(look=mine.look, talk=shortcut.name(mine.talk), stop=shortcut.name(mine.stop), catching=self.catching, note=self.note,
                     mics=[n or "El del sistema" for _, n in self.microphones], mic=ids.index(mine.microphone) if mine.microphone in ids else 0, mute=round(mine.mute))
     def show(self): self.bar.tell(facts=self.facts())
 
@@ -40,17 +41,17 @@ class Panel:
         self.show()
 
     def catch(self, which):
-        """`which`: the shortcut that waits for a key, or «none»."""
+        """`which`: the shortcut that waits for its keys, or «none»."""
         self.catching = which if which in NAMES else ""; self.note = ""; self.hands.enviar(op="capturar", si=bool(self.catching)); self.show()
-    def caught(self, code):
-        which = self.catching
+    def caught(self, codes):
+        which = self.catching; codes = shortcut.clean(codes)
         if not which: return
         other = "stop" if which == "talk" else "talk"
-        if code in here.mouse_buttons or which == "talk" and code == here.stop_key: return self.catch("none")
-        if code not in here.shortcut_keys: self.note = "Esa tecla escribe. Prueba con F8 o Ctrl derecho" if here.name == "linux" else "Esa tecla escribe. Prueba con F8 o Comando derecho"
-        elif code == getattr(self.choices, other): self.note = f"Esa tecla ya es la de «{NAMES[other]}»"
+        if set(codes) & set(here.mouse_buttons) or which == "talk" and codes == here.stop_key: return self.catch("none")
+        if why := shortcut.problem(codes): self.note = why
+        elif codes == getattr(self.choices, other): self.note = f"Ese atajo ya es el de «{NAMES[other]}»"
         else:
-            self.choices.keep(**{which: code}); self.catching = self.note = ""; self.apply(); return self.show()
+            self.choices.keep(**{which: codes}); self.catching = self.note = ""; self.apply(); return self.show()
         self.hands.enviar(op="capturar", si=True); self.show()
     def apply(self): self.hands.enviar(op="atajos", hablar=self.choices.talk, alto=self.choices.stop)
 

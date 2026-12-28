@@ -81,8 +81,8 @@ def llamar(msgs, n, **k):
     return json.load(urllib.request.urlopen(urllib.request.Request(URL, q, {"Content-Type": "application/json"}), timeout=60))
 
 class Manos:
-    def __init__(s, ruta, prueba=False, tecla=0, al_hablar=None, ciego=False):
-        s.al_alto = s.al_capturar = None; s.al_hablar = al_hablar; s.p = subprocess.Popen([ruta] + (["-prueba"] if prueba else []) + (["-ciego"] if ciego else []) + (["-hablar", str(tecla)] if tecla else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+    def __init__(s, ruta, prueba=False, tecla=(), al_hablar=None, ciego=False):
+        s.al_alto = s.al_capturar = None; s.al_hablar = al_hablar; s.p = subprocess.Popen([ruta] + (["-prueba"] if prueba else []) + (["-ciego"] if ciego else []) + (["-hablar", "+".join(map(str, tecla))] if tecla else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         s.r = queue.Queue(); s.persona = threading.Event(); s.cuando = 0; threading.Thread(target=s._leer, daemon=True).start(); s.r.get(timeout=5)
     def _leer(s):
         for l in s.p.stdout:
@@ -91,7 +91,7 @@ class Manos:
                 if m["si"]: s.cuando = time.time(); s.persona.set()
                 s.al_hablar(m)
             elif m.get("ev") == "captura":
-                if s.al_capturar: s.al_capturar(m["codigo"])
+                if s.al_capturar: s.al_capturar(m["codigos"])
             elif m.get("ev") == "persona":
                 if not m.get("permiso"): s.cuando = time.time(); s.persona.set()
                 if m.get("alto") and s.al_alto: s.al_alto()
@@ -105,8 +105,7 @@ class Cerebro:
         s.tarea = None; s.hechos = []; s.alto = threading.Event(); s.img = None; s.b64 = None; s.leida = False; s.log = []
     # --- mirar
     def capturar(s):
-        r = subprocess.run(["grim", "-t", "ppm", "-"], stdout=subprocess.PIPE, check=True).stdout
-        return Image.open(io.BytesIO(r)).convert("RGB").resize((1024, 640), Image.BILINEAR)
+        raise NotImplementedError  # la foto la toma la plataforma: sayhop/screen.py
     def mirar(s, estable=False):
         im = s.capturar()
         for _ in range(8 if estable else 0):
@@ -225,7 +224,7 @@ class Cerebro:
         reg.update(texto=texto, x=round(x), y=round(y))
         if s.alto.is_set(): return "parado"
         if delicado:
-            s.aviso(f"¿Permites hacer clic en «{texto}»? Aprieta Ctrl derecho."); reg["permiso"] = si = s.m(op="permiso", seg=s.espera).get("si", False)
+            s.aviso(f"¿Permites hacer clic en «{texto}»? Toca dos veces la tecla de hablar."); reg["permiso"] = si = s.m(op="permiso", seg=s.espera).get("si", False)
             if not si: return "sin permiso"
             s.m.persona.clear()
         if R["primer_ms"] is None: R["primer_ms"] = round(1000 * (time.perf_counter() - t0))

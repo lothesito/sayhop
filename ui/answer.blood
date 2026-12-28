@@ -1,0 +1,35 @@
+/// An answer in words, in a card that hangs from the top of the screen like the pill. It goes away by itself, with its cross, or when the person talks again.
+namespace sayhop_ui
+
+const ANSWER_W: f32 = 400.0
+const ANSWER_PAD: f32 = 14.0
+const ANSWER_LINE: f32 = 20.0
+/// What the words leave free on the right, for the cross.
+const CROSS_ROOM: f32 = 34.0
+const ANSWER_WORDS: f32 = 338.0
+
+fn answer_card(s: State, mut v: ui.View<Msg>) {
+    let open = v.spring("answer", 1.0, motion.SETTLE)
+    v.col("low", ui.Box { h: .Fill, align: .Center, pad: ui.Insets { left: 0.0, right: 0.0, top: 8.0 * open, bottom: 0.0, specified: true } }) { mut v =>
+        let ground = v.style(ui.Style { bg: .Some(hex(NIGHT, 0.98)), radius: 20.0, opacity: open, pad: ui.Insets { left: ANSWER_PAD, right: ANSWER_PAD, top: ANSWER_PAD, bottom: ANSWER_PAD, specified: true }, shadow_blur: 12.0, shadow_dy: 4.0, shadow_alpha: 0.32 })
+        v.row("card", ui.Box { w: .Fixed(ANSWER_W), h: .Fixed(s.goal_h + ANSWER_PAD * 2.0), align: .Start, style: ground }) { mut v =>
+            v.col("words", ui.Box { w: .Fixed(ANSWER_WORDS), h: .Fill }) { mut v => v.text("said", s.text.clone(), v.style(letter(s, WHITE, LETTER_PT))) }
+            v.row("space", ui.Box { w: .Fill, h: .Hug }) { mut v => () }
+            cross(mut v, .Shut)
+        }
+    }
+}
+
+/// How many lines the words take, breaking them where the screen does: at the spaces.
+fn lines_of(s: State, sh: ui.Window) -> u64 needs { ui.WindowHost } {
+    let face = letter_face(s.own_letter)
+    let blank = sh.measure_text("a a", LETTER_PT, face, "") - sh.measure_text("aa", LETTER_PT, face, "")
+    let lines: u64 = 1
+    let used: f32 = 0.0
+    let words = s.text.split(" ")
+    for i in 0..words.len() {
+        let w = sh.measure_text(words[i], LETTER_PT, face, "")
+        if used > 0.0 && used + blank + w > ANSWER_WORDS { lines += 1; used = w } else { used += w + if used > 0.0 { blank } else { 0.0 } }
+    }
+    lines
+}

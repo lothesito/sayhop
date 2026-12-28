@@ -27,6 +27,14 @@ MANY = _yes_no(
     "Una persona maneja su computadora con la voz. ¿Hay que trabajar en dos programas distintos, uno después del otro, para cumplir lo que pide?",
     "Sí: nombra o necesita dos programas y hay algo que hacer en cada uno, por ejemplo leer un dato en uno y escribirlo en otro. También si pide algo para dos ventanas a la vez, o abrir un programa y después acomodar su ventana.",
     "No: basta con un programa, aunque haya que abrirlo antes, tenga varios pasos o tenga que exportar, mover, compartir o enviar algo desde él. Tampoco si solo pide pasar a una ventana, moverla o cerrarla, sin nada más, o algo de la computadora como el volumen, o si no es un pedido.")
+KNOW = _yes_no(
+    "Una persona maneja su computadora con la voz. ¿Le pide a la computadora que le diga algo: que responda, cuente, busque o explique?",
+    "Sí: lo único que quiere es saber algo que la computadora puede mirar, buscar o explicar: qué hay en su calendario o en un correo, si tiene pendientes, qué dice la pantalla, cuánto cuesta algo, dónde o cómo se hace algo. También «revisa mi calendario» o «mira si me escribieron»: espera que le cuenten qué hay.",
+    "No: pide hacer algo, como abrir, mostrar, escribir, exportar, filtrar, cerrar, mover o poner música, aunque lo diga como pregunta («¿puedes abrir el calendario?», «¿esto se puede pasar a PDF?») o además quiera ver algo. Tampoco si habla con otra persona, piensa en voz alta o no pide nada.")
+TOLD = _yes_no(
+    "Un agente quiere guardar este dato sobre la persona para otra vez. ¿La persona lo dijo con sus palabras?",
+    "Sí: lo dijo en esta frase o al responder la pregunta del agente, aunque el dato esté redactado de otra forma o complete la dirección de un sitio conocido.",
+    "No: la persona no lo dijo, o el dato agrega algo que ella no mencionó.")
 SITE = dict(type="extract_text", instructions="Nombre o dirección del sitio web que la persona quiere abrir. Nulo si no lo dijo.")
 
 ROUTE = "Una persona maneja su computadora con la voz. ¿A dónde va lo que pide esta frase?"

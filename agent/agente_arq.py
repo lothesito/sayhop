@@ -85,7 +85,7 @@ class Arq(A.Agente):
                     if r.status == 200: break
                     s.errores.append((r.status, r.read()[:200].decode(errors="replace")))
                 except Exception as e: s.errores.append((type(e).__name__, "")); con = nube.conexion("plan")
-                time.sleep(.3 * (intento + 1))
+                time.sleep(.3 * intento)
             else: raise RuntimeError(f"el planificador no respondió: {s.errores[-1]}")
             yield from s._lineas(r); r.read(); bien = True
         finally: s.pool.put(con) if bien else s._repone()
@@ -142,7 +142,7 @@ class Arq(A.Agente):
             j = json.loads(l[6:]); u = (j.get("usage") or {}).get("cost") or 0
             with s.gl: s.gasto += u
             b += ((j.get("choices") or [{}])[0].get("delta") or {}).get("content") or ""
-            while (x := re.match(r"(\s*escribe \[\d+\] «[^»]*»[^\n]*|(?!\s*escribe \[\d+\] «[^»]*$)[^\n]*)\n", b)): b = b[x.end():]; yield x[1].strip()  # un texto puede tener varias líneas
+            while (x := re.match(r"(\s*escribe \[\d+\] «[^»]*»[^\n]*|(?!\s*escribe \[\d+\] «[^»\n]*\n)[^\n]*)\n", b)): b = b[x.end():]; yield x[1].strip()  # un texto puede tener varias líneas
         if b.strip(): yield b.strip()
     # --- íconos sin nombre: signos por forma; el resto, un modelo que ve
     def _pregunta_icono(s, r):

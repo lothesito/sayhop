@@ -23,6 +23,7 @@ type Host interface {
 	GoToEnd(ctx context.Context) error
 	// Type writes in the field that has the focus. The first value tells if the text went in one piece.
 	Type(ctx context.Context, text string) (bool, error)
+	Move(ctx context.Context, p desktop.Point) error // only points, to show something
 	Scroll(ctx context.Context, p desktop.Point, lines int) error
 	// ReleaseAll lets go of every key and button.
 	ReleaseAll() error
@@ -32,5 +33,6 @@ type Host interface {
 // Info is what changes between systems and the rest needs to know.
 type Info struct {
 	Esc, Allow int           // key codes
+	Twins      map[int]int   // right key → the left one that does the same
 	FocusEvery time.Duration // how often it is reasonable to ask for the focus
 }

@@ -16,7 +16,6 @@ from cerebro import PARAR, plano
 from platforms import here
 from platforms.base import Gone
 
-from . import director
 from .arrange import Unclear
 from .ear import Ear
 from .judge import Judge
@@ -24,7 +23,8 @@ from .live import PIECE, Live
 from .report import IGNORED, report
 from .routes import Routes, opens_something
 from .screen import Moved, Screen, Unreadable
-from .settings import ASK_FOR, FORGET, MANY, SAID, SETTLE, STEPS, SURE
+from .settings import ASK_FOR, FORGET, SAID, SURE
+from .steps import Steps
 
 SEARCH = re.compile(r"\b(busc\w*|search|encuentr\w*|pesquis\w*)\b")
 NO_TEXT = "no acepta texto"  # what the hands say
@@ -46,7 +46,7 @@ def addition(old, new):
 
 class Session(Voz):
     def __init__(self, hands, bar, choices):
-        self.bar = bar; self.choices = choices; self.grabadora = choices.microphone; self.desktop = here.desktop; self.screen = hands.screen = Screen(); self.judge = Judge(self._paga, self._failed); self.routes = Routes(self.judge)
+        self.bar = bar; self.choices = choices; self.grabadora = choices.microphone; self.desktop = here.desktop; self.screen = hands.screen = Screen(); self.judge = Judge(self._paga, self._failed); self.routes = Routes(self.judge); self.steps = Steps(self)
         self.ear = None; self.busy = self.asking = self.halted = False; self.ended = self.warmed = 0
         self.last = (None, 0)  # window and time of the last order
         self.known = set(); self.fired = set(); self.asked = self.wrote = self.clears = self.spoken = None
@@ -59,9 +59,12 @@ class Session(Voz):
     def _oye(self): return self.ear.next() if self.ear else super()._oye()
     def listen(self, wake): self.ear.start(self._while_busy, wake)
     def _while_busy(self, words):
-        if not self.busy: return
+        if not self.busy: threading.Thread(target=self._early, args=(words,), daemon=True).start(); return
         if is_stop(words): self.halt()
         elif self.asking: self.m.enviar(op="parar")  # a new phrase answers the question: «no» for now, and the phrase says what to do
+    def _early(self, words):
+        """Starts with what was heard so far. When it is clear, a shorter silence ends the order."""
+        if self.routes.settled(words): self.ear.tell(seguro=words)
     def microphone(self, on):
         self.bar.mic = on; self.ear.set(on)
         if not self.busy: self.bar.rest()
@@ -163,6 +166,10 @@ class Session(Voz):
         at_cursor = not added and "focused" in states and 0 < caret <= len(text); last = text[caret - 1] if at_cursor else text[-1]
         return {**op, "limpiar": False, "aqui": at_cursor, "fin": not at_cursor, "s": ("" if last.isspace() else " ") + (added or op["s"])}
 
+    def point(self, i):
+        """Puts the mouse on an element, without a click."""
+        e = self.els.get(i); return bool(e and e.caja) and self.m(op="mover", x=e.caja[0] + e.caja[2] / 2, y=e.caja[1] + e.caja[3] / 2)["ok"]
+
     # --- one order, from the key press to the result
     def _read(self):
         """Reads the focused window. Returns why it could not, or None."""
@@ -178,7 +185,7 @@ class Session(Voz):
     def _warm(self):
         """Providers drop idle connections. New ones are opened while the person talks."""
         if time.time() - self.warmed < WARM: return
-        self.warmed = time.time()
+        self.warmed = time.time(); self.judge.warm()
         for _ in range(self.pool.qsize()):
             c = nube.conexion("plan")
             try: c.connect(); self.pool.get_nowait(); self.pool.put(c)
@@ -210,18 +217,21 @@ class Session(Voz):
         finally: self.asking = False; self.m.persona.clear()
 
     def order(self, by_key):
-        self.halted = False; self.spoken = None; self.bar("listen"); self.judge.reset(); self.routes.reset(); threading.Thread(target=self._warm, daemon=True).start(); why = self._read()
+        self.halted = False; self.spoken = None; self.bar("listen"); self.judge.reset(); self.routes.reset(); threading.Thread(target=self._warm, daemon=True).start(); began = time.time(); why = self._read(); read = time.time()
         m = self._escucha(self._show); f = m["texto"].strip(); released = m["fin_voz"]
         if not f: return self.bar("stop", "No te oí. Intenta otra vez") if by_key else self.bar.rest()
         self.busy = True; self.bar("work", f)
         if is_stop(f): return self.bar("stop", "Me detuve")
-        way = self.routes.answer(f); touched = lambda: self.halted or by_key and self.m.cuando * 1000 > released  # a key pressed after the order
+        way = self.routes.answer(f); self._clock(began, read, m, time.time()); touched = lambda: self.halted or by_key and self.m.cuando * 1000 > released  # a key pressed after the order
         if touched(): return self.bar("stop", "Me detuve")
-        said = self._across(f, m, released, touched) if way.many >= MANY else self._one(way, f, m, released, why)
+        said = self.steps.run(f, m, released, touched) if self.steps.wants(way) else self._one(way, f, m, released, why)
         if said and said[1] == IGNORED[1] and not by_key: said = None  # with the microphone open, most talk is not for the computer
         if not said: return self.bar.rest()
         self.ear.heard = time.time(); self.bar(*said)
 
+    def _clock(self, began, read, m, routed):
+        """Where the time went, from the end of the voice to knowing where the order goes."""
+        end = m["fin_voz"]; print(json.dumps(dict(ms=dict(reading=round((read - began) * 1000), voice_to_text=round(m["t"] - end), voice_to_route=round(routed * 1000 - end)))), flush=True)
     def _one(self, way, f, m, released, why):
         """An order that ends in one program. Returns what to tell the person."""
         if self._leaves(way):
@@ -240,22 +250,6 @@ class Session(Voz):
         if self.halted: return "stop", "Me detuve"
         return self._act(m, released)
 
-    def _across(self, f, m, released, touched):
-        """An order that crosses programs: one step after another, each like an order of its own."""
-        done = []; self.pre = None; self.spoken = f  # the permission to send or pay comes only from the words of the person
-        for _ in range(STEPS):
-            now = self.desktop.focused(); names = [self.routes.called(w) for w in self.desktop.windows() if w.app]
-            try: what, text = director.following(f, done, sorted(set(names)), now and self.routes.called(now), self.texto if self.arbol else "", self._paga)
-            except director.NoAnswer: return "stop", "No pude pensar el paso que sigue", 5
-            if touched(): return "stop", "Me detuve"
-            if what == "listo": return "ok", f"Listo · {len(done)} paso{'s' if len(done) != 1 else ''}"
-            if what == "pregunta": return "stop", text, 6
-            print("step:", text, flush=True); self.bar("work", text); self.judge.reset()
-            state, said, *_ = self._one(self.routes.answer(text), text, {**m, "texto": text}, released, None if self.arbol else self._read()) or ("ok", "")
-            if state != "ok": return state, (f"Hice {len(done)} de los pasos. " if done else "") + said, 7
-            if touched(): return "stop", "Me detuve"
-            done.append(text); time.sleep(SETTLE); self._read()
-        return "stop", "Eran demasiados pasos y me detuve", 5
     def _show(self, **m):
         if m["e"] == "voz_texto" and m["texto"]: self.bar("hear", m["texto"])
         if m["e"] == "voz_error": print("hearing:", m["m"], flush=True)

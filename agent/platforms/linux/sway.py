@@ -9,6 +9,7 @@ def _walk(node):
 
 
 class Sway(Placed):
+    lacks = dict(maximizar="sway fills the screen with windows by itself: there is only full screen", ver_todo="sway has no overview")
     def _nodes(self): return [n for n in _walk(ask("swaymsg", "-r", "-t", "get_tree") or {}) if n.get("pid") and n.get("type") in ("con", "floating_con")]
     def _window(self, n):
         r, inner = n["rect"], n["window_rect"]; app = n.get("app_id") or (n.get("window_properties") or {}).get("class") or ""
@@ -32,4 +33,4 @@ class Sway(Placed):
     def send_to_space(self, win, number): return tell("swaymsg", f"[con_id={win.id}] move container to workspace number {number}")
     def workspace_actions(self):
         do = lambda c: lambda: tell("swaymsg", c) and "Listo"
-        return dict(espacio_abajo=do("workspace next_on_output"), espacio_arriba=do("workspace prev_on_output"), ventana_izquierda=do("focus left"), ventana_derecha=do("focus right"))
+        return {**super().workspace_actions(), **dict(espacio_abajo=do("workspace next_on_output"), espacio_arriba=do("workspace prev_on_output"), ventana_izquierda=do("focus left"), ventana_derecha=do("focus right"))}

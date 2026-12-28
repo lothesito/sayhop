@@ -2,6 +2,7 @@
 import plistlib
 import re
 import subprocess
+import time
 from pathlib import Path
 
 import AppKit
@@ -12,7 +13,7 @@ from ..base import Program
 FOLDERS = ("/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", "~/Applications")
 # Keys of the top row of the keyboard (IOKit, ev_keymap.h)
 MUTE, BRIGHTER, DARKER, PLAY, NEXT, PREVIOUS = 7, 2, 3, 16, 17, 18
-LEFT, RIGHT = 123, 124
+LEFT, RIGHT, Q = 123, 124, 12
 
 
 def _run(*command): return subprocess.run(command, capture_output=True, text=True, timeout=5)
@@ -29,14 +30,19 @@ def _media(key, times=1):
     return press
 
 
-def _space(arrow):
-    """Control and an arrow: the shortcut of the system to change space."""
+def _shortcut(key, flags):
     def press():
-        for down in (True, False):
-            e = Quartz.CGEventCreateKeyboardEvent(None, arrow, down)
-            Quartz.CGEventSetFlags(e, Quartz.kCGEventFlagMaskControl | Quartz.kCGEventFlagMaskSecondaryFn | Quartz.kCGEventFlagMaskNumericPad); Quartz.CGEventPost(Quartz.kCGHIDEventTap, e)
+        for down in (True, False): e = Quartz.CGEventCreateKeyboardEvent(None, key, down); Quartz.CGEventSetFlags(e, flags); Quartz.CGEventPost(Quartz.kCGHIDEventTap, e)
         return "Listo"
     return press
+
+
+def _space(arrow):
+    """Control and an arrow: the shortcut of the system to change space."""
+    return _shortcut(arrow, Quartz.kCGEventFlagMaskControl | Quartz.kCGEventFlagMaskSecondaryFn | Quartz.kCGEventFlagMaskNumericPad)
+
+
+def _picture(): return _run("screencapture", "-x", str(Path.home() / "Pictures" / time.strftime("Sayhop %Y-%m-%d %H-%M-%S.png"))).returncode == 0 and "Listo, quedó guardada"
 
 
 def volume():
@@ -56,7 +62,8 @@ def _change_volume(by):
 def actions():
     return dict(volumen_mas=_change_volume(.1), volumen_menos=_change_volume(-.1), silencio=_media(MUTE), brillo_mas=_media(BRIGHTER, 2), brillo_menos=_media(DARKER, 2),
                 musica_pausa=_media(PLAY), musica_siguiente=_media(NEXT), musica_anterior=_media(PREVIOUS),
-                espacio_abajo=_space(RIGHT), espacio_arriba=_space(LEFT), ver_todo=lambda: _run("open", "-a", "Mission Control").returncode == 0 and "Listo")
+                espacio_abajo=_space(RIGHT), espacio_arriba=_space(LEFT), ver_todo=lambda: _run("open", "-a", "Mission Control").returncode == 0 and "Listo",
+                captura=_picture, bloquear=_shortcut(Q, Quartz.kCGEventFlagMaskControl | Quartz.kCGEventFlagMaskCommand))
 
 
 def _program(bundle):

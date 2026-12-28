@@ -33,6 +33,7 @@ func (h *fake) Keys(_ context.Context, k []string) error         { return h.note
 func (h *fake) SelectAll(context.Context) error                  { return h.note("select all") }
 func (h *fake) GoToEnd(context.Context) error                    { return h.note("end") }
 func (h *fake) Type(_ context.Context, s string) (bool, error)   { return true, h.note("«" + s + "»") }
+func (h *fake) Move(context.Context, desktop.Point) error        { return h.note("move") }
 func (h *fake) Scroll(context.Context, desktop.Point, int) error { return h.note("scroll") }
 func (h *fake) ReleaseAll() error                                { return h.note("release") }
 func (h *fake) Close()                                           {}
@@ -49,6 +50,7 @@ func TestOrders(t *testing.T) {
 		want []string
 	}{
 		"click":          {protocol.Order{Op: "clic"}, []string{"click"}},
+		"point":          {protocol.Order{Op: "mover"}, []string{"move"}},
 		"double click":   {protocol.Order{Op: "clic", N: 2}, []string{"double click"}},
 		"replace text":   {protocol.Order{Op: "texto", S: "hola", Limpiar: true}, []string{"click", "select all", "«hola»"}},
 		"add at the end": {protocol.Order{Op: "texto", S: "hola", Fin: true}, []string{"click", "end", "«hola»"}},
