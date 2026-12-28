@@ -46,7 +46,8 @@ It works on the whole desktop, not on one program:
 - click with the right button and pick from its menu, or drag something to another place of the same window: «clic derecho en la foto y dale a propiedades», «arrastra informe a la carpeta Fotos»;
 - open a program, change window, go to a workspace by its number, show all windows;
 - volume, mute, brightness, music, a picture of the screen, lock the computer;
-- open a website, scroll, go back, press Enter.
+- open a website, or search in one and see the results: «busca en Google cómo hacer pan», «busca videos de cocina en YouTube». A program that you do not have opens its website;
+- scroll, go back, press Enter.
 
 **One order can cross programs**, and carry what it reads in one to another: «suma siete más ocho en la calculadora y anota el resultado en el editor de texto». It does one step after another, 8 at most, and stops at the first one that fails.
 
@@ -78,7 +79,7 @@ More commands: `sayhop check` says what is missing, `sayhop log` shows the last 
 
 ### Privacy
 
-- With the microphone open, everything it hears goes to the `hear` provider. As soon as there are words, the window is read, even if the phrase turns out not to be an order. Phrases that are not orders are ignored, but they are sent. With the microphone closed, nothing is heard or read, and nothing of yours is sent: only 0.02 s of made-up silence every 10 s, which keeps the connection to the `hear` provider. That provider hangs up after 15 s without sound, and a new connection takes 2 to 3 s.
+- With the microphone open, everything it hears goes to the `hear` provider. As soon as there are words, the window is read, even if the phrase turns out not to be an order. Phrases that are not orders are ignored, but they are sent: the words also go to the `decide` provider, and to the `plan` provider, which writes the address in case you ask for a website. With the microphone closed, nothing is heard or read, and nothing of yours is sent: only 0.02 s of made-up silence every 10 s, which keeps the connection to the `hear` provider. That provider hangs up after 15 s without sound, and a new connection takes 2 to 3 s.
 - Each order sends your providers: your voice, the text of the focused window, and small crops of unnamed icons and rows. This includes private text on that window.
 - **When a program does not publish its buttons, an order for its window sends a picture of it**, to the `decide` provider and, if that is not enough, to the `look` provider. An order for something else, such as «abre Google», sends no picture. The names of your open apps and installed programs also go out.
 - A question may go to a search engine through the `search` provider: only the words to look for, which the planner writes. `about.txt` goes with every question and every order that crosses programs.
@@ -97,7 +98,8 @@ voice audio -> Scribe v3 Live -> Jev 1.16 -> hands -> click or typing
 2. **Screen.** The accessibility tree becomes a list of elements with type, name, owner, state and value. When a program publishes nothing and one click is enough, Jev finds the place in the picture, in two looks. For the rest, what the tree does not say comes from a picture: Gemini 3.1 Flash Lite lists the controls it sees and where they are. It does not choose. Code adds what the page does not say: button colours, text of unnamed rows, windows that cover a target.
 3. **Decision.** Jev picks one element, or a reason not to act. The element type sets the tool: a field means typing, anything else means a click.
 4. **Safety.** Jev rates the risk of every button while you speak. For a risky button, a second question checks if you asked for exactly that. If you did, it acts. If not, it asks.
-5. **Doubt.** When Jev is unsure, a planner (DeepSeek V4.1 Flash) takes over. Claude Haiku 5.5 joins if it takes more than 2.5 s.
+5. **Addresses.** When an order goes to a website, DeepSeek V4.1 Flash writes the address, with the search in it, from your words alone. Sayhop opens it only if it is a normal http or https address. Then Jev says if that page is all you asked for.
+6. **Doubt.** When Jev is unsure, a planner (DeepSeek V4.1 Flash) takes over. Claude Haiku 5.5 joins if it takes more than 2.5 s.
 
 **The words show while you say them**, and the window is read meanwhile, in the background. An order for another program does not wait for a window that is slow to read. With the microphone open, nothing is read until there are words, so a noise costs nothing.
 
