@@ -1,4 +1,5 @@
 """What changed between two readings of a window: in its text, and in its picture."""
+
 import difflib
 import re
 
@@ -13,6 +14,7 @@ VISIBLE = 24  # of 255: less than this is noise of the picture
 
 # --- in words, for the models
 
+
 def in_text(before, after):
     """Line by line and in its place. A number by itself says what it is of."""
     old, new = (re.sub(r"\[\d+\] ?", "", t).split("\n") for t in (before, after))
@@ -25,14 +27,16 @@ def in_text(before, after):
         return "cambió la pantalla"
     if not come:
         return "desapareció " + " / ".join(line[:60] for line in gone[:2])
-    return ("cambió: " + " / ".join(line[:90] for line in gone[:2]) + " → " if gone else "cambió: apareció ") + " / ".join(line[:90] for line in come[:3])
+    return ("cambió: " + " / ".join(line[:90] for line in gone[:2]) + " → " if gone else "cambió: apareció ") + " / ".join(
+        line[:90] for line in come[:3]
+    )
 
 
 def _with_title(lines, i):
     """A line with almost no letters goes with the first text above it that has some."""
     if letters(lines[i]) > 3:
         return lines[i]
-    for above in reversed(lines[max(0, i - 3):i]):
+    for above in reversed(lines[max(0, i - 3) : i]):
         title = re.sub(r"(casilla|botón) «.*", "", above)
         if letters(title) > 3:
             return title[:40].strip(" ·#") + ": " + lines[i]
@@ -41,7 +45,9 @@ def _with_title(lines, i):
 
 # --- in the picture
 
-def _marks(a, b): return ImageChops.difference(a, b).convert("L").point(lambda v: 255 * (v > VISIBLE))
+
+def _marks(a, b):
+    return ImageChops.difference(a, b).convert("L").point(lambda v: 255 * (v > VISIBLE))
 
 
 def in_colour(a, b):
@@ -83,4 +89,5 @@ def without_piece(a, b, w):
         for x, y, bw, bh in boxes:
             ImageDraw.Draw(i).rectangle([int(v * k) for v in (x, y, x + bw, y + bh)], fill=0)
         return i
+
     return hide(a), hide(b)

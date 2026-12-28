@@ -1,6 +1,7 @@
 """Reads the elements of a real window. What the program does not publish is read from its picture.
 
 Everything here is measured from the corner of the window."""
+
 import time
 
 from platforms import here
@@ -13,20 +14,23 @@ from .tree import FIELD, WEB, Line, Tree
 
 BIG_LIST = 40  # children: from here on, only the ones near the screen are read
 HUGE_TABLE = 5000  # a spreadsheet publishes every possible cell
-NEW = .8  # seconds that a window takes to draw itself: until then, a change is not a change
+NEW = 0.8  # seconds that a window takes to draw itself: until then, a change is not a change
 
 
 class Blank(Node):
     """Root of a window that publishes nothing."""
+
     role = "blank"
 
-    def states(self): return ("showing",)
+    def states(self):
+        return ("showing",)
 
 
 class Spot(Node):
     """Something found in the picture: only its place is known."""
 
-    def __init__(self, x, y): self.place = (x - 10, y - 10, 20, 20)
+    def __init__(self, x, y):
+        self.place = (x - 10, y - 10, 20, 20)
 
 
 def fits(box, area):
@@ -52,7 +56,9 @@ class Live(Tree):
         self.parts = {}  # what was read in each part of it
         self.popup = False  # a menu or a dialog that the tree does not mention is open
         self.covered = False  # our own piece was over the window when it was read
-        self.seen = self.base = self.unseen = None  # pictures: the last one, the one before the pop-up, and the one before a change that nobody has read
+        self.seen = self.base = self.unseen = (
+            None  # pictures: the last one, the one before the pop-up, and the one before a change that nobody has read
+        )
         self.published_before = None  # the tree of the last picture
 
     # --- the tree
@@ -83,7 +89,7 @@ class Live(Tree):
             for n in (node, *node.children()):
                 n.attributes()
                 self.box(n)
-            time.sleep(.05)
+            time.sleep(0.05)
             node.refresh()
             if page := self._page(node):
                 return page
@@ -99,14 +105,19 @@ class Live(Tree):
             self.start = None
         began, found = time.time(), super().read()
         while self.lazy and not found[1] and time.time() - began < 2.5:
-            time.sleep(.05)
+            time.sleep(0.05)
             self.start = None
             found = super().read()
         return found
 
-    def published(self): return not isinstance(self.start, Blank)
-    def box(self, node): return node.place if isinstance(node, Spot) else super().box(node)
-    def covering(self, e, x, y): return None if isinstance(e.node, Spot) or not self.published() else super().covering(e, x, y)
+    def published(self):
+        return not isinstance(self.start, Blank)
+
+    def box(self, node):
+        return node.place if isinstance(node, Spot) else super().box(node)
+
+    def covering(self, e, x, y):
+        return None if isinstance(e.node, Spot) or not self.published() else super().covering(e, x, y)
 
     def in_area(self, box):
         """Is it in what the window shows? In a browser that is the page: a row scrolled up hides behind the toolbar."""
@@ -144,10 +155,13 @@ class Live(Tree):
     def _has_middle(self, lines):
         """Does the program publish something besides its bars?"""
         w, h = self.screen.w, self.screen.h
-        return any(b and b[2] > 0 and b[0] + b[2] > .2 * w and b[0] < .97 * w and .12 * h < b[1] + b[3] / 2 < .93 * h for _, b, _ in lines)
+        return any(
+            b and b[2] > 0 and b[0] + b[2] > 0.2 * w and b[0] < 0.97 * w and 0.12 * h < b[1] + b[3] / 2 < 0.93 * h for _, b, _ in lines
+        )
 
     # --- the picture
-    def _moved(self, a, b): return difference(*without_piece(a, b, self.screen.w), self.screen.w, self.screen.h)
+    def _moved(self, a, b):
+        return difference(*without_piece(a, b, self.screen.w), self.screen.w, self.screen.h)
 
     def _from_picture(self, lines):
         """What the tree does not say is read from the picture: nothing published, an empty middle, or a change that the tree does not show."""
@@ -156,11 +170,11 @@ class Live(Tree):
         moved, looked = self._watch(image, tree), False
         if self.popup:
             self.unseen = None
-            looked = not self.spots or moved > .004
+            looked = not self.spots or moved > 0.004
         elif self._has_middle(lines):
             self.spots = []
         else:
-            looked = not self.spots or moved > .0005
+            looked = not self.spots or moved > 0.0005
         if looked:
             image = self._look(self.popup)
         self.seen, self.published_before = image if looked or time.time() - self.born > NEW else None, tree
@@ -170,10 +184,10 @@ class Live(Tree):
         """Notices a menu or a dialog that the tree does not mention. Returns how much of the picture changed."""
         moved, box, marks = self._moved(image, self.seen)
         same = tree == self.published_before
-        changed = box and same and moved > .004
+        changed = box and same and moved > 0.004
         if self.popup:
-            self.popup = same and self._moved(image, self.base)[0] > .004  # back to how it was: the menu closed
-        elif changed and time.time() - self.born > 1 and (moved > .08 or self._hides_controls(marks)):
+            self.popup = same and self._moved(image, self.base)[0] > 0.004  # back to how it was: the menu closed
+        elif changed and time.time() - self.born > 1 and (moved > 0.08 or self._hides_controls(marks)):
             self.popup, self.base, self.spots = True, self.seen, []
         elif changed:
             self.unseen = self.unseen or self.seen
@@ -182,16 +196,19 @@ class Live(Tree):
         return moved
 
     def _hides_controls(self, marks):
-        return any(e.box and e.name and e.box[2] < .6 * self.screen.w and e.node != self.touched and self._covers(marks, e.box) for e in self.els.values())
+        return any(
+            e.box and e.name and e.box[2] < 0.6 * self.screen.w and e.node != self.touched and self._covers(marks, e.box)
+            for e in self.els.values()
+        )
 
     def _covers(self, marks, box):
         k, j = 480 / self.screen.w, 300 / self.screen.h
         part = marks.crop((int(box[0] * k), int(box[1] * j), int((box[0] + box[2]) * k) + 1, int((box[1] + box[3]) * j) + 1))
-        return sum(part.histogram()[1:]) > .25 * part.width * part.height
+        return sum(part.histogram()[1:]) > 0.25 * part.width * part.height
 
     def _spots_as_lines(self):
         """The finds of the picture, as lines of the tree, without what the tree already has with its state."""
-        known = [(e.box, e.name) for e in self.els.values() if e.box and e.name and e.box[2] < .6 * self.screen.w]
+        known = [(e.box, e.name) for e in self.els.values() if e.box and e.name and e.box[2] < 0.6 * self.screen.w]
         out = []
         for role, name, x, y in self.spots:
             if any(b[0] <= x <= b[0] + b[2] and b[1] <= y <= b[1] + b[3] and (not self.popup or n == name) for b, n in known):
@@ -208,19 +225,22 @@ class Live(Tree):
         self.covered = not self.aside()
         image, began, still = self.picture(), time.time(), False
         while not still and time.time() - began < 1.2:
-            time.sleep(.05)
+            time.sleep(0.05)
             now = self.picture()
-            still, image = self._moved(image, now)[0] < .0002, now  # a text cursor blinks
+            still, image = self._moved(image, now)[0] < 0.0002, now  # a text cursor blinks
         if (here.desktop.focused() or self.win).id != self.win.id:
             raise Moved  # what appeared is a window, with its own buttons to read
-        self.spots = eyes.look(image, self.screen.w, self.screen.h, self.paid, self._moved(image, self.base)[1] if popup else None, self.parts)
+        self.spots = eyes.look(
+            image, self.screen.w, self.screen.h, self.paid, self._moved(image, self.base)[1] if popup else None, self.parts
+        )
         return image
 
     def answered(self, before, after, x, y):
         """A click on (x, y) wrote something small in another place, such as a digit on the display of a calculator."""
         return not self.published() and in_small(*without_piece(before, after, self.screen.w), self.screen.w, x, y)
 
-    def forget_field(self, e): self.spots = [s for s in self.spots if s[:2] != (FIELD, e.name)]
+    def forget_field(self, e):
+        self.spots = [s for s in self.spots if s[:2] != (FIELD, e.name)]
 
     # --- what was not read yet. Each one says whether there was something; the next `read` shows it
     def look_at_change(self):

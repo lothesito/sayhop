@@ -1,4 +1,5 @@
 """The synthetic voices of the spoken test. Makes the ones that are missing:   python3 -m tests.voices"""
+
 import array
 import hashlib
 import random
@@ -11,12 +12,14 @@ FOLDER = Path(__file__).parent / "voices"
 VOICES = [
     *(("elevenlabs/eleven-v4-turbo", name) for name in ("sarah", "george", "adam", "alice")),
     *(("google/gemini-3.8-flash-tts", name) for name in ("Kore", "Puck")),
-    ("inworld/inworld-tts-2-flash", "Diego")]
+    ("inworld/inworld-tts-2-flash", "Diego"),
+]
 QUIET = 350  # a peak under this is silence
 STEP = 240  # samples: 10 ms
 
 
-def voice_of(phrase): return random.Random(phrase).choice(VOICES)  # always the same one
+def voice_of(phrase):
+    return random.Random(phrase).choice(VOICES)  # always the same one
 
 
 def path_of(phrase):
@@ -40,14 +43,14 @@ def make(phrase):
             break
     else:
         raise RuntimeError(f"no voice for «{phrase}»")
-    path.write_bytes(_without_silence(array.array("h", sound[:len(sound) // 2 * 2])).tobytes())
+    path.write_bytes(_without_silence(array.array("h", sound[: len(sound) // 2 * 2])).tobytes())
     return True
 
 
 def _without_silence(samples):
     """At both ends: the clock of the test starts when the voice ends."""
     first, last = 0, len(samples)
-    loud = lambda at: max(map(abs, samples[at:at + STEP])) >= QUIET
+    loud = lambda at: max(map(abs, samples[at : at + STEP])) >= QUIET
     while last > 10 * STEP and not loud(last - STEP):
         last -= STEP
     while first < last - 10 * STEP and not loud(first):
@@ -57,6 +60,7 @@ def _without_silence(samples):
 
 if __name__ == "__main__":
     from .desktop import CASES
+
     phrases = sorted({phrase for _, _, orders in CASES.values() for order in orders for phrase in order[0].split(" | ")})
     providers.key("speech")
     FOLDER.mkdir(exist_ok=True)

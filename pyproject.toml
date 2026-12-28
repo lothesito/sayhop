@@ -1,0 +1,8 @@
+# Only the style of the code: Sayhop is not installed as a package. See `./sayhop setup`.
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501"]  # the questions to the models are long lines

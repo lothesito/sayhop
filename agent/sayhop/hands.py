@@ -1,4 +1,5 @@
 """The hands, in the coordinates of the window: the engine does not know where it is on the desktop, nor that our own piece may be in the way."""
+
 import threading
 
 from engine import hands
@@ -20,6 +21,7 @@ class Hands(hands.Hands):
         def go():
             with self._turn:
                 return order(**m)
+
         if "x" not in m:
             return go()
         s = self.screen

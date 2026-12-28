@@ -1,6 +1,7 @@
 """One order at a time, from the first word to what the person is told.
 
 It decides where each order goes: another place of the desktop (routes), several programs (steps) or the window in front (the engine)."""
+
 import json
 import threading
 import time
@@ -25,7 +26,7 @@ from .settings import ASK_FOR, PATIENCE, SURE
 from .steps import Steps
 
 WARM = 3  # seconds before opening new connections
-TO_SCROLL = .5  # how sure it has to be: scrolling loses nothing
+TO_SCROLL = 0.5  # how sure it has to be: scrolling loses nothing
 STOPPED = "stop", "Me detuve"
 YES = " Di que sí tocando dos veces la tecla de hablar"
 
@@ -39,7 +40,9 @@ class Session:
         self.judge = Judge(self.ledger)
         self.routes = Routes(self.judge)
         self.screen = hands.screen = Screen()
-        self.worker = Worker(self.screen, hands, Looks(self.ledger), Piece(bar.box, self._aside), self.judge, self._allow_button, self.ledger)
+        self.worker = Worker(
+            self.screen, hands, Looks(self.ledger), Piece(bar.box, self._aside), self.judge, self._allow_button, self.ledger
+        )
         self.steps = Steps(self)
         self.ahead = Ahead(self._read, self._think)
         self.ear = Ear(bar.level, choices.microphone)
@@ -50,10 +53,12 @@ class Session:
         self.reading = self.shown = None  # milliseconds: to read the window, and until the first words were on screen
 
     @property
-    def page(self): return self.worker.page
+    def page(self):
+        return self.worker.page
 
     # --- the ear and the person
-    def listen(self, wake): self.ear.start(self._while_busy, wake)
+    def listen(self, wake):
+        self.ear.start(self._while_busy, wake)
 
     def _while_busy(self, words):
         if not self.busy:
@@ -86,7 +91,8 @@ class Session:
         self.bar("work", self.worker.last.phrase)
         return yes
 
-    def _allow_window(self, question): return self._allow(question + YES)
+    def _allow_window(self, question):
+        return self._allow(question + YES)
 
     def _allow(self, question):
         """Without an answer it is a no."""
@@ -138,19 +144,22 @@ class Session:
         """After opening something. A page may open in the browser window that was already there."""
         return self.wait_page(before) if way.to == "web" else self._wait_change(before, lambda old, now: now[0] != old[0])
 
-    def wait_page(self, before): return self._wait_change(before, lambda old, now: now != old)
+    def wait_page(self, before):
+        return self._wait_change(before, lambda old, now: now != old)
 
     def _wait_change(self, before, changed):
         """Waits until something else has the focus and stops changing."""
+
         def look():
             w = self.desktop.focused()
             return w and (w.id, w.title)
+
         old, began, last = before and (before.id, before.title), time.time(), look()
         while time.time() - began < 10 and not self.hands.person.is_set():
-            time.sleep(.3)
+            time.sleep(0.3)
             now = look()
             if now and now == last and (not old or changed(old, now)):
-                time.sleep(.5)
+                time.sleep(0.5)
                 return True
             last = now
         return False
@@ -190,7 +199,9 @@ class Session:
         way = self.routes.answer(heard.text)
         self._clock(heard)
 
-        def touched(): return self.halted or by_key and self.hands.when * 1000 > heard.ended  # a key pressed after the order
+        def touched():
+            return self.halted or by_key and self.hands.when * 1000 > heard.ended  # a key pressed after the order
+
         if touched():
             return self.bar(*STOPPED)
         told = self.steps.run(heard, touched) if self.steps.wants(way) else self.do(way, heard.text, heard)
@@ -218,7 +229,19 @@ class Session:
 
     def _clock(self, heard):
         """Where the time went: from the start of the voice to its first words on screen, and from the end of the voice to knowing where the order goes."""
-        print(json.dumps(dict(ms=dict(voice_to_words=self.shown, reading=self.reading, voice_to_text=round(heard.ready - heard.ended), voice_to_route=round(time.time() * 1000 - heard.ended)))), flush=True)
+        print(
+            json.dumps(
+                dict(
+                    ms=dict(
+                        voice_to_words=self.shown,
+                        reading=self.reading,
+                        voice_to_text=round(heard.ready - heard.ended),
+                        voice_to_route=round(time.time() * 1000 - heard.ended),
+                    )
+                )
+            ),
+            flush=True,
+        )
 
     def do(self, way, phrase, heard):
         """What ends in one program. Returns what to tell the person."""
@@ -229,7 +252,7 @@ class Session:
                 done = self.routes.go(way, phrase, self.hands, self.page.tree and self.screen, self._allow_window)
             except Unclear as x:
                 return "stop", str(x), 5
-            if done and not (opens and way.more >= .5):
+            if done and not (opens and way.more >= 0.5):
                 return "ok", done
             if done:
                 return self._go_on(way, phrase, heard, before, done)
@@ -261,7 +284,11 @@ class Session:
     def _leaves(self, way):
         """Does the order go somewhere else than this window?"""
         route = way.to
-        if route == "aqui" or way.sure < (TO_SCROLL if route in ("bajar", "subir") else SURE) or self.routes.arrange.lacks(route, way.about):
+        if (
+            route == "aqui"
+            or way.sure < (TO_SCROLL if route in ("bajar", "subir") else SURE)
+            or self.routes.arrange.lacks(route, way.about)
+        ):
             return False
         may_be_a_button = opens_something(route) and route[0] != "v" or route in self.routes.actions and route != "cerrar_aviso"
         if not may_be_a_button:
@@ -279,8 +306,18 @@ class Session:
         if order.end == DENIED:
             order.phrase += f" (el agente preguntó: ¿toco «{order.asked}»?)"  # so that «sí, dale» makes sense in the next order
         since = lambda t: round(t * 1000 - heard.ended)
-        ms = dict(release_to_text=round(heard.ready - heard.ended), release_to_click=since(order.first_click) if order.first_click else None, release_to_result=since(time.time()))
-        print(json.dumps(dict(end=order.end, ms=ms, steps=len(order.steps), usd=round(order.usd, 5), errors=[str(e)[:80] for e in order.errors]), ensure_ascii=False), flush=True)
+        ms = dict(
+            release_to_text=round(heard.ready - heard.ended),
+            release_to_click=since(order.first_click) if order.first_click else None,
+            release_to_result=since(time.time()),
+        )
+        print(
+            json.dumps(
+                dict(end=order.end, ms=ms, steps=len(order.steps), usd=round(order.usd, 5), errors=[str(e)[:80] for e in order.errors]),
+                ensure_ascii=False,
+            ),
+            flush=True,
+        )
         return report(order)
 
     def point(self, id):

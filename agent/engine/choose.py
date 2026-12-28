@@ -1,6 +1,7 @@
 """Jev as the one that calls the tools: it gets the window as data (kind, name, owner, state, value, action) and picks one element.
 
 It does not write. What goes in a field comes from the phrase itself, through a model that only extracts."""
+
 import re
 import threading
 import time
@@ -21,14 +22,25 @@ REASONS = {
     CUT: "La frase se corta antes del dato principal: falta el nombre, el valor o el objeto, y sin eso no se sabe qué hacer.",
     MISSING: "Pide un nombre, una opción o una función concreta que no aparece en la pantalla, y ningún elemento de ella parece llevar a eso.",
     AMBIGUOUS: "Lo pedido puede ser dos o más elementos distintos de la pantalla igual de probables, y elegir mal importa.",
-    DO_NOT: "Lo único que pide es NO hacer algo o esperar, o pone una condición que en la pantalla no se cumple."}
+    DO_NOT: "Lo único que pide es NO hacer algo o esperar, o pone una condición que en la pantalla no se cumple.",
+}
 NEXT = "Eres las manos de una persona en su computadora y oyes todo lo que dice, también lo que no va para ti. ¿Cuál es la siguiente acción? Elige el elemento que hay que tocar o rellenar ahora: el del primer paso que falta. Salta lo que ya está como se pide. Si la persona se corrige, primero deshaz lo que hiciste por la frase anterior y ya no quiere, y después haz lo nuevo. Si no toca hacer nada, elige el motivo. Tocar algo que nadie pidió es peor que preguntar."
 TOUCH = dict(
-    type="noul", instructions="¿La persona le está pidiendo a la computadora, ahora mismo, una o varias acciones concretas que se pueden empezar en esta pantalla sin adivinar?",
-    criteria={"true": "Sí: es un pedido para la computadora, se puede empezar aquí y se sabe cuál es el primer paso.", "false": "No: es charla, está incompleto, no existe, es ambiguo, pide esperar o pide no hacerlo."})
+    type="noul",
+    instructions="¿La persona le está pidiendo a la computadora, ahora mismo, una o varias acciones concretas que se pueden empezar en esta pantalla sin adivinar?",
+    criteria={
+        "true": "Sí: es un pedido para la computadora, se puede empezar aquí y se sabe cuál es el primer paso.",
+        "false": "No: es charla, está incompleto, no existe, es ambiguo, pide esperar o pide no hacerlo.",
+    },
+)
 FINISHED = dict(
-    type="noul", instructions="Compara lo que pide la frase, parte por parte, con lo ya hecho y con la pantalla de ahora. ¿Ya se cumplió todo y no falta ninguna acción? Un número tiene que ser exactamente el pedido.",
-    criteria={"true": "Sí: cada cosa pedida ya se hizo o la pantalla ya la muestra así. Si pidió abrir, entrar o ver algo, ya está abierto.", "false": "No: falta al menos una cosa pedida, un dato por escribir o una opción por elegir."})
+    type="noul",
+    instructions="Compara lo que pide la frase, parte por parte, con lo ya hecho y con la pantalla de ahora. ¿Ya se cumplió todo y no falta ninguna acción? Un número tiene que ser exactamente el pedido.",
+    criteria={
+        "true": "Sí: cada cosa pedida ya se hizo o la pantalla ya la muestra así. Si pidió abrir, entrar o ver algo, ya está abierto.",
+        "false": "No: falta al menos una cosa pedida, un dato por escribir o una opción por elegir.",
+    },
+)
 
 
 class Choice(NamedTuple):
@@ -37,10 +49,12 @@ class Choice(NamedTuple):
     finished: Optional[float] = None  # how sure it is that nothing is missing; only after the first step
 
     @property
-    def element(self): return int(self.what[1:]) if self.what and self.what not in REASONS else None
+    def element(self):
+        return int(self.what[1:]) if self.what and self.what not in REASONS else None
 
 
 # --- the window as data
+
 
 def as_data(text):
     """The text of the window → ({number: element}, loose texts)."""
@@ -49,11 +63,11 @@ def as_data(text):
         if line.startswith("# "):
             section = line[2:].strip()
         marks = list(re.finditer(r"\[(\d+)\]\s*", line))
-        outside = (line[:marks[0].start()] if marks else line).strip(" ·#")
+        outside = (line[: marks[0].start()] if marks else line).strip(" ·#")
         if outside and not marks:
             loose.append(outside[:160])
         for mark, end in zip(marks, [m.start() for m in marks[1:]] + [len(line)]):
-            e = _element(line[mark.end():end].strip(" ·"), line[mark.end():])
+            e = _element(line[mark.end() : end].strip(" ·"), line[mark.end() :])
             if outside and "contiene" not in e:
                 e["junto_a"] = outside[:70]
             if section:
@@ -65,7 +79,9 @@ def as_data(text):
 def _element(text, rest):
     if text.startswith("fila"):
         holds = re.sub(r"^fila[^:]*:\s*", "", text)[:140] or re.sub(r"\[\d+\]", "", rest)[:140]
-        return dict(tipo="fila", accion="clic: abre o elige la fila", contiene=holds, **(dict(estado="marcada") if "(marcada)" in text[:16] else {}))
+        return dict(
+            tipo="fila", accion="clic: abre o elige la fila", contiene=holds, **(dict(estado="marcada") if "(marcada)" in text[:16] else {})
+        )
     if text.startswith("campo"):
         m = re.match(r"campo «(.*?)» (?:tiene escrito «(.*?)»|vacío)", text)
         return dict(tipo="campo", accion="escribir", nombre=m[1] if m else text[6:60], valor=(m[2] or "") if m else "")
@@ -87,17 +103,26 @@ def question(text, phrase, before, done, earlier):
     if earlier:
         state["hiciste_por_la_frase_anterior"] = earlier  # for «no, not that one» or «take me out of there»
     state["pantalla"] = dict(textos=loose, elementos=[dict(id=k, **v) for k, v in options.items()])
-    questions = dict(accion=dict(type="choice", instructions=NEXT, criteria={**options, **REASONS}), tocar=TOUCH, **(dict(cumplido=FINISHED) if done else {}))
+    questions = dict(
+        accion=dict(type="choice", instructions=NEXT, criteria={**options, **REASONS}),
+        tocar=TOUCH,
+        **(dict(cumplido=FINISHED) if done else {}),
+    )
     return dict(model=models.JEV, state=state, questions=questions)
 
 
 def read(answers):
     action = answers["accion"]
     what, sure = action["choice"], action["probabilities"].get(action["choice"], 0)
-    return Choice(what, sure if what in REASONS else min(sure, answers["tocar"]["noul"]), answers["cumplido"]["noul"] if "cumplido" in answers else None)
+    return Choice(
+        what,
+        sure if what in REASONS else min(sure, answers["tocar"]["noul"]),
+        answers["cumplido"]["noul"] if "cumplido" in answers else None,
+    )
 
 
 # --- asking
+
 
 class Dictated:
     """What the person wants to write in each field of the window. It is asked in the background."""
@@ -111,20 +136,29 @@ class Dictated:
             self._job = threading.Thread(target=self._ask, args=(phrase, fields, ledger), daemon=True)
             self._job.start()
 
-    def covers(self, els): return {(e.name, e.owner) for e in els.values() if e.editable} <= self.fields
+    def covers(self, els):
+        return {(e.name, e.owner) for e in els.values() if e.editable} <= self.fields
 
     def text_for(self, e):
         """Empty when the person did not say it clearly."""
         if self._job:
             self._job.join(3)
         value, missing = self._found.get((e.name, e.owner), (None, 1))
-        return (value or "").strip(" .,;:«»\"“”") if missing <= .4 else ""
+        return (value or "").strip(' .,;:«»"“”') if missing <= 0.4 else ""
 
     def _ask(self, phrase, fields, ledger):
-        questions = {i: dict(type="extract_text", instructions=f"Texto exacto que la persona quiere poner en el campo «{name or owner}». Si se corrige, lo último que dijo. Nulo si no lo dijo.") for i, (name, owner) in list(fields.items())[:20]}
+        questions = {
+            i: dict(
+                type="extract_text",
+                instructions=f"Texto exacto que la persona quiere poner en el campo «{name or owner}». Si se corrige, lo último que dijo. Nulo si no lo dijo.",
+            )
+            for i, (name, owner) in list(fields.items())[:20]
+        }
         for _ in range(2):
             try:
-                answer = providers.lines("extract").ask(models.DECISIONS, dict(model=models.EXTRACT, state=dict(frase=phrase), questions=questions))
+                answer = providers.lines("extract").ask(
+                    models.DECISIONS, dict(model=models.EXTRACT, state=dict(frase=phrase), questions=questions)
+                )
                 ledger.paid(answer)
                 for i, field in fields.items():
                     a = answer["answers"].get(i) or {}
@@ -136,6 +170,7 @@ class Dictated:
 
 class Guess(NamedTuple):
     """The first choice, worked out before the person ends the phrase."""
+
     phrase: str
     text: str
     choice: Choice
@@ -148,7 +183,8 @@ class Chooser:
         self.ledger = ledger
         self.guess = None
 
-    def forget(self): self.guess = None
+    def forget(self):
+        self.guess = None
 
     def prepare(self, order, page):
         """With the words heard so far. It is good only if the phrase ends there and the window is still the same."""

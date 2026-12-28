@@ -1,4 +1,5 @@
 """The program that moves the mouse and writes (hands/). It takes one order per line and answers each one."""
+
 import json
 import queue
 import subprocess

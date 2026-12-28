@@ -1,4 +1,5 @@
 """Pictures of the desktop with grim. It works on compositors with the wlr-screencopy protocol: niri, sway, Hyprland."""
+
 import io
 import subprocess
 import time
@@ -15,6 +16,11 @@ def shot(box=None):
 
 def save():
     """The whole desktop, in the folder of pictures of the person."""
-    try: folder = Path(subprocess.run(["xdg-user-dir", "PICTURES"], capture_output=True, text=True).stdout.strip() or Path.home() / "Pictures")
-    except OSError: folder = Path.home() / "Pictures"
-    folder.mkdir(parents=True, exist_ok=True); return subprocess.run(["grim", str(folder / time.strftime("Sayhop %Y-%m-%d %H-%M-%S.png"))]).returncode == 0
+    try:
+        folder = Path(
+            subprocess.run(["xdg-user-dir", "PICTURES"], capture_output=True, text=True).stdout.strip() or Path.home() / "Pictures"
+        )
+    except OSError:
+        folder = Path.home() / "Pictures"
+    folder.mkdir(parents=True, exist_ok=True)
+    return subprocess.run(["grim", str(folder / time.strftime("Sayhop %Y-%m-%d %H-%M-%S.png"))]).returncode == 0

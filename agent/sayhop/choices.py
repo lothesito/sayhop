@@ -1,4 +1,5 @@
 """What the person chose in the panel. It stays for the next time. A variable of the environment wins over the file."""
+
 import json
 import os
 from dataclasses import asdict, dataclass, fields
@@ -24,23 +25,37 @@ class Choices:
 
     @classmethod
     def load(cls):
-        try: saved = json.loads(FILE.read_text())
-        except (OSError, ValueError): saved = {}
+        try:
+            saved = json.loads(FILE.read_text())
+        except (OSError, ValueError):
+            saved = {}
         mine = cls()
         for f in fields(cls):
-            keys = f.name in ("talk", "stop"); value = saved.get(f.name) if isinstance(saved, dict) else None
-            if keys: value = None if value in FIRST else shortcut.clean(value)
-            if value is not None and _good(f.name, value): setattr(mine, f.name, value)
-            if value := os.environ.get(VARIABLES.get(f.name, "")): setattr(mine, f.name, shortcut.clean(value) or f.default if keys else type(f.default)(value))
+            keys = f.name in ("talk", "stop")
+            value = saved.get(f.name) if isinstance(saved, dict) else None
+            if keys:
+                value = None if value in FIRST else shortcut.clean(value)
+            if value is not None and _good(f.name, value):
+                setattr(mine, f.name, value)
+            if value := os.environ.get(VARIABLES.get(f.name, "")):
+                setattr(mine, f.name, shortcut.clean(value) or f.default if keys else type(f.default)(value))
         return mine if mine.talk != mine.stop else cls(look=mine.look, microphone=mine.microphone, mute=mine.mute)
+
     def keep(self, **new):
-        for name, value in new.items(): setattr(self, name, value)
-        try: FILE.parent.mkdir(parents=True, exist_ok=True); FILE.write_text(json.dumps(asdict(self), indent=2) + "\n")
-        except OSError as x: print("choices:", x, flush=True)
+        for name, value in new.items():
+            setattr(self, name, value)
+        try:
+            FILE.parent.mkdir(parents=True, exist_ok=True)
+            FILE.write_text(json.dumps(asdict(self), indent=2) + "\n")
+        except OSError as x:
+            print("choices:", x, flush=True)
 
 
 def _good(name, value):
-    if name == "look": return value in LOOKS
-    if name in ("talk", "stop"): return not shortcut.problem(value)
-    if name == "mute": return isinstance(value, (int, float)) and value > 0
+    if name == "look":
+        return value in LOOKS
+    if name in ("talk", "stop"):
+        return not shortcut.problem(value)
+    if name == "mute":
+        return isinstance(value, (int, float)) and value > 0
     return isinstance(value, str)

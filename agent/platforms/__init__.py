@@ -1,4 +1,5 @@
 """The only door to the operating system. `here` is the platform of this computer; nothing outside this package asks which one it is."""
+
 import sys
 
 if sys.platform == "darwin":

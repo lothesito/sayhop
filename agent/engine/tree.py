@@ -2,6 +2,7 @@
 
 It does not know which system they come from: it only uses Node, of platforms/base.py. The words of the text are in Spanish, because so
 are the questions to the models, and they were measured with these."""
+
 import re
 import time
 from collections import Counter
@@ -13,9 +14,25 @@ from platforms.base import Box, Gone, Node, NotPublished
 ROW, FIELD, TEXT, CELL, BUTTON, ITEM, MENU = "fila", "campo", "texto", "celda", "botón", "ítem", "menú"
 NAMELESS = "casilla"  # what the text says of a control that nobody has named yet
 TOUCHABLE = {
-    "button": BUTTON, "push button": BUTTON, "toggle button": BUTTON, "link": "enlace", "check box": "casilla", "radio button": "opción",
-    "page tab": "pestaña", "menu item": MENU, "check menu item": MENU, "radio menu item": MENU, "combo box": "lista", "list item": ITEM,
-    "tree item": ITEM, "icon": ITEM, "table cell": CELL, "switch": "interruptor", "slider": "deslizador", "spin button": "número"}
+    "button": BUTTON,
+    "push button": BUTTON,
+    "toggle button": BUTTON,
+    "link": "enlace",
+    "check box": "casilla",
+    "radio button": "opción",
+    "page tab": "pestaña",
+    "menu item": MENU,
+    "check menu item": MENU,
+    "radio menu item": MENU,
+    "combo box": "lista",
+    "list item": ITEM,
+    "tree item": ITEM,
+    "icon": ITEM,
+    "table cell": CELL,
+    "switch": "interruptor",
+    "slider": "deslizador",
+    "spin button": "número",
+}
 MAY_CONTAIN = {"tree item", "icon", "table cell"}  # on a web page these hold other things: there they are not a button
 WRITABLE = {"entry", "text", "password text", "spin button"}
 WEB = "document web"
@@ -50,10 +67,20 @@ class Line(NamedTuple):
     loose: bool  # what is at the same height may join it
 
 
-def letters(text): return len(re.findall(r"[^\W\d_]", text))
-def shown(part): return part if isinstance(part, str) else part.name
-def texts(line): return [p for p in line.parts if isinstance(p, str)]
-def has_row(line): return any(not isinstance(p, str) and p.role == ROW for p in line.parts)
+def letters(text):
+    return len(re.findall(r"[^\W\d_]", text))
+
+
+def shown(part):
+    return part if isinstance(part, str) else part.name
+
+
+def texts(line):
+    return [p for p in line.parts if isinstance(p, str)]
+
+
+def has_row(line):
+    return any(not isinstance(p, str) and p.role == ROW for p in line.parts)
 
 
 class Tree:
@@ -65,9 +92,14 @@ class Tree:
         self.els = {}
         self.text = ""
 
-    def root(self) -> Node: raise NotImplementedError
-    def children(self, node): return node.children()
-    def in_area(self, box) -> bool: raise NotImplementedError
+    def root(self) -> Node:
+        raise NotImplementedError
+
+    def children(self, node):
+        return node.children()
+
+    def in_area(self, box) -> bool:
+        raise NotImplementedError
 
     def box(self, node):
         b = node.box()
@@ -89,7 +121,7 @@ class Tree:
                     raise
                 if attempt > 3:
                     self.start = None
-                time.sleep(.03)
+                time.sleep(0.03)
         self.text = self._write(found)
         return self.text, self.els
 
@@ -113,14 +145,17 @@ class Tree:
         if role in WRITABLE and ("editable" in states or role == "entry"):
             return self._element_line(node, FIELD, hint, value=self._written(node), editable=True)
         if role == "table cell" and name and not node.count():
-            name = f"{name}: {value}" if (value := self._written(node, 80, None)) is not None else name  # in a spreadsheet the name is the position
+            name = (
+                f"{name}: {value}" if (value := self._written(node, 80, None)) is not None else name
+            )  # in a spreadsheet the name is the position
         if role in TOUCHABLE and (role not in MAY_CONTAIN or not node.count()):
             return self._element_line(node, TOUCHABLE[role], name, checked=checked, disabled="sensitive" not in states)
         if role == "image":
             return self._text_line(node, name and f"imagen «{name}»")
         return self._group(node, role, checked)
 
-    def _text_line(self, node, text): return [Line([text], self.box(node), True)] if text else []
+    def _text_line(self, node, text):
+        return [Line([text], self.box(node), True)] if text else []
 
     def _element_line(self, node, role, name, **state):
         e = self.new(node, role, name, **state)
@@ -161,7 +196,7 @@ class Tree:
             last = out[-1] if out else None
             if last and last.loose and line.loose and last.box and line.box and line.box[0] > last.box[0]:
                 (_, y1, _, h1), (_, y2, _, h2) = last.box, line.box
-                if abs((y1 + h1 / 2) - (y2 + h2 / 2)) < .4 * max(h1, h2):
+                if abs((y1 + h1 / 2) - (y2 + h2 / 2)) < 0.4 * max(h1, h2):
                     out[-1] = Line(last.parts + line.parts, line.box if h2 > h1 else last.box, True)
                     continue
             out.append(line)
@@ -221,7 +256,8 @@ class Tree:
             e.node.reveal()
         return self.box(e.node)
 
-    def in_view(self, e, box): return e.node.floats or self.in_area(box)
+    def in_view(self, e, box):
+        return e.node.floats or self.in_area(box)
 
     def covering(self, e, x, y):
         """What is over the element at that point, if there is something."""

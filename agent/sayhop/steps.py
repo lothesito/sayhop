@@ -1,4 +1,5 @@
 """An order that is more than one action in one program: it crosses programs, or the person wants to know something. The director says what comes next and this does it, one thing after another."""
+
 import re
 import time
 from typing import NamedTuple
@@ -17,13 +18,15 @@ STOPPED = "stop", "Me detuve"
 
 class Told(NamedTuple):
     """What the person said last, and what they were told."""
+
     phrase: str
     answer: str
     asked: bool  # it was a question
     when: float
 
 
-def reading_time(text): return min(45, max(8, len(text) / 11))
+def reading_time(text):
+    return min(45, max(8, len(text) / 11))
 
 
 class Steps:
@@ -40,7 +43,8 @@ class Steps:
         last = self._recent()
         return bool(last) and (last.asked or way.to == "aqui")
 
-    def _recent(self): return self.last if self.last and time.time() - self.last.when < FORGET else None
+    def _recent(self):
+        return self.last if self.last and time.time() - self.last.when < FORGET else None
 
     def _before(self):
         last = self._recent()
@@ -93,7 +97,8 @@ class Steps:
         if what == "paso":
             s.routes.think(text)
 
-    def _scene(self, phrase): return director.Scene(phrase, about=memory.read(), before=self._before())
+    def _scene(self, phrase):
+        return director.Scene(phrase, about=memory.read(), before=self._before())
 
     def _look(self, scene):
         s, called = self.s, self.s.routes.called
@@ -150,9 +155,26 @@ class Steps:
             text = m[2] or "Es aquí"
         return self._tell(re.sub(r"\[\d+\]\s*", "", text))
 
-    def _answer(self, text): return self._tell(text)
-    def _ask(self, text): return self._tell(text, asked=True)
-    def _ready(self, _): return "ok", steps(len(self.scene.done))
-    def _nothing(self, _): return NOT_AN_ORDER
+    def _answer(self, text):
+        return self._tell(text)
 
-    DO = dict(paso=_step, espera=_wait, busca=_search, recuerda=_remember, señala=_point, responde=_answer, pregunta=_ask, listo=_ready, nada=_nothing)
+    def _ask(self, text):
+        return self._tell(text, asked=True)
+
+    def _ready(self, _):
+        return "ok", steps(len(self.scene.done))
+
+    def _nothing(self, _):
+        return NOT_AN_ORDER
+
+    DO = dict(
+        paso=_step,
+        espera=_wait,
+        busca=_search,
+        recuerda=_remember,
+        señala=_point,
+        responde=_answer,
+        pregunta=_ask,
+        listo=_ready,
+        nada=_nothing,
+    )

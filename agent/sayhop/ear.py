@@ -1,4 +1,5 @@
 """The microphone and the transcription (hearing/ear.mjs), read in the background: it speaks at any time while it is open."""
+
 import json
 import queue
 import subprocess
@@ -14,6 +15,7 @@ from .settings import AGENT, HANDS
 
 class Heard(NamedTuple):
     """A whole phrase, and when: in milliseconds."""
+
     text: str
     ended: float  # the voice
     ready: float  # the text
@@ -29,7 +31,14 @@ class Ear:
         self.heard = time.time()
         self._said = queue.Queue()
         self._turn = threading.Lock()
-        self.process = subprocess.Popen(["node", str(AGENT / "hearing" / "ear.mjs")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+        self.process = subprocess.Popen(
+            ["node", str(AGENT / "hearing" / "ear.mjs")],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            bufsize=1,
+        )
         self.tell(conf={**settings, "graba": here.recorder(HANDS, microphone)})
         self._wait()
 
@@ -48,8 +57,11 @@ class Ear:
         """It is already clear what to do with these words: a shorter silence ends the order."""
         self.tell(seguro=words)
 
-    def use(self, microphone): self.tell(graba=here.recorder(HANDS, microphone))
-    def next(self): return self._said.get()
+    def use(self, microphone):
+        self.tell(graba=here.recorder(HANDS, microphone))
+
+    def next(self):
+        return self._said.get()
 
     def set(self, on):
         self.open = on

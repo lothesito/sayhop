@@ -1,4 +1,5 @@
 """What the picture says of an element and the program does not: its name, or that it is the one chosen."""
+
 import colorsys
 import hashlib
 import re
@@ -29,7 +30,8 @@ class Looks:
         self.asked = {}  # picture → answer on its way
         self.on = {}  # element → is it on? Of the buttons that only change their colour
 
-    def forget(self): self.on = {}
+    def forget(self):
+        self.on = {}
 
     def complete(self, text, els, image, w, h):
         """The text of the window with the names and the marks that only the picture has. The elements get them too."""
@@ -100,7 +102,9 @@ class Looks:
 
     def _ask(self, what, picture, most):
         try:
-            answer = providers.lines("vision").ask(models.CHAT, models.looking(models.NAMES, what, picture, max_tokens=most, provider=models.FASTEST))
+            answer = providers.lines("vision").ask(
+                models.CHAT, models.looking(models.NAMES, what, picture, max_tokens=most, provider=models.FASTEST)
+            )
             self.ledger.paid(answer)
             text = models.text_of(answer)
             return "" if plain(text.strip(" .«»")).startswith("vaci") else text
@@ -112,13 +116,23 @@ class Looks:
 class _View:
     """The picture of the window, asked in its own points."""
 
-    def __init__(self, image, w, h): self.image, self.w, self.h, self.k = image, w, h, image.width / w
+    def __init__(self, image, w, h):
+        self.image, self.w, self.h, self.k = image, w, h, image.width / w
 
     def has(self, box, w=float("inf"), h=float("inf")):
         """All of it is in the picture, and it is neither too small nor bigger than this."""
-        return bool(box) and 4 < box[2] <= w and 4 < box[3] <= h and box[0] >= 0 and box[1] >= 0 and box[0] + box[2] <= self.w and box[1] + box[3] <= self.h
+        return (
+            bool(box)
+            and 4 < box[2] <= w
+            and 4 < box[3] <= h
+            and box[0] >= 0
+            and box[1] >= 0
+            and box[0] + box[2] <= self.w
+            and box[1] + box[3] <= self.h
+        )
 
-    def is_icon(self, box): return self.has(box, SMALL, SMALL)
+    def is_icon(self, box):
+        return self.has(box, SMALL, SMALL)
 
     def crop(self, box):
         x, y, w, h = (v * self.k for v in box)
@@ -126,6 +140,7 @@ class _View:
 
 
 # --- the text of the window
+
 
 def _name(text, e, name):
     e.name, e.pictured = name, True
@@ -139,7 +154,9 @@ def _mark(text, e):
 
 # --- colours
 
-def _distance(a, b): return sum(abs(x - y) for x, y in zip(a, b))
+
+def _distance(a, b):
+    return sum(abs(x - y) for x, y in zip(a, b))
 
 
 def _mark_the_odd_one(text, els, view):
@@ -163,7 +180,9 @@ def _colours(view, box):
     m = min(6 * view.k, h / 5, w / 5)
     inside = view.image.crop((int(x + m), int(y + m), int(x + w - m), int(y + h - m))).resize((24, 24), Image.NEAREST).getcolors(576)
     ground = max(inside)[1]
-    border = max(view.image.crop((int(x + w * .1), int(y + h - 2), int(x + w * .9), int(y + h - 1))).resize((40, 1), Image.NEAREST).getcolors(99))[1]
+    border = max(
+        view.image.crop((int(x + w * 0.1), int(y + h - 2), int(x + w * 0.9), int(y + h - 1))).resize((40, 1), Image.NEAREST).getcolors(99)
+    )[1]
     ink = max([(n, p) for n, p in inside if _distance(p, ground) > 120], default=(0, ground))[1]
     return ground, border, ink
 
@@ -182,15 +201,25 @@ def colour_name(rgb):
     """The Spanish name of a vivid colour. Greys and almost whites have none."""
     r, g, b = rgb[:3]
     hue, light, vivid = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
-    if light < .1 or light > .95 or vivid < .22 or max(r, g, b) - min(r, g, b) < 38:
+    if light < 0.1 or light > 0.95 or vivid < 0.22 or max(r, g, b) - min(r, g, b) < 38:
         return ""
-    limits = ((14, "rojo"), (42, "naranja"), (68, "amarillo"), (165, "verde"), (195, "celeste"), (255, "azul"), (292, "morado"), (340, "rosado"), (361, "rojo"))
+    limits = (
+        (14, "rojo"),
+        (42, "naranja"),
+        (68, "amarillo"),
+        (165, "verde"),
+        (195, "celeste"),
+        (255, "azul"),
+        (292, "morado"),
+        (340, "rosado"),
+        (361, "rojo"),
+    )
     name = next(name for limit, name in limits if hue * 360 < limit)
-    return "marrón" if name == "naranja" and light < .4 else name
+    return "marrón" if name == "naranja" and light < 0.4 else name
 
 
 def _middle(picture):
-    m = int(min(picture.size) * .28)
+    m = int(min(picture.size) * 0.28)
     return picture.crop((m, m, picture.width - m, picture.height - m))
 
 
@@ -201,8 +230,13 @@ def _flat_colour(picture):
 
 # --- icons
 
-def _is_flat(picture): return ImageStat.Stat(_middle(picture.convert("L"))).stddev[0] < 9
-def _icon_key(picture): return hashlib.md5(picture.resize((24, 24)).convert("L").point(lambda v: v // 40).tobytes()).hexdigest()
+
+def _is_flat(picture):
+    return ImageStat.Stat(_middle(picture.convert("L"))).stddev[0] < 9
+
+
+def _icon_key(picture):
+    return hashlib.md5(picture.resize((24, 24)).convert("L").point(lambda v: v // 40).tobytes()).hexdigest()
 
 
 def _strip_key(picture):
@@ -212,7 +246,7 @@ def _strip_key(picture):
 
 def sign(picture):
     """Tells −, + and × by their shape: where the ink is inside the box of the drawing."""
-    m = int(min(picture.size) * .16)
+    m = int(min(picture.size) * 0.16)
     drawing = picture.crop((m, m, picture.width - m, picture.height - m))
     ground = max(drawing.getcolors(1 << 20))[1]
     ink = ImageChops.difference(drawing, Image.new("RGB", drawing.size, ground)).convert("L").point(lambda v: 255 * (v > 50))
@@ -222,9 +256,9 @@ def sign(picture):
     w, h = ink.size
     if w < 5:
         return None
-    if h <= w * .3:
-        return "−" if sum(ink.histogram()[128:]) > .75 * w * h else None
-    if not .8 < w / h < 1.25:
+    if h <= w * 0.3:
+        return "−" if sum(ink.histogram()[128:]) > 0.75 * w * h else None
+    if not 0.8 < w / h < 1.25:
         return None
     ink = ink.resize((15, 15), Image.BOX)
     dots = {(x, y) for x in range(15) for y in range(15) if ink.getpixel((x, y)) > 110}
@@ -232,9 +266,13 @@ def sign(picture):
         return None
     part = lambda rule: sum(rule(x, y) for x, y in dots) / len(dots)
     reaches = lambda ends: all(any((x + i, y + j) in dots for i in (-1, 0, 1) for j in (-1, 0, 1)) for x, y in ends)
-    if part(lambda x, y: abs(x - 7) <= 2 or abs(y - 7) <= 2) > .97 and reaches([(7, 1), (7, 13), (1, 7), (13, 7), (7, 7)]):
+    if part(lambda x, y: abs(x - 7) <= 2 or abs(y - 7) <= 2) > 0.97 and reaches([(7, 1), (7, 13), (1, 7), (13, 7), (7, 7)]):
         return "+"
     sides = {(0, 7), (1, 7), (13, 7), (14, 7), (7, 0), (7, 1), (7, 13), (7, 14), (10, 0), (10, 1), (10, 14), (10, 13)}
-    if part(lambda x, y: abs(x - y) <= 2 or abs(x + y - 14) <= 2) > .97 and reaches([(1, 1), (13, 13), (1, 13), (13, 1), (7, 7)]) and not dots & sides:
+    if (
+        part(lambda x, y: abs(x - y) <= 2 or abs(x + y - 14) <= 2) > 0.97
+        and reaches([(1, 1), (13, 13), (1, 13), (13, 1), (7, 7)])
+        and not dots & sides
+    ):
         return "× cerrar"
     return None

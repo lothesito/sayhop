@@ -1,4 +1,5 @@
 """The only place that uses the mouse and the keyboard. Before touching it checks that the element is there and in view, that nothing covers it and that it has permission."""
+
 import re
 import time
 from typing import NamedTuple
@@ -16,6 +17,7 @@ WIDEST = 1900  # points: of something wider, the middle may be off screen
 
 class Last(NamedTuple):
     """What was touched, as it was before."""
+
     role: str
     name: str
     owner: str
@@ -25,15 +27,16 @@ class Last(NamedTuple):
 def aim(e, box):
     """Where to touch it. The buttons of a row are on the right: the row itself is touched on the left."""
     x, y, w, h = box
-    return x + (min(w * .3, 260) if e.role == ROW else min(w, WIDEST) / 2), y + h / 2
+    return x + (min(w * 0.3, 260) if e.role == ROW else min(w, WIDEST) / 2), y + h / 2
 
 
-def in_one_line(text): return re.sub(r"\s*\n\s*", " ", text.strip())
+def in_one_line(text):
+    return re.sub(r"\s*\n\s*", " ", text.strip())
 
 
 def addition(old, new):
     """The planner may write the whole document again with something more at the end. Only that is new."""
-    return new[len(old):].strip() if old and new.startswith(old + " ") else ""
+    return new[len(old) :].strip() if old and new.startswith(old + " ") else ""
 
 
 class Touch:
@@ -109,7 +112,7 @@ class Touch:
 
     def _is_covered(self, e, point):
         self.page.tree.covering(e, *point)
-        time.sleep(.03)
+        time.sleep(0.03)
         return self.page.tree.covering(e, *point)  # the first answer of a browser is the one of the question before
 
     # --- touching it
@@ -120,7 +123,7 @@ class Touch:
         key = page.key(e) if times > 1 else None
         while self.times < times:
             if self.times:
-                time.sleep(.05)
+                time.sleep(0.05)
                 page.read(picture=False)
                 e = page.again(key, e) or page.beside(e)
                 if not e:
@@ -141,7 +144,12 @@ class Touch:
             if not self._may(order, e):
                 order.asked = e.name
                 return DENIED
-        if op["op"] == "clic" and e.role == ITEM and not self.page.tree.popup and self.judge.opens(order.phrase, e.name, self.page.tree.win.name):
+        if (
+            op["op"] == "clic"
+            and e.role == ITEM
+            and not self.page.tree.popup
+            and self.judge.opens(order.phrase, e.name, self.page.tree.win.name)
+        ):
             op = {**op, "n": 2}
         order.first_click = order.first_click or time.time()
         answer = self.hands(x=point[0], y=point[1], **op)
@@ -159,7 +167,7 @@ class Touch:
             before, box = box, box and tree.box(e.node)
             if not box or box == before and tree.in_view(e, box):
                 break
-            time.sleep(.03)
+            time.sleep(0.03)
         if not box:
             return None
         point = aim(e, box)
@@ -168,7 +176,9 @@ class Touch:
     def _may(self, order, e):
         """Yes when the person asked for exactly this, or says so now."""
         about = self.risk.about(e)
-        return self.judge.asked_for(order.spoken or order.phrase, order.before, about["boton"], about["de"], about["pantalla"]) or self.allow(e.name or "sin nombre")
+        return self.judge.asked_for(
+            order.spoken or order.phrase, order.before, about["boton"], about["de"], about["pantalla"]
+        ) or self.allow(e.name or "sin nombre")
 
     # --- writing
     def _keep_text(self, order, e, text):
@@ -191,11 +201,13 @@ class Touch:
             return replace, old
         at_cursor = not added and "focused" in states and 0 < caret <= len(now)
         before = now[caret - 1] if at_cursor else now[-1]
-        return dict(op="texto", s=("" if before.isspace() else " ") + (added or text), limpiar=False, aqui=at_cursor, fin=not at_cursor), None
+        return dict(
+            op="texto", s=("" if before.isspace() else " ") + (added or text), limpiar=False, aqui=at_cursor, fin=not at_cursor
+        ), None
 
     def _still_there(self, e, erased, text):
         """The text may arrive before the selection: then the old text is still there, and writing again fixes it."""
-        time.sleep(.15)
+        time.sleep(0.15)
         try:
             return erased in e.node.text() and erased not in text
         except Gone:

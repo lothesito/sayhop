@@ -1,11 +1,12 @@
 """Asks Jev the short questions of the product, and remembers the answers while an order lasts."""
+
 import providers
 from engine import models
 
 from . import questions as Q
 from .settings import SAID
 
-OPENS, REPLACES = .5, .7  # how sure it has to be
+OPENS, REPLACES = 0.5, 0.7  # how sure it has to be
 
 
 class Judge:
@@ -13,7 +14,8 @@ class Judge:
         self.ledger = ledger
         self.known = {}
 
-    def reset(self): self.known = {}
+    def reset(self):
+        self.known = {}
 
     def ask(self, questions, role="decide", model=models.JEV, **state):
         answer = providers.lines(role).ask(models.DECISIONS, dict(model=model, state=state, questions=questions))
@@ -35,9 +37,14 @@ class Judge:
         """Did the person ask for this very button?"""
         return self._sure("dicho", Q.SAID, frase=phrase, pidio_antes=before or "nada", boton=button, de=of, pantalla=screen) >= SAID
 
-    def opens(self, phrase, item, program): return self._sure("abrir", Q.OPEN, frase=phrase, item=item, programa=program) >= OPENS
-    def replaces(self, phrase): return self._sure("reemplaza", Q.REPLACE, frase=phrase) >= REPLACES
-    def told(self, phrase, fact): return self._sure("dijo", Q.TOLD, frase=phrase, dato=fact) >= SAID
+    def opens(self, phrase, item, program):
+        return self._sure("abrir", Q.OPEN, frase=phrase, item=item, programa=program) >= OPENS
+
+    def replaces(self, phrase):
+        return self._sure("reemplaza", Q.REPLACE, frase=phrase) >= REPLACES
+
+    def told(self, phrase, fact):
+        return self._sure("dijo", Q.TOLD, frase=phrase, dato=fact) >= SAID
 
     def site(self, phrase):
         found = self.ask(dict(sitio=Q.SITE), role="extract", model=models.EXTRACT, frase=phrase)["sitio"]

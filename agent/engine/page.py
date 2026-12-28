@@ -1,4 +1,5 @@
 """What the window in front shows: its text for the models, its elements and its picture. It follows the order into the windows that it opens."""
+
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -19,13 +20,15 @@ _camera = ThreadPoolExecutor(1)
 
 class Key(NamedTuple):
     """How to know the same element when the window changed and the numbers moved."""
+
     role: str
     name: str  # a star is the same one full or empty
     owner: str
     turn: int = 0  # among the ones that are equal in all the rest
 
     @property
-    def kind(self): return self[:3]
+    def kind(self):
+        return self[:3]
 
 
 class Shot(NamedTuple):
@@ -35,11 +38,13 @@ class Shot(NamedTuple):
 
 class Piece(NamedTuple):
     """Our own, on screen: it may be over the window."""
+
     box: Callable  # (screen) → where it is on the desktop
     aside: Callable  # makes it small, and says whether it could
 
 
-def _kind(e): return e.role, re.sub(r"[☆★♡♥]", "*", e.name), "" if e.role == ROW else e.owner
+def _kind(e):
+    return e.role, re.sub(r"[☆★♡♥]", "*", e.name), "" if e.role == ROW else e.owner
 
 
 class Page:
@@ -64,8 +69,11 @@ class Page:
         self._known = {x.id for x in self.desktop.windows()}
         return same
 
-    def close(self): self.tree = None
-    def used(self): self._used = self.tree.win.id, time.time()
+    def close(self):
+        self.tree = None
+
+    def used(self):
+        self._used = self.tree.win.id, time.time()
 
     def left(self):
         """The person went to another window, or long ago stopped asking for things in this one."""
@@ -79,7 +87,8 @@ class Page:
         self.hands(op="ventana", id=w.id)  # the hands only act on this window
         return w
 
-    def _live(self, w): return Live(w, self.screen, self.picture, self.piece.aside, self.paid)
+    def _live(self, w):
+        return Live(w, self.screen, self.picture, self.piece.aside, self.paid)
 
     def follow(self):
         """An action may open a dialog, which is another window. Only a new window or one of the same program is followed: never the one that was behind.
@@ -118,7 +127,7 @@ class Page:
                     return
             except Unreadable:
                 pass
-            time.sleep(.1)
+            time.sleep(0.1)
 
     def picture(self):
         """Our own piece is not part of the window: it comes out in black. It may grow while the picture is taken."""
@@ -157,15 +166,18 @@ class Page:
         """Waits until the window stops changing and ends loading."""
         began, before = time.time(), self.read(picture=False)
         while time.time() - began < most and not self.hands.person.is_set():
-            time.sleep(.04)
+            time.sleep(0.04)
             now = self.read(picture=False)
             if now == before and not LOADING.search(plain(now)):
                 break
             before = now
         self._look(self.picture())
 
-    def look_at_change(self): return self.tree.look_at_change() and bool(self.read())
-    def look_under_piece(self): return self.tree.look_under_piece() and bool(self.read())
+    def look_at_change(self):
+        return self.tree.look_at_change() and bool(self.read())
+
+    def look_under_piece(self):
+        return self.tree.look_under_piece() and bool(self.read())
 
     # --- the elements
     def key(self, e):
@@ -180,12 +192,25 @@ class Page:
         """The same element after a change. If its row says something else now, by its name and its place."""
         if e := self.find(key):
             return e
-        same = [e for e in self.els.values() if e.role == old.role and e.name == old.name and e.box and old.box and max(abs(a - b) for a, b in zip(e.box, old.box)) < 8]
+        same = [
+            e
+            for e in self.els.values()
+            if e.role == old.role and e.name == old.name and e.box and old.box and max(abs(a - b) for a, b in zip(e.box, old.box)) < 8
+        ]
         return same[0] if len(same) == 1 else None
 
     def beside(self, old):
         """The nearest one with the same name: after a click the whole row may move a little."""
-        near = [e for e in self.els.values() if e.role == old.role and e.name == old.name and e.box and old.box and abs(e.box[0] - old.box[0]) < 60 and abs(e.box[1] - old.box[1]) < 60]
+        near = [
+            e
+            for e in self.els.values()
+            if e.role == old.role
+            and e.name == old.name
+            and e.box
+            and old.box
+            and abs(e.box[0] - old.box[0]) < 60
+            and abs(e.box[1] - old.box[1]) < 60
+        ]
         return min(near, key=lambda e: abs(e.box[1] - old.box[1]), default=None)
 
     def closers(self, e):
@@ -200,17 +225,19 @@ class Page:
         i = next(i for i, line in enumerate(lines) if f"[{e.id}]" in line)
         return lines[i - 1][:40] if i else ""
 
-    def title(self): return next((line[2:60] for line in self.text.split("\n") if line.startswith("# ")), "")
+    def title(self):
+        return next((line[2:60] for line in self.text.split("\n") if line.startswith("# ")), "")
 
     # --- what changed
-    def now(self): return Shot(self.text, self.image)
+    def now(self):
+        return Shot(self.text, self.image)
 
     def change(self, before, last):
         """In words, what changed since `before`. `last` is what was touched, as it was."""
         if self.text != before.text:
             return changes.in_text(before.text, self.text)
         self.hands(op="scroll", x=self.screen.w - 3, y=self.screen.h / 2, dy=0)  # the pointer changes the colour of what is under it
-        time.sleep(.12)
+        time.sleep(0.12)
         self.image = self.picture()
         if changes.in_colour(before.image, self.image):
             if last.role == ROW:

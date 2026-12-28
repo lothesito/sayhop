@@ -1,4 +1,5 @@
 """What Sayhop needs from an operating system. Each system implements this once; the rest of the program only knows these names."""
+
 from __future__ import annotations
 
 import time
@@ -33,6 +34,7 @@ class Window:
 @dataclass(frozen=True)
 class Output:
     """One monitor, in the coordinates of the desktop."""
+
     name: str
     x: float
     y: float
@@ -44,6 +46,7 @@ class Output:
 @dataclass(frozen=True)
 class Space:
     """One workspace."""
+
     number: int  # as the person counts them, from 1
     focused: bool
     windows: tuple[int, ...] = ()  # ids
@@ -57,35 +60,58 @@ class Program:
     launch: Callable[[], bool] = field(compare=False, repr=False)
     alias: str = ""  # its windows may use another name
 
-    def owns(self, win: Window) -> bool: return bool(win.app) and win.app.lower() in (self.app.lower(), self.alias.lower())
+    def owns(self, win: Window) -> bool:
+        return bool(win.app) and win.app.lower() in (self.app.lower(), self.alias.lower())
 
 
 class Node:
     """One element of a window. Roles use the AT-SPI names ("button", "check box", "entry"…) on every system.
 
     States: active, checked, editable, focused, multi_line, pressed, selected, sensitive (it can be used), showing."""
+
     __slots__ = ()
     role = ""
     name = ""
     floats = False  # drawn outside the window and over everything, like the menus of macOS
 
-    def states(self) -> Container[str]: return ()
-    def attributes(self) -> dict[str, str]: return {}
-    def count(self) -> int: return 0
-    def children(self) -> Iterable[Node]: return ()
-    def parent(self) -> Optional[Node]: return None
+    def states(self) -> Container[str]:
+        return ()
+
+    def attributes(self) -> dict[str, str]:
+        return {}
+
+    def count(self) -> int:
+        return 0
+
+    def children(self) -> Iterable[Node]:
+        return ()
+
+    def parent(self) -> Optional[Node]:
+        return None
+
     def box(self) -> Optional[Box]:
         """From the corner of the window, in the units of the program."""
         return None
-    def at(self, x: float, y: float) -> Optional[Node]: return None
+
+    def at(self, x: float, y: float) -> Optional[Node]:
+        return None
+
     def reveal(self) -> None:
         """Scrolls until the element is visible."""
-    def text(self, end: int = -1) -> str: raise Gone("no text")
-    def caret(self) -> int: raise Gone("no text")
-    def clickable(self) -> bool: return False
+
+    def text(self, end: int = -1) -> str:
+        raise Gone("no text")
+
+    def caret(self) -> int:
+        raise Gone("no text")
+
+    def clickable(self) -> bool:
+        return False
+
     def cells(self) -> Iterable[Node]:
         """The written cells on screen, when this is a table too big to list."""
         return ()
+
     def refresh(self, deep: bool = True) -> None:
         """Forgets what was read before."""
 
@@ -93,6 +119,7 @@ class Node:
 @dataclass
 class Frame:
     """The root of a window, and how to read it."""
+
     node: Node
     pixels: bool = False  # answers in pixels, not in points
     lazy: bool = False  # builds its tree only after somebody asks
@@ -100,6 +127,7 @@ class Frame:
 
 class Desktop(ABC):
     """Windows, monitors and pictures."""
+
     bar_in_pictures = True  # our own piece shows in the pictures of a window
     focus_follows_pointer = True  # crossing another window with the pointer may give it the focus
     lacks: dict[str, str] = {}  # the same as Platform.lacks, for this desktop
@@ -115,15 +143,19 @@ class Desktop(ABC):
     @abstractmethod
     def output(self) -> Output:
         """The monitor that has the focus."""
+
     @abstractmethod
     def free_area(self, out: Output) -> Box:
         """What panels leave free, from the corner of the monitor. May be slow."""
+
     @abstractmethod
     def corner(self, win: Window, area: Box, out: Output) -> tuple[float, float]:
         """Top left corner of the window, from the corner of the monitor."""
+
     @abstractmethod
     def layout(self, win: Window) -> Any:
         """A value that changes when something moves or resizes the window."""
+
     @abstractmethod
     def picture(self, win: Window, box: Box):
         """The window as an RGB picture. `box` is its place on the desktop."""
@@ -131,25 +163,38 @@ class Desktop(ABC):
     def window_actions(self) -> dict[str, Callable[[Window], bool]]:
         """What can be done to any window, open or behind others. Closing is `close`."""
         return {}
+
     def spaces(self) -> list[Space]:
         """The workspaces of the monitor that has the focus. Empty when they cannot be chosen."""
         return []
-    def go_to_space(self, number: int) -> bool: return False
-    def send_to_space(self, win: Window, number: int) -> bool: return False
+
+    def go_to_space(self, number: int) -> bool:
+        return False
+
+    def send_to_space(self, win: Window, number: int) -> bool:
+        return False
 
     def full_screen(self) -> bool:
         """Does the window that has the focus take its whole monitor? Then our own piece goes away while it has nothing to say, like every bar."""
         w = self.focused()
-        if not w: return False
-        o = self.output(); return w.size[0] >= o.width and w.size[1] >= o.height
+        if not w:
+            return False
+        o = self.output()
+        return w.size[0] >= o.width and w.size[1] >= o.height
+
     def changes(self) -> Iterator[None]:
         """One value each time that the windows may have changed. A desktop that can tell it should not be asked all the time."""
-        while True: yield; time.sleep(1)
+        while True:
+            yield
+            time.sleep(1)
 
     def settled(self, win: Window) -> Window:
         """Waits until the window stops sliding into place."""
         return win
-    def find(self, id: int) -> Optional[Window]: return next((w for w in self.windows() if w.id == id), None)
+
+    def find(self, id: int) -> Optional[Window]:
+        return next((w for w in self.windows() if w.id == id), None)
+
     def opener(self, win: Window) -> Optional[Window]:
         """The window of the same program that was there before this one: `win` is probably its dialog."""
         return max((w for w in self.windows() if w.pid == win.pid and w.order < win.order), key=lambda w: w.order, default=None)
@@ -159,7 +204,9 @@ class Platform(ABC):
     name = ""
     talk_key: tuple[int, ...] = ()  # codes of the keys that people hold to talk
     stop_key: tuple[int, ...] = ()  # two taps stop everything
-    shortcut_keys: dict[int, str] = {}  # the keys that can be a shortcut by themselves, because they write nothing, and what a person calls them
+    shortcut_keys: dict[
+        int, str
+    ] = {}  # the keys that can be a shortcut by themselves, because they write nothing, and what a person calls them
     modifiers: dict[int, str] = {}  # the ones of the left side that make a combination with any other key
     other_keys: dict[int, str] = {}  # names of the keys that only serve in a combination
     mouse_buttons: tuple[int, ...] = ()  # the ones that always mean a click
@@ -171,28 +218,35 @@ class Platform(ABC):
     @abstractmethod
     def frame(self, win: Window) -> Frame:
         """The elements of a window. Raises NotPublished."""
+
     @abstractmethod
     def frame_by_title(self, title: str) -> Frame: ...
     @abstractmethod
     def accessibility(self, on: Optional[bool] = None) -> bool:
         """Reads or sets the switch that makes programs publish their elements."""
+
     @abstractmethod
     def actions(self) -> dict[str, Callable[[], str | bool | None]]:
         """What this computer can do by itself. Each action answers what to tell the person, or something false."""
+
     @abstractmethod
     def programs(self) -> list[Program]: ...
     @abstractmethod
     def open_url(self, url: str) -> None:
         """Opens a page, and brings its window to the front."""
+
     @abstractmethod
     def recorder(self, hands: str, microphone: str = "") -> list[str]:
         """Command that writes the microphone to stdout: raw, 16 bits, 24 kHz, mono."""
+
     def microphones(self) -> list[tuple[str, str]]:
         """(identifier for `recorder`, name). Empty when only the settings of the system can choose."""
         return []
+
     def missing_permissions(self, hands: str, ask: bool = False) -> list[str]:
         """Names of what the person still has to allow in the settings of the system. With `ask`, the system shows its own questions."""
         return []
+
     @abstractmethod
     def checks(self, hands: str) -> Iterator[tuple[bool, str, str]]:
         """(is it fine, what, how to fix it)"""

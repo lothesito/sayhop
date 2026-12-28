@@ -43,7 +43,9 @@ class Live extends Transcriber {
     if (this.socket?.readyState === WebSocket.OPEN) return;
     const { url, modelo, idioma, llave } = this.conf;
     const query = `model=${modelo}&audio_format=pcm_24000&language_code=${idioma}&commit_strategy=manual`;
-    const socket = new WebSocket(`wss://${new URL(url).host}/api/alpha/realtime?${query}`, { headers: { Authorization: 'Bearer ' + llave } });
+    const socket = new WebSocket(`wss://${new URL(url).host}/api/alpha/realtime?${query}`, {
+      headers: { Authorization: 'Bearer ' + llave },
+    });
     this.socket = socket;
     const started = new Promise((done) => {
       socket.onmessage = async ({ data }) => this.read(JSON.parse(data instanceof Blob ? await data.text() : data), done);
@@ -65,7 +67,9 @@ class Live extends Transcriber {
   }
 
   pass(frame, pause) {
-    this.socket?.send(JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: frame.toString('base64'), commit: pause, sample_rate: 24000 }));
+    this.socket?.send(
+      JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: frame.toString('base64'), commit: pause, sample_rate: 24000 }),
+    );
   }
 }
 
@@ -97,7 +101,11 @@ class PerPause extends Transcriber {
     form.append('language', idioma);
     form.append('response_format', 'json');
     try {
-      const answer = await fetch(url + '/audio/transcriptions', { method: 'POST', body: form, headers: llave ? { Authorization: 'Bearer ' + llave } : {} });
+      const answer = await fetch(url + '/audio/transcriptions', {
+        method: 'POST',
+        body: form,
+        headers: llave ? { Authorization: 'Bearer ' + llave } : {},
+      });
       if (!answer.ok) throw new Error('HTTP ' + answer.status);
       this.answered((await answer.json()).text);
     } catch (error) {

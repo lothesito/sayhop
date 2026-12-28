@@ -2,6 +2,7 @@
 
 It only lists what is visible. Jev still decides what to touch. Measured on 53 controls of four native programs with known
 positions: gemini-3.1-flash-lite put 48 in place in each of two runs, with the picture cut in four (43 with it whole)."""
+
 import re
 from concurrent.futures import ThreadPoolExecutor
 
@@ -26,7 +27,7 @@ def look(im, w, h, paid, box=None, known=None):
     """Picture of a w × h window → [(role, text, x, y)] from top to bottom. `paid(answer)` adds up the cost.
 
     `known` keeps what was read in each part: a part that did not change is not read again. With a box, only what is in that area counts."""
-    pw, ph = w * .52, h * .533  # of each part; they overlap, so the finds that repeat are merged
+    pw, ph = w * 0.52, h * 0.533  # of each part; they overlap, so the finds that repeat are merged
     corners = [(x, y) for y in (0, h - ph) for x in (0, w - pw)]
     known = {} if known is None else known
     alone = box and box[2] <= pw and box[3] <= ph
@@ -56,7 +57,8 @@ def look(im, w, h, paid, box=None, known=None):
     return sorted(out, key=lambda e: (round(e[3] / 12), e[2]))
 
 
-def _around(start, size, part, whole): return min(max(0, start + size / 2 - part / 2), whole - part)
+def _around(start, size, part, whole):
+    return min(max(0, start + size / 2 - part / 2), whole - part)
 
 
 def _only(im, box):

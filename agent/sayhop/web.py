@@ -1,4 +1,5 @@
 """Looks something up on the internet. With OpenRouter the search comes in the same request; another provider can do the same if its block in providers.json has "web": true."""
+
 import providers
 from engine import models
 
@@ -14,7 +15,9 @@ def available():
 def search(what, paid):
     """The facts, in a few lines, or None."""
     try:
-        answer = providers.lines("search").ask(models.CHAT, {**models.writing(models.PLANNER, [dict(role="user", content=ASK + what)], stream=False), **SEARCH})
+        answer = providers.lines("search").ask(
+            models.CHAT, {**models.writing(models.PLANNER, [dict(role="user", content=ASK + what)], stream=False), **SEARCH}
+        )
         paid(answer)
         return models.text_of(answer).strip() or None
     except (providers.Refused, *providers.BROKEN, ValueError, KeyError) as x:

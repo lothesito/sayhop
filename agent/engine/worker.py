@@ -1,6 +1,7 @@
 """One order inside the window that has the focus. Jev picks one element after another; when it is in doubt, the planner takes over.
 
 Every step ends by looking at what changed: that is what the models get to decide the next one."""
+
 import re
 from collections import Counter
 from typing import NamedTuple
@@ -17,20 +18,43 @@ from .tree import ROW
 from .words import COUNTER, DANGER, STARTS, bare, forbidden, mentions, number_in_words, plain, says_a_number
 
 # How sure Jev has to be. Below each one, the planner decides.
-FIRST = .7  # of the first element
-NEXT = .6  # of the ones after it
-NAMES_IT = .7  # that the phrase names an element of this window
-REFUSE = .85  # to say that there is nothing to do
-FINISHED = .7  # that nothing is missing
-UNFINISHED = .3  # below this, something is missing
-MAYBE_FINISHED = .4  # above this it is not clear, if it also picks an element
+FIRST = 0.7  # of the first element
+NEXT = 0.6  # of the ones after it
+NAMES_IT = 0.7  # that the phrase names an element of this window
+REFUSE = 0.85  # to say that there is nothing to do
+FINISHED = 0.7  # that nothing is missing
+UNFINISHED = 0.3  # below this, something is missing
+MAYBE_FINISHED = 0.4  # above this it is not clear, if it also picks an element
 
 STEPS = 20  # of Jev
 ROUNDS = 14  # of the planner
 NOT_FOUND = MISSING + "no lo veo en esta pantalla"
-ENDS = {choose.NOT_FOR_ME: IGNORED, choose.DO_NOT: IGNORED, choose.CUT: CUT, choose.MISSING: NOT_FOUND, choose.AMBIGUOUS: ASK + "hay más de una opción, ¿cuál?"}
+ENDS = {
+    choose.NOT_FOR_ME: IGNORED,
+    choose.DO_NOT: IGNORED,
+    choose.CUT: CUT,
+    choose.MISSING: NOT_FOUND,
+    choose.AMBIGUOUS: ASK + "hay más de una opción, ¿cuál?",
+}
 SAID = {plan.IGNORE: IGNORED, plan.WAIT: CUT}
-NUMBERS_ONLY = ("fecha", "dia", "ano", "hora", "telef", "celular", "numero", "monto", "importe", "precio", "cantidad", "total", "dni", "codigo", "dd", "mm")
+NUMBERS_ONLY = (
+    "fecha",
+    "dia",
+    "ano",
+    "hora",
+    "telef",
+    "celular",
+    "numero",
+    "monto",
+    "importe",
+    "precio",
+    "cantidad",
+    "total",
+    "dni",
+    "codigo",
+    "dd",
+    "mm",
+)
 
 
 class Doubt(Exception):
@@ -39,6 +63,7 @@ class Doubt(Exception):
 
 class Round(NamedTuple):
     """What a plan left."""
+
     end: str = ""  # the order ends here
     last: str = ""  # «listo» or «mira», when the plan got there
     acted: bool = False
@@ -83,7 +108,8 @@ class Worker:
         guess = self.chooser.guess
         return bool(guess) and guess.choice.element in self.page.els and guess.choice.sure >= NAMES_IT
 
-    def _order(self, phrase, spoken=""): return self.last.next(phrase, spoken) if self.last else Order(phrase, spoken=spoken)
+    def _order(self, phrase, spoken=""):
+        return self.last.next(phrase, spoken) if self.last else Order(phrase, spoken=spoken)
 
     # --- the order
     def do(self, phrase, spoken=""):
@@ -310,7 +336,8 @@ class Worker:
         return "", writes or not few and change != NOTHING
 
 
-def _is_danger(e): return e.role != ROW and not STARTS.match(plain(e.name)) and bool(DANGER.search(plain(e.name)))
+def _is_danger(e):
+    return e.role != ROW and not STARTS.match(plain(e.name)) and bool(DANGER.search(plain(e.name)))
 
 
 def _same_thing(said, e):

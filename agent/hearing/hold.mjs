@@ -28,7 +28,10 @@ export class Hold {
     this.voice = this.paused = false;
     this.quiet = this.total = 0;
     let early = []; // until it is known that it is not a tap
-    const stop = record(conf.graba, { onFrame: (...frame) => (early ? early.push(frame) : this.hear(...frame)), onError: (m) => tell({ e: 'error', m }) });
+    const stop = record(conf.graba, {
+      onFrame: (...frame) => (early ? early.push(frame) : this.hear(...frame)),
+      onError: (m) => tell({ e: 'error', m }),
+    });
     tell({ e: 'empieza' });
     await transcriber.connect();
     await Promise.race([this.up, sleep(TAP - (Date.now() - pressed))]);

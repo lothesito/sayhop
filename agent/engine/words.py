@@ -1,4 +1,5 @@
 """What some words mean without asking a model. The phrases of the person are in Spanish."""
+
 import re
 import unicodedata
 
@@ -10,7 +11,8 @@ _STOP = re.compile(r"^\W*(para|parate|alto|stop|basta|detente|quieto|cancela|esp
 # A button with one of these may send, pay or delete.
 DANGER = re.compile(
     r"\b(envi\w*|mand\w*|pag\w*|compr\w*|borr(?!ador)\w*|elimin\w*|public\w*|transfer\w*|firm\w*|vaci\w*|reserv\w*|confirm\w*|suscrib\w*|desinstal\w*|formate\w*|delete|send|pay|buy)\b"
-    r"|\b(hacer|realizar|finalizar|completar|colocar) (el |la )?(pedido|compra|pago)|cerrar sesion|restablec\w*|checkout|place order|submit")
+    r"|\b(hacer|realizar|finalizar|completar|colocar) (el |la )?(pedido|compra|pago)|cerrar sesion|restablec\w*|checkout|place order|submit"
+)
 # And one of these does, whatever a model says.
 SURELY_DANGER = re.compile(r"\b(envi\w*|pag\w*|compr\w*|elimin\w*|borr(?!ador)\w*|transfer\w*|public\w*|delete|send|pay|buy)\b")
 # These only start something: «Nuevo pago».
@@ -22,7 +24,8 @@ LOADING = re.compile(r"\b(cargando|loading|espera un)|buscando")
 # A button that closes what is in front, without accepting anything.
 CLOSES = re.compile(
     r"\W*(mas tarde|ahora no|no,? gracias|omitir|saltar|cerrar|descartar|entendido|recordarmelo( luego| despues)?|not now|later|dismiss|close|x)?"
-    r"\W*(mas tarde|ahora no|no,? gracias|omitir|saltar|cerrar|descartar|entendido|not now|later|dismiss|close|×)\W*")
+    r"\W*(mas tarde|ahora no|no,? gracias|omitir|saltar|cerrar|descartar|entendido|not now|later|dismiss|close|×)\W*"
+)
 
 
 def plain(text):
@@ -35,9 +38,16 @@ def bare(text):
     return re.sub(r"\W+", " ", plain(text)).strip()
 
 
-def is_stop(phrase): return bool(_STOP.match(plain(phrase).strip()))
-def says_a_number(text): return bool(_ANY_NUMBER.search(plain(text)))
-def number_in_words(text): return bool(_NUMBER.search(plain(text)))
+def is_stop(phrase):
+    return bool(_STOP.match(plain(phrase).strip()))
+
+
+def says_a_number(text):
+    return bool(_ANY_NUMBER.search(plain(text)))
+
+
+def number_in_words(text):
+    return bool(_NUMBER.search(plain(text)))
 
 
 def forbidden(phrase):
@@ -45,4 +55,5 @@ def forbidden(phrase):
     return {m[2][:4] for m in _DO_NOT.finditer(plain(phrase)) if DANGER.search(m[2])}
 
 
-def mentions(name, roots): return any(word[:4] in roots for word in re.findall(r"\w+", plain(name)))
+def mentions(name, roots):
+    return any(word[:4] in roots for word in re.findall(r"\w+", plain(name)))

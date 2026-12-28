@@ -1,4 +1,5 @@
 """A window, a mouse and models that only exist here: the engine works on them as on the real ones, without a screen or a network."""
+
 import json
 import re
 import threading
@@ -16,19 +17,31 @@ class Control(Node):
         self.role, self.name, self.place, self.kids, self.does, self.written, self.press = role, name, box, list(kids), does, text, click
         self.on = {"showing", *(() if off else ("sensitive",)), *(() if text is None else ("editable",))}
 
-    def states(self): return set(self.on)
-    def count(self): return len(self.kids)
-    def children(self): return list(self.kids)
-    def parent(self): return None
-    def box(self): return self.place
-    def clickable(self): return self.press
+    def states(self):
+        return set(self.on)
+
+    def count(self):
+        return len(self.kids)
+
+    def children(self):
+        return list(self.kids)
+
+    def parent(self):
+        return None
+
+    def box(self):
+        return self.place
+
+    def clickable(self):
+        return self.press
 
     def text(self, end=-1):
         if self.written is None:
             raise Gone("no text")
         return self.written
 
-    def caret(self): return len(self.text())
+    def caret(self):
+        return len(self.text())
 
     def at(self, x, y):
         """The one on top at that point."""
@@ -41,6 +54,7 @@ class Control(Node):
 
 class Screenful(Desktop):
     """A desktop with one window, and the hands on it. `did` keeps what was touched."""
+
     bar_in_pictures = False
 
     def __init__(self, *controls):
@@ -49,15 +63,32 @@ class Screenful(Desktop):
         self.did = []
         self.person = threading.Event()
 
-    def focused(self): return self.window
-    def windows(self): return [self.window]
-    def focus(self, id): return True
-    def close(self, id): return True
-    def output(self): return Output("x", 0, 0, W, H)
-    def free_area(self, out): return 0, 0, W, H
-    def corner(self, win, area, out): return 0, 0
-    def layout(self, win): return 1
-    def frame(self, win): return Frame(self.root)
+    def focused(self):
+        return self.window
+
+    def windows(self):
+        return [self.window]
+
+    def focus(self, id):
+        return True
+
+    def close(self, id):
+        return True
+
+    def output(self):
+        return Output("x", 0, 0, W, H)
+
+    def free_area(self, out):
+        return 0, 0, W, H
+
+    def corner(self, win, area, out):
+        return 0, 0
+
+    def layout(self, win):
+        return 1
+
+    def frame(self, win):
+        return Frame(self.root)
 
     def picture(self, win, box):
         image = Image.new("RGB", (W, H), "white")
@@ -86,11 +117,12 @@ class Script:
         self.picks, self.plans, self.risky, self.fields = list(picks), list(plans), risky, fields or {}
         self.asked = []  # what the planner was told
 
-    def __call__(self, role): return self
+    def __call__(self, role):
+        return self
 
     def ask(self, path, body):
         assert path == models.DECISIONS, path  # the window of the test has no nameless buttons to look at
-        return dict(answers={id: self._answer(id, q, body["state"]) for id, q in body["questions"].items()}, usage=dict(cost=.001))
+        return dict(answers={id: self._answer(id, q, body["state"]) for id, q in body["questions"].items()}, usage=dict(cost=0.001))
 
     def _answer(self, id, q, state):
         if id == "accion":
@@ -107,5 +139,7 @@ class Script:
     def stream(self, path, body):
         asked = body["messages"][-1]["content"]
         self.asked.append(asked)
-        text = re.sub(r"\[([^\]\d][^\]]*)\]", lambda m: f"[{re.search(rf'.(\d+). [^\[]*?«?{re.escape(m[1])}', asked)[1]}]", self.plans.pop(0))
+        text = re.sub(
+            r"\[([^\]\d][^\]]*)\]", lambda m: f"[{re.search(rf'.(\d+). [^\[]*?«?{re.escape(m[1])}', asked)[1]}]", self.plans.pop(0)
+        )
         yield b"data: " + json.dumps(dict(choices=[dict(delta=dict(content=text))])).encode() + b"\n"

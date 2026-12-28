@@ -1,11 +1,18 @@
 """The window that has the focus: its size, its place on the desktop and its picture. Nothing moves or resizes it."""
+
 from platforms import here
 
 from .privacy import is_private
 
 
-class Unreadable(Exception): "The window cannot be used; the text says why, for the person."
-class Moved(Exception): "The focus went to another window while this one was being read."
+class Unreadable(Exception):
+    "The window cannot be used; the text says why, for the person."
+
+
+class Moved(Exception):
+    "The focus went to another window while this one was being read."
+
+
 class Closed(Exception):
     """The window of the order is gone; the text says so, for the person. `fine`: because it was closed."""
 
@@ -55,4 +62,5 @@ class Screen:
         """Something moved it."""
         return self.desktop.layout(w) != self._seen
 
-    def picture(self): return self.desktop.picture(self.win, (self.x, self.y, self.w, self.h))
+    def picture(self):
+        return self.desktop.picture(self.win, (self.x, self.y, self.w, self.h))

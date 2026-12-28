@@ -1,4 +1,5 @@
 """Which model does each job, and how it is asked. A block of providers.json wins over these names."""
+
 import base64
 import io
 import re
@@ -17,7 +18,15 @@ FASTEST = dict(sort="latency")
 
 def writing(model, messages, stream=True):
     """The body of a question that is answered with text, after thinking a little."""
-    body = dict(model=model, messages=messages, stream=stream, max_tokens=3000, usage=dict(include=True), reasoning=dict(effort="low"), provider=FASTEST)
+    body = dict(
+        model=model,
+        messages=messages,
+        stream=stream,
+        max_tokens=3000,
+        usage=dict(include=True),
+        reasoning=dict(effort="low"),
+        provider=FASTEST,
+    )
     if not re.search("claude|gpt-[56]", model):
         body["temperature"] = 0
     return body

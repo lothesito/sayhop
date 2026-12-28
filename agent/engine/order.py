@@ -1,4 +1,5 @@
 """One order of the person inside a window: what was asked, what was done and how it ended."""
+
 import time
 from dataclasses import dataclass, field
 
@@ -49,4 +50,5 @@ class Order:
         return self.earlier + self.notes
 
     @property
-    def done(self): return sum(not s.failed for s in self.steps)
+    def done(self):
+        return sum(not s.failed for s in self.steps)
