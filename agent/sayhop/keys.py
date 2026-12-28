@@ -19,9 +19,9 @@ class Keys:
             self.timer.cancel(); self.timer = None
             if self.own: a.ear.tell(**({"fin": True} if self.held else {"cancela": True}))
             elif self.held: a.ear.tell(corta=True)
-            if not self.held and self.idle and not a.asking and a.m.cuando < self.at: a.microphone(not a.ear.open)  # not when it was a shortcut, a «stop» or an answer
+            if not self.held and self.idle and not a.asking and a.hands.when < self.at: a.microphone(not a.ear.open)  # not when it was a shortcut, a «stop» or an answer
     def _long(self):
-        self.held = True; self.agent.m.enviar(op="parar")  # a pending permission is a «no»: there is a new order
+        self.held = True; self.agent.hands.send(op="parar")  # a pending permission is a «no»: there is a new order
         if self.own: self.orders.put("key")
     def press(self, what):
         """«talk» or «stop», from the piece or from Esc twice."""

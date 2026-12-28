@@ -21,7 +21,7 @@ build() {
 }
 check() { (cd "$agent" && python -m sayhop.check); }
 save_key() {
-  if [ ! -t 0 ] || (cd "$agent" && python -c 'import nube; [nube.llave(r) for r in nube.ROLES[:8]]') 2> /dev/null; then return; fi
+  if [ ! -t 0 ] || (cd "$agent" && python -c 'import providers; providers.check_keys()') 2> /dev/null; then return; fi
   local k; read -rsp "Pega tu llave de OpenRouter (no se muestra; Enter para saltar): " k; echo
   if [ -n "$k" ]; then (umask 077; mkdir -p "$config"; printf '%s' "$k" > "$key"); echo "Llave guardada."; fi
 }

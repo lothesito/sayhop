@@ -2,12 +2,11 @@
 import os
 import sys
 
-import nube
+import providers
 from platforms import here
 
 from .settings import HANDS, PIECE
 
-ROLES = nube.ROLES[:8]
 
 
 def programs():
@@ -17,8 +16,8 @@ def programs():
 def models():
     """One line for each group of roles in the same state."""
     groups = {}
-    for role in ROLES:
-        try: c = nube.config(role); nube.llave(role); state = (True, c["url"].split("/")[2], "")
+    for role in providers.NEEDED:
+        try: c = providers.config(role); providers.key(role); state = (True, c["url"].split("/")[2], "")
         except (RuntimeError, OSError, ValueError) as x: state = (False, "falta la llave", "guarda tu llave con: sayhop setup") if "no key" in str(x) else (False, "mal configurado", str(x))
         groups.setdefault(state, []).append(role)
     for (ok, what, fix), roles in groups.items(): yield ok, f"Modelos ({', '.join(roles)}): {what}", fix

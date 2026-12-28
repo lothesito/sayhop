@@ -1,30 +1,84 @@
-"""The microphone, read in the background: it speaks at any time while it is open. `live`: the words arrive while they are said, not only at each pause."""
+"""The microphone and the transcription (vivo/oido.mjs), read in the background: it speaks at any time while it is open."""
 import json
 import queue
+import subprocess
 import threading
 import time
+from typing import NamedTuple
+
+import providers
+from platforms import here
+
+from .settings import AGENT, HANDS
+
+
+class Heard(NamedTuple):
+    """A whole phrase, and when: in milliseconds."""
+    text: str
+    ended: float  # the voice
+    ready: float  # the text
 
 
 class Ear:
-    def __init__(self, process, level, live): self.p, self.level, self.live = process, level, live; self.lock = threading.Lock(); self.said = queue.Queue(); self.open = False; self.heard = time.time()
+    def __init__(self, level, microphone):
+        """`level(volume)` moves the piece with the voice."""
+        settings = providers.hearing()
+        self.level = level
+        self.live = settings["api"] == "scribe"  # the words arrive while they are said, not only at each pause
+        self.open = False
+        self.heard = time.time()
+        self._said = queue.Queue()
+        self._turn = threading.Lock()
+        self.process = subprocess.Popen(["node", str(AGENT / "vivo" / "oido.mjs")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+        self.tell(conf={**settings, "graba": here.recorder(HANDS, microphone)})
+        self._wait()
+
+    def _wait(self):
+        """Until it is connected to the transcription: what is said before that would be lost."""
+        line = self.process.stdout.readline()
+        if not line or json.loads(line)["e"] != "listo":
+            raise ConnectionError("the transcription did not start " + line.strip()[:120])
+
     def tell(self, **m):
-        with self.lock: self.p.stdin.write(json.dumps(m) + "\n"); self.p.stdin.flush()
-    def next(self): return self.said.get()
-    def set(self, on): self.open = on; self.heard = time.time(); self.tell(abierto=on)
+        with self._turn:
+            self.process.stdin.write(json.dumps(m) + "\n")
+            self.process.stdin.flush()
+
+    def settle(self, words):
+        """It is already clear what to do with these words: a shorter silence ends the order."""
+        self.tell(seguro=words)
+
+    def use(self, microphone): self.tell(graba=here.recorder(HANDS, microphone))
+    def next(self): return self._said.get()
+
+    def set(self, on):
+        self.open = on
+        self.heard = time.time()
+        self.tell(abierto=on)
 
     def start(self, on_words, wake):
         """on_words(text) at each pause; wake(«open») when a new order starts, wake(«deaf») when the ear is gone."""
-        def read():
-            for line in self.p.stdout:
-                m = json.loads(line); e = m["e"]
-                if e == "nivel": self.level(m["v"])
-                elif e == "error" and m["m"].startswith("no pude abrir"): print("hearing:", m["m"], flush=True)
-                elif e not in ("listo", "abierto", "cerrado") and not m.get("cancelado"):  # a short tap of the key is not an order
-                    if m.get("texto") and e != "oye": on_words(m["texto"])  # words that may still change are only to be shown
-                    self.said.put(m)
-                    if m.get("abierto"): wake("open")
-            wake("deaf"); self.said.put(dict(e="final", texto="", t=0, fin_voz=0, entera=False))
-        threading.Thread(target=read, daemon=True).start()
+        threading.Thread(target=self._read, args=(on_words, wake), daemon=True).start()
+
+    def _read(self, on_words, wake):
+        for line in self.process.stdout:
+            m = json.loads(line)
+            event = m["e"]
+            if event == "nivel":
+                self.level(m["v"])
+            elif event == "error" and m["m"].startswith("no pude abrir"):
+                print("hearing:", m["m"], flush=True)
+            elif event not in ("listo", "abierto", "cerrado") and not m.get("cancelado"):  # a short tap of the key is not an order
+                if m.get("texto") and event != "oye":
+                    on_words(m["texto"])  # words that may still change are only to be shown
+                self._said.put(m)
+                if m.get("abierto"):
+                    wake("open")
+        wake("deaf")
+        self._said.put(dict(e="final", texto="", t=0, fin_voz=0))
+
     def close(self):
-        try: self.p.stdin.close()
-        except OSError: pass
+        try:
+            self.process.stdin.close()
+        except OSError:
+            pass  # the service manager may stop them all at once

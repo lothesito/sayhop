@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 
+from engine.screen import Unreadable
 from platforms import here
 
 from .bar import Bar
@@ -20,7 +21,6 @@ from .choices import Choices
 from .hands import Hands
 from .keys import Keys
 from .panel import Panel
-from .screen import Unreadable
 from .session import Session
 from .settings import HANDS, TEST
 
@@ -37,7 +37,7 @@ def only_one():
 
 
 def stop_cleanly(*_): signal.signal(signal.SIGTERM, signal.SIG_IGN); raise SystemExit  # a second signal must not cut the cleanup
-def simulated_keys(hands): [hands.enviar(**json.loads(line)) for line in sys.stdin]
+def simulated_keys(hands): [hands.send(**json.loads(line)) for line in sys.stdin]
 
 
 def wait_permissions(bar):
@@ -53,7 +53,7 @@ def serve(session, keys, hands):
     while True:
         try: what = keys.orders.get(timeout=1)
         except queue.Empty:
-            if hands.p.poll() is not None: sys.exit("Se cerró el control del mouse y el teclado.")
+            if hands.process.poll() is not None: sys.exit("Se cerró el control del mouse y el teclado.")
             session.tick(); continue
         if what == "deaf": sys.exit("Se cerró el oído.")
         try: session.order(what == "key")
@@ -66,8 +66,8 @@ def main():
     lock = only_one(); before = here.accessibility(); here.accessibility(True)
     choices = Choices.load(); bar = Bar(); keys = Keys(); hands = session = None; signal.signal(signal.SIGTERM, stop_cleanly)
     try:
-        wait_permissions(bar); hands = Hands(bar, keys, choices.talk); session = Session(hands, bar, choices); session.listen(keys.orders.put); keys.agent = session; hands.al_alto = lambda: keys.press("stop")
-        panel = Panel(choices, hands, session, bar, keys.press); hands.al_capturar = panel.caught; panel.apply(); panel.show(); bar.listen(panel)
+        wait_permissions(bar); hands = Hands(bar, keys, choices.talk); session = Session(hands, bar, choices); session.listen(keys.orders.put); keys.agent = session; hands.on_stop = lambda: keys.press("stop")
+        panel = Panel(choices, hands, session, bar, keys.press); hands.on_keys = panel.caught; panel.apply(); panel.show(); bar.listen(panel)
         signal.signal(signal.SIGUSR1, lambda *_: threading.Thread(target=panel.open, daemon=True).start())
         bar("ok", "Sayhop listo · toca la flecha y habla", 6)
         threading.Thread(target=bar.watch, args=(here.desktop,), daemon=True).start()

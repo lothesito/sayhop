@@ -1,6 +1,5 @@
 __pycache__/
 agent/sayhop-hands
-agent/nube_res/
 *.key
 .env
 agent/sayhop-ui

@@ -4,7 +4,7 @@ OPEN=1 leaves the microphone open for all the orders instead of holding the key 
 Make the audio first: python3 vivo/voces.py frases/desktop.json"""
 import json, os, queue, re, shutil, signal, subprocess, sys, tempfile, threading, time
 A = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0] = [A]
-from cerebro import Manos
+from engine.hands import Hands
 from platforms.base import Gone
 from platforms.linux import atspi
 from platforms.linux.niri import action, query as niri
@@ -109,7 +109,7 @@ def main(names):
                 if w: break
             time.sleep(1.2); action("focus-window", "--id", str(w["id"])); time.sleep(.3); size = w["layout"]["window_size"]; print("==", n, w["app_id"], size)
             if cmd[0] == "dolphin":  # hide the side panel: it names your disks
-                m = Manos(A + "/sayhop-hands"); m(op="ventana", id=w["id"]); m(op="tecla", teclas=["f9"]); time.sleep(.5); m.p.stdin.close()
+                m = Hands(A + "/sayhop-hands"); m(op="ventana", id=w["id"]); m(op="tecla", teclas=["f9"]); time.sleep(.5); m.close()
             for i, (f, check, *yes) in enumerate(orders):
                 assert niri("focused-window")["id"] not in start, "another window has the focus"
                 OPEN or key("abajo"); time.sleep(.1); began = time.time(); subprocess.run(["pacat", "--device=" + SINK, "--raw", "--format=s16le", "--rate=24000", "--channels=1", "--latency-msec=20"], input=sound(f)); first = began + len(sound(f.split(" | ")[0])) / 48000; OPEN or key("arriba")

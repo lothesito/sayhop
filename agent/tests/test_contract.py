@@ -2,6 +2,7 @@
 
 A new action goes into sayhop/questions.py. From then on this fails for each desktop that neither does it nor has it in `lacks`: that is how a feature
 made on one system reaches the others. The same file fails when the rest of the program starts to know which system it runs on."""
+import ast
 import inspect
 import re
 import sys
@@ -23,6 +24,18 @@ else:
     from platforms.linux.sway import Sway
     DESKTOPS = [Niri, Sway, Hyprland]
 SECRETS = re.compile(r"sys\.platform|platform\.system\(|here\.name|\b(niri|swaymsg|hyprctl|osascript|AppKit|Quartz|xdg-open|busctl|grim|wpctl)\b")
+
+OURS = {"sayhop", "engine", "platforms", "providers", "tests"}
+KNOWS = {"sayhop": {"sayhop", "engine", "platforms", "providers"}, "engine": {"engine", "platforms", "providers"}, "platforms": {"platforms"}, "providers.py": set()}
+
+
+def imports(file):
+    """The first name of everything that a file imports, except from its own folder."""
+    found = set()
+    for node in ast.walk(ast.parse(file.read_text())):
+        if isinstance(node, ast.Import): found |= {name.name.split(".")[0] for name in node.names}
+        elif isinstance(node, ast.ImportFrom) and not node.level: found.add(node.module.split(".")[0])
+    return found
 
 
 class Contract(unittest.TestCase):
@@ -49,8 +62,12 @@ class Contract(unittest.TestCase):
         self.assertEqual(sum(len(k) == 1 and k.isalnum() for k in here.other_keys.values()), 36, "the letters and the numbers")
         self.assertFalse((set(here.modifiers) | set(here.other_keys)) & set(here.shortcut_keys)); self.assertEqual(len(set(every.values())), len(every), "two keys with one name")
     def test_only_the_platforms_know_the_system(self):
-        found = [f"{p.relative_to(HERE)}:{n}" for p in [*HERE.glob("*.py"), *(HERE / "sayhop").glob("*.py")] for n, line in enumerate(p.read_text().splitlines(), 1) if SECRETS.search(line.split("#")[0])]
+        found = [f"{p.relative_to(HERE)}:{n}" for p in [*HERE.glob("*.py"), *(HERE / "sayhop").glob("*.py"), *(HERE / "engine").glob("*.py")] for n, line in enumerate(p.read_text().splitlines(), 1) if SECRETS.search(line.split("#")[0])]
         self.assertEqual(found, [])
+    def test_each_part_only_knows_what_is_under_it(self):
+        for part, may in KNOWS.items():
+            files = [HERE / part] if part.endswith(".py") else sorted((HERE / part).rglob("*.py")); self.assertTrue(files, part)
+            for file in files: self.assertLessEqual(imports(file) & OURS, may, file.relative_to(HERE))
     def test_the_signatures_are_the_same(self):
         for kind, base in [(type(here), Platform), *((d, Desktop) for d in DESKTOPS)]:
             for name, f in inspect.getmembers(base, inspect.isfunction):

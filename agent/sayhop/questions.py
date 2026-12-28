@@ -1,6 +1,4 @@
 """The questions that the product asks Jev. The wording was measured (agent/intencion): change it only with a new measurement."""
-import decision_meta as M
-
 
 def _yes_no(ask, yes, no): return dict(type="noul", instructions=ask, criteria={"true": yes, "false": no})
 
@@ -90,5 +88,3 @@ PROGRAM = "Abrir un programa instalado en la computadora, dicho por su nombre o 
 def target(name): return f"La ventana de «{name}»."
 def space(number, names): return f"El espacio {number}" + (", el que tiene " + ", ".join(names) if names else ", que está vacío") + "."
 def window(name): return f"Pasar a la ventana de «{name}», que ya está abierta."
-def said_body(phrase, before, button, of="", screen=""):
-    return dict(model=M.JEV, state=dict(frase=phrase, pidio_antes=before or "nada", boton=button, de=of, pantalla=screen), questions=dict(dicho=SAID))

@@ -167,7 +167,7 @@ To use anything else, copy `providers.example.json` to `~/.config/sayhop/provide
 | `search` | `/chat/completions` that searches by itself: say so with `"web": true`. Without it, Sayhop opens the search in your browser and reads it |
 | `hear` | `/audio/transcriptions`, such as a local Whisper server |
 
-`cd agent && python3 nube.py` prints which provider each role uses and which key is missing. A role with another URL never receives the OpenRouter key. An invalid or missing answer counts as "not sure".
+`cd agent && python3 providers.py` prints which provider each role uses and which key is missing. A role with another URL never receives the OpenRouter key. An invalid or missing answer counts as "not sure".
 
 A chat model can decide, but it is slower. On 20 phrases, one run: Jev 0.20 s median, Claude Haiku 5.5 by chat 1.94 s, both 11 of 11 correct and no wrong click.
 
@@ -192,23 +192,25 @@ The questions were written while testing Jev, so other models may gain from thei
 | Path | Content |
 |---|---|
 | `sayhop`, `scripts/` | The command, and how it is installed on each system |
-| `agent/sayhop/` | The product: session, routes, permission, microphone and the piece on screen |
+| `agent/sayhop/` | The product: the voice, where each order goes, the permission and the piece on screen. `session.py` puts it together |
+| `agent/engine/` | One order inside one window: reads it, decides, touches and checks. It does not know about the voice nor about the rest of the desktop. `engine/__init__.py` is its map |
 | `agent/platforms/` | The only door to the operating system. `base.py` says what each one must do; `linux/` and `mac/` do it |
-| `agent/agente_voz.py`, `agent/agente_jev.py`, `agent/decision_meta.py` | Voice chain, and decision with Jev |
-| `agent/agente_arq.py`, `agent/agente.py`, `agent/cerebro.py` | Planner, base agent, link to the hands |
-| `agent/sayhop/arrange.py` | Orders on any window or workspace |
-| `agent/sayhop/director.py`, `agent/sayhop/steps.py` | Questions and orders that cross programs: the first decides what comes next, the second does it. `web.py` searches and `memory.py` keeps what you told it |
-| `agent/arbol.py` | Turns the elements of a window into text for the model |
-| `agent/nube.py` | Provider layer |
+| `agent/providers.py` | The only door to the models: which provider plays each role, and its open connections |
 | `agent/vivo/oido.mjs` | Streaming hearing and end-of-speech rule |
-| `agent/tests/` | `test_logic.py` and `test_contract.py` need no screen. `platform.py` needs no models. `desktop.py` runs spoken orders on niri |
+| `agent/tests/` | `test_logic.py`, `test_engine.py` and `test_contract.py` need no screen, no models and no key. `platform.py` needs a screen and no models. `desktop.py` runs spoken orders on niri |
 | `hands/` | Go program that moves the mouse and types. `internal/host` has one file per system |
 | `ui/` | The arrow, the panel and the window, in Blood. Each animation is one `look_*.blood` |
 | `brand/` | Logo, pointer, icon, fonts and the [rules to use them](brand/README.md) |
 
 ### Another system, or another desktop
 
-The product only knows the names in `agent/platforms/base.py`. A feature written in `agent/sayhop/` works on every system without touching it.
+Each part only knows the ones to its right:
+
+```
+sayhop (product)  →  engine (one window)  →  platforms (system), providers (models)
+```
+
+So a feature written in `sayhop/` or in `engine/` works on every system without touching it: both only use the names in `agent/platforms/base.py`. A test fails if one part starts to know another that it should not.
 
 1. A desktop of Linux is one file beside `niri.py`: a class that says which windows there are and moves them. The pictures, the reading of the programs, the sound and the programs come from what Linux already has. It needs a compositor that lets a program take pictures and move the mouse (wlr-screencopy and virtual pointer). GNOME and KDE do not have them: they need another way for both.
 2. An operating system is a folder in `agent/platforms/`, a file in `hands/internal/host/`, and one in `scripts/`. Python does not start with a class that lacks one of the obligatory functions, and Go does not compile. `ui/` depends on what Blood can draw on that system.

@@ -5,11 +5,11 @@ import time
 from dataclasses import dataclass, field
 from urllib.parse import quote
 
+from engine.privacy import is_private
 from platforms import here
 
 from . import questions as Q
 from .arrange import Arrange
-from .privacy import is_private
 from .settings import MANY, SURE
 
 GROUP = 90  # Jev takes a limited number of options per question, so the programs go in groups

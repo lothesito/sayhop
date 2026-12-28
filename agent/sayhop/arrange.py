@@ -1,10 +1,10 @@
 """Orders about whole windows and workspaces: any of them, not only the one that has the focus."""
 import time
 
+from engine.privacy import is_private
 from platforms import here
 
 from . import questions as Q
-from .privacy import is_private
 
 CLEAR = .6  # certainty needed to know which window or which workspace
 CLEAR_TO_CLOSE = .8  # the wrong window may lose something

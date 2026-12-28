@@ -11,15 +11,15 @@ from types import SimpleNamespace
 
 from PIL import Image
 
-from cerebro import Manos
+from engine.hands import Hands
+from engine.live import Live
+from engine.screen import Screen
 from platforms import here
 os.environ["SAYHOP_CHOICES"] = os.path.join(tempfile.mkdtemp(), "choices.json")  # not what the person chose
 from sayhop import questions as Q
 from sayhop.bar import Bar
 from sayhop.choices import Choices
-from sayhop.live import Live
 from sayhop.panel import Panel
-from sayhop.screen import Screen
 from sayhop.settings import HANDS
 
 MAC = here.name == "mac"
@@ -39,64 +39,64 @@ class Reader(Live):
 
 
 class Test:
-    def __init__(self): self.failed = []; self.talks = []; self.apps = []; self.hands = Manos(HANDS, ciego=not MAC, tecla=here.talk_key, al_hablar=self.talks.append); self.screen = None
+    def __init__(self): self.failed = []; self.talks = []; self.apps = []; self.hands = Hands(HANDS, blind=not MAC, talk=here.talk_key, on_talk=self.talks.append); self.screen = None
     def check(self, what, ok, note=""): print("ok  " if ok else "FAIL", what, note, flush=True); ok or self.failed.append(what); return ok
     def open(self, title):
         self.apps.append(subprocess.Popen([sys.executable, SAMPLE, title])); w = wait(lambda: (w := desktop.focused()) and w.title == title and w, 20)
         if not self.check(f"the new window «{title}» has the focus", w, "" if w else f"focused: {desktop.focused()}"): raise SystemExit(1)
         return w
-    def enter(self): self.screen = self.screen or Screen(); w = self.screen.take(); self.hands(op="ventana", id=w.id); self.tree = Reader(w, self.screen, None, None)
-    def find(self, name): return next((e for e in self.tree.leer()[1].values() if e.nombre == name), None)
-    def shows(self, text): return wait(lambda: text in self.tree.leer()[0], 2)
+    def enter(self): self.screen = self.screen or Screen(); w = self.screen.take(); self.hands(op="ventana", id=w.id); self.tree = Reader(w, self.screen, None, None, None)
+    def find(self, name): return next((e for e in self.tree.read()[1].values() if e.name == name), None)
+    def shows(self, text): return wait(lambda: text in self.tree.read()[0], 2)
     def click(self, name, **m):
         e = wait(lambda: self.find(name), 3)
-        if not e: return self.check(f"finds «{name}»", False, "\n" + self.tree.leer()[0])
-        x, y, w, h = self.tree.mostrar(e); x += min(w, 60) / 2; y += h / 2
-        if not self.tree.alcanza(e, x, y, self.screen.w, self.screen.h): return self.check(f"«{name}» can be touched", False, str((x, y, w, h)))
+        if not e: return self.check(f"finds «{name}»", False, "\n" + self.tree.read()[0])
+        x, y, w, h = self.tree.bring(e); x += min(w, 60) / 2; y += h / 2
+        if not self.tree.reachable(e, x, y): return self.check(f"«{name}» can be touched", False, str((x, y, w, h)))
         r = self.hands(**{"op": "clic", **m}, x=x + self.screen.x, y=y + self.screen.y); return r if r["ok"] else self.check(f"touches «{name}»", False, str(r))
 
     # --- the promises
     def reading(self):
-        w = self.screen.win; self.check("size and place of the window", w.size[0] >= 420 and w.size[1] >= 320, f"{w.size} at {self.screen.x, self.screen.y} on {self.screen.out}"); wait(lambda: self.find("Contar"), 5); print(self.tree.texto)
-        roles = {n: (e := self.find(n)) and e.rol for n in ("Contar", "Acepto", "Nombre")}; self.check("role of each element", roles == {"Contar": "botón", "Acepto": "casilla", "Nombre": "campo"}, str(roles))
-        off = {n: (e := self.find(n)) and e.apagado for n in ("Contar", "Apagado")}; self.check("which buttons can be used", off == {"Contar": False, "Apagado": True}, str(off))
+        w = self.screen.win; self.check("size and place of the window", w.size[0] >= 420 and w.size[1] >= 320, f"{w.size} at {self.screen.x, self.screen.y} on {self.screen.out}"); wait(lambda: self.find("Contar"), 5); print(self.tree.text)
+        roles = {n: (e := self.find(n)) and e.role for n in ("Contar", "Acepto", "Nombre")}; self.check("role of each element", roles == {"Contar": "botón", "Acepto": "casilla", "Nombre": "campo"}, str(roles))
+        off = {n: (e := self.find(n)) and e.disabled for n in ("Contar", "Apagado")}; self.check("which buttons can be used", off == {"Contar": False, "Apagado": True}, str(off))
         T = []
-        for _ in range(15): t = time.perf_counter(); self.tree.leer(); T.append(1000 * (time.perf_counter() - t))
+        for _ in range(15): t = time.perf_counter(); self.tree.read(); T.append(1000 * (time.perf_counter() - t))
         print(f"     reading: median {statistics.median(T):.1f} ms, worst {max(T):.1f} ms of {len(T)}")
     def picture(self, folder):
         t = time.perf_counter(); im = self.screen.picture(); ms = 1000 * (time.perf_counter() - t); k = im.width / self.screen.w
         self.check("picture of the window", len(im.getcolors(1 << 24)) > 20 and abs(im.height / im.width - self.screen.h / self.screen.w) < .02, f"{im.size}, {k:.2f} pixels per point, {ms:.0f} ms"); folder and im.save(f"{folder}/window.png")
     def mouse(self):
         r = self.click("Contar"); self.check("one click", self.shows("Cuenta: 1"), str(r)); self.click("Contar", n=2); self.check("double click", self.shows("Cuenta: 3"))
-        self.click("Acepto"); self.check("the check box is marked", wait(lambda: self.find("Acepto").marcado, 2))
+        self.click("Acepto"); self.check("the check box is marked", wait(lambda: self.find("Acepto").checked, 2))
     def travel(self):
         """The pointer goes like a hand. Another program, which does not know where we left it, has to find it there."""
         near, far = (self.screen.x + 30, self.screen.y + 60), (self.screen.x + self.screen.w - 40, self.screen.y + self.screen.h - 40); go = lambda hands, to, **m: hands(op="mover", x=to[0], y=to[1], **m)
         go(self.hands, near); r = go(self.hands, far); print(f"     from corner to corner: {r['ms']:.0f} ms"); self.check("it takes a moment to go far", r["ok"] and 150 < r["ms"] < 700, str(r))
-        other = Manos(HANDS, ciego=True); other(op="ventana", id=self.screen.win.id); r = go(other, near); other.p.stdin.close(); other.p.wait(5); at = r.get("desde") or (0, 0)
+        other = Hands(HANDS, blind=True); other(op="ventana", id=self.screen.win.id); r = go(other, near); other.close(); other.process.wait(5); at = r.get("desde") or (0, 0)
         self.check("finds where the pointer is", abs(at[0] - far[0]) < 1.5 and abs(at[1] - far[1]) < 1.5, f"{r} instead of {far}"); r = go(self.hands, far, salta=True); self.check("or goes at once", r["ms"] < 150, str(r))
     def typing(self):
-        text = "Peña, ¿qué tal? 100 % ñandú 🙂"; field = lambda: self.find("Nombre").valor; r = self.click("Nombre", op="texto", s=text, limpiar=True); self.check("writes any symbol", wait(lambda: field() == text, 2), f"{field()!r} {r}")
+        text = "Peña, ¿qué tal? 100 % ñandú 🙂"; field = lambda: self.find("Nombre").value; r = self.click("Nombre", op="texto", s=text, limpiar=True); self.check("writes any symbol", wait(lambda: field() == text, 2), f"{field()!r} {r}")
         self.click("Nombre", op="texto", s="otro", limpiar=True); self.check("replaces the text", wait(lambda: field() == "otro", 2), repr(field())); self.click("Nombre", op="texto", s=" más", fin=True); self.check("adds at the end", wait(lambda: field() == "otro más", 2), repr(field()))
         self.hands(op="tecla", teclas=["backspace"]); self.check("presses a key", wait(lambda: field() == "otro má", 2), repr(field()))
     def menus(self, folder):
         self.click("Prueba"); self.check("the menu bar opens", wait(lambda: self.find("Reiniciar"), 3)); self.click("Reiniciar"); self.check("an entry of the menu works", self.shows("Cuenta: 0"))
-        e = next((e for e in self.tree.leer()[1].values() if e.rol == "lista"), None); self.check("the pop-up list is there", e, "" if e else self.tree.texto)
+        e = next((e for e in self.tree.read()[1].values() if e.role == "lista"), None); self.check("the pop-up list is there", e, "" if e else self.tree.text)
         if e:
-            self.click(e.nombre); opened = wait(lambda: self.find("Verde"), 3); folder and self.shot(f"{folder}/list.png"); self.check("the list opens", opened, "" if opened else self.tree.texto)
+            self.click(e.name); opened = wait(lambda: self.find("Verde"), 3); folder and self.shot(f"{folder}/list.png"); self.check("the list opens", opened, "" if opened else self.tree.text)
             self.click("Verde"); self.check("chooses from the list", self.shows("«Color: Verde»"))
     def key(self, code):
         """A key of the person. On macOS it is a real one; on Linux the hands of the tests do not listen to the keyboard and it is simulated inside them."""
         codes = code if isinstance(code, tuple) else (code,)
-        if not MAC: return self.hands.enviar(op="simular", codigos=codes)
+        if not MAC: return self.hands.send(op="simular", codigos=codes)
         import Quartz as Q
         control = 0x40001 if 59 in codes else 0  # Control of the left side
         for c, down in [*((c, True) for c in codes), *((c, False) for c in reversed(codes))]:
             e = Q.CGEventCreateKeyboardEvent(None, c, down); Q.CGEventSetFlags(e, 0 if c == 59 and not down else control); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.1)
     def person(self):
         """What the person presses stops the agent. The keys come from outside the hands."""
-        self.hands.persona.clear(); self.click("Contar"); time.sleep(.2); self.check("our own click is not the person", not self.hands.persona.is_set())
-        self.key(123); self.check("a key of the person is noticed", self.hands.persona.wait(2))
+        self.hands.person.clear(); self.click("Contar"); time.sleep(.2); self.check("our own click is not the person", not self.hands.person.is_set())
+        self.key(123); self.check("a key of the person is noticed", self.hands.person.wait(2))
         self.key(here.talk_key); self.check("the talk key goes down and up", wait(lambda: [t["si"] for t in self.talks] == [True, False], 2), str(self.talks))
     def focus(self):
         """The hands refuse to touch a window that is not the chosen one."""
@@ -116,7 +116,7 @@ class Test:
             now = lambda: next((s.number for s in desktop.spaces() if s.focused), None); self.check("goes to a workspace by its number", desktop.go_to_space(there) and wait(lambda: now() == there, 3)); desktop.go_to_space(here_now)
         self.check("closes a window that is not the active one", desktop.focus(self.first.id) and desktop.close(other.id) and wait(lambda: not desktop.find(other.id), 4)); desktop.focus(self.first.id); wait(lambda: (w := desktop.focused()) and w.id == self.first.id, 3); time.sleep(.5)
     def piece(self, folder):
-        bar = Bar(); pressed = []; ear = SimpleNamespace(open=False, tell=lambda **m: pressed.append(m)); panel = Panel(Choices.load(), self.hands, SimpleNamespace(ear=ear), bar, pressed.append); self.hands.al_capturar = panel.caught
+        bar = Bar(); pressed = []; ear = SimpleNamespace(open=False, tell=lambda **m: pressed.append(m)); panel = Panel(Choices.load(), self.hands, SimpleNamespace(ear=ear), bar, pressed.append); self.hands.on_keys = panel.caught
         panel.show(); bar.listen(panel); before = desktop.focused().id; count = len(desktop.windows())
         try:
             wait(lambda: bar.size[0], 8); bar("work", "Abriendo la calculadora"); self.check("the piece makes room for the words", wait(lambda: bar.size[0] > 200, 4), str(bar.size)); time.sleep(.6); self.check("the piece draws the words on its pill", *self.drawn(bar))
@@ -179,7 +179,7 @@ class Test:
                 try: step(*([folder] if step in (self.picture, self.menus, self.piece, self.covered) else []))
                 except Exception as x: self.check(step.__name__, False, f"{type(x).__name__}: {x}")
         finally:
-            self.hands.p.stdin.close()
+            self.hands.close()
             for p in self.apps: p.terminate()
         print("all good" if not self.failed else f"{len(self.failed)} failed: {self.failed}"); return bool(self.failed)
 

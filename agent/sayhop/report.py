@@ -1,16 +1,20 @@
 """Turns the end of an order into a few words for the person: (state of the piece, text, seconds)."""
+from engine.order import ASK, CUT, DENIED, DONE, IGNORED, MISSING, STOPPED
 
-IGNORED = "stop", "Eso no parecía un pedido", 2
+NOT_AN_ORDER = "stop", "Eso no parecía un pedido", 2
+SHORT = {IGNORED: NOT_AN_ORDER, DENIED: ("stop", "No lo toqué"), STOPPED: ("stop", "Me detuve"), CUT: ("stop", "Me faltó el final de la frase. Dímela de nuevo", 5)}
 
 
-def report(r):
-    end = r["fin"]; done = sum(p["estado"] == "ok" for p in r["pasos"])
-    if end.startswith("listo"): return ("ok", f"Listo · {done} paso{'s' if done != 1 else ''}") if done else ("ok", "Ya estaba así")
-    if end == "ignorado": return IGNORED
-    if end == "sin permiso": return "stop", "No lo toqué"
-    if end == "parado": return "stop", "Me detuve"
-    if end.startswith("espera"): return "stop", "Me faltó el final de la frase. Dímela de nuevo", 5
-    what = end.split(": ", 1)[-1][:140]
-    if end.startswith("no está"): return "stop", f"No veo aquí: {what}", 6
-    if end.startswith("pregunta"): return "stop", what, 6
+def steps(n): return f"Listo · {n} paso{'s' if n != 1 else ''}" if n else "Ya estaba así"
+
+
+def report(order):
+    end = order.end
+    if end == DONE:
+        return "ok", steps(order.done)
+    if end in SHORT:
+        return SHORT[end]
+    for start, words in ((MISSING, "No veo aquí: "), (ASK, "")):
+        if end.startswith(start):
+            return "stop", words + end.removeprefix(start)[:140], 6
     return "stop", "No pude: " + end[:120], 6

@@ -7,7 +7,6 @@ from platforms import here
 
 from . import shortcut
 from .choices import LOOKS
-from .settings import HANDS
 from .ui import Ui
 
 NAMES = dict(talk="Hablar", stop="Parar todo")
@@ -36,13 +35,13 @@ class Panel:
         if word in LOOKS: self.choices.keep(look=word); self.show()
     def mute(self, seconds): self.choices.keep(mute=int(seconds)); self.show()
     def microphone(self, i):
-        id = self.microphones[int(i)][0]; self.choices.keep(microphone=id); self.session.ear.tell(graba=here.recorder(HANDS, id))
+        id = self.microphones[int(i)][0]; self.choices.keep(microphone=id); self.session.ear.use(id)
         if self.session.ear.open: self.session.microphone(False); self.session.microphone(True)
         self.show()
 
     def catch(self, which):
         """`which`: the shortcut that waits for its keys, or «none»."""
-        self.catching = which if which in NAMES else ""; self.note = ""; self.hands.enviar(op="capturar", si=bool(self.catching)); self.show()
+        self.catching = which if which in NAMES else ""; self.note = ""; self.hands.send(op="capturar", si=bool(self.catching)); self.show()
     def caught(self, codes):
         which = self.catching; codes = shortcut.clean(codes)
         if not which: return
@@ -52,8 +51,8 @@ class Panel:
         elif codes == getattr(self.choices, other): self.note = f"Ese atajo ya es el de «{NAMES[other]}»"
         else:
             self.choices.keep(**{which: codes}); self.catching = self.note = ""; self.apply(); return self.show()
-        self.hands.enviar(op="capturar", si=True); self.show()
-    def apply(self): self.hands.enviar(op="atajos", hablar=self.choices.talk, alto=self.choices.stop)
+        self.hands.send(op="capturar", si=True); self.show()
+    def apply(self): self.hands.send(op="atajos", hablar=self.choices.talk, alto=self.choices.stop)
 
     # --- the window
     def open(self):

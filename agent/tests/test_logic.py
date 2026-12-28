@@ -1,4 +1,5 @@
 """The parts that decide without a screen, a model or a microphone.   python3 -m unittest tests.test_logic"""
+import io
 import json
 import os
 import tempfile
@@ -9,34 +10,41 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from PIL import Image, ImageDraw
-
-from agente_arq import Arq
+import providers
+from engine.order import Order, Step
 from platforms import here
 from platforms.base import Desktop, Output, Program, Space, Window
 from sayhop import arrange, choices, director
 from sayhop.ahead import Ahead
 from sayhop.bar import Bar
 from sayhop.choices import Choices
-from sayhop.judge import IDLE, Lines
-from sayhop.live import PIECE, difference, fits, small_change, without_piece
+from sayhop.ear import Ear, Heard
 from sayhop.panel import Panel
-from sayhop.privacy import is_private
 from sayhop.report import report
 from sayhop.routes import Routes, Thought, Way, address, is_program, is_window, opens_something
-from sayhop.session import Session, addition, in_one_line
+from sayhop.session import Session
 from sayhop.steps import Steps
 
 
-def end(fin, *states): return report(dict(fin=fin, pasos=[dict(estado=s) for s in states]))
+def end(how, *failures): return report(Order("x", end=how, steps=[Step("a step", failed) for failed in failures]))
 
 
 class Report(unittest.TestCase):
-    def test_counts_only_what_was_done(self): self.assertEqual(end("listo", "ok", "falló", "ok"), ("ok", "Listo · 2 pasos")); self.assertEqual(end("listo", "ok"), ("ok", "Listo · 1 paso"))
+    def test_counts_only_what_was_done(self): self.assertEqual(end("listo", "", "falló", ""), ("ok", "Listo · 2 pasos")); self.assertEqual(end("listo", ""), ("ok", "Listo · 1 paso"))
     def test_nothing_to_do(self): self.assertEqual(end("listo"), ("ok", "Ya estaba así"))
     def test_says_what_is_missing(self): self.assertEqual(end("no está: el botón Enviar")[1], "No veo aquí: el botón Enviar")
     def test_asks_with_the_words_of_the_question(self): self.assertEqual(end("pregunta: ¿cuál de los dos?")[1], "¿cuál de los dos?")
     def test_a_failure_says_so(self): self.assertEqual(end("no cambia")[1], "No pude: no cambia")
+
+
+class Hearing(unittest.TestCase):
+    """The ear is another process, that needs a moment to connect."""
+    def ear(self, out):
+        with mock.patch("sayhop.ear.subprocess.Popen", return_value=SimpleNamespace(stdin=mock.Mock(), stdout=out)), mock.patch.object(here, "recorder", return_value=[]), mock.patch("sayhop.ear.providers.hearing", return_value=dict(api="scribe")): return Ear(lambda v: None, "")
+    def test_nobody_is_told_to_speak_before_it_hears(self):
+        r, w = os.pipe(); ready = []; t = threading.Thread(target=lambda: ready.append(self.ear(os.fdopen(r)))); t.start(); t.join(.1); self.assertEqual(ready, [])
+        os.write(w, b'{"e": "listo"}\n'); os.close(w); t.join(5); self.assertTrue(ready[0].live)
+    def test_it_says_when_it_could_not_connect(self): self.assertRaises(ConnectionError, self.ear, io.StringIO(""))
 
 
 class Clear(unittest.TestCase):
@@ -90,29 +98,37 @@ class Names(unittest.TestCase):
 
 
 class Connections(unittest.TestCase):
+    """The lines to a provider stay open between questions."""
     def setUp(self):
-        self.made = []; self.dead = set()
-        def pide(c, body):
-            if c in self.dead: raise ConnectionResetError
-            return c
-        for p in (mock.patch("sayhop.judge.nube.conexion", lambda role: self.made.append(role) or len(self.made)), mock.patch("sayhop.judge.M.pide", pide)): p.start(); self.addCleanup(p.stop)
-        self.lines = Lines("decide")
-    def test_the_same_one_serves_again(self): self.assertEqual((self.lines.ask({}), self.lines.ask({})), (1, 1))
-    def test_a_closed_one_is_replaced(self): self.lines.ask({}); self.dead.add(1); self.assertEqual(self.lines.ask({}), 2)
+        self.made = []; self.dead = set(); test = self
+        class Fake:
+            config = dict(api="decisions")
+            def __init__(self, role): test.made.append(self); self.n = len(test.made)
+            def warm(self): pass
+            def fit(self, body): return body
+            def send(self, path, body):
+                if self.n in test.dead: raise ConnectionResetError
+                return mock.Mock(read=lambda: str(self.n))
+        p = mock.patch("providers.Connection", Fake); p.start(); self.addCleanup(p.stop); self.lines = providers.Lines("decide")
+    def ask(self): return self.lines.ask("/decisions", {})
+    def test_the_same_one_serves_again(self): self.assertEqual((self.ask(), self.ask()), (1, 1))
+    def test_a_closed_one_is_replaced(self): self.ask(); self.dead.add(1); self.assertEqual(self.ask(), 2)
     def test_an_old_one_is_not_trusted(self):
-        self.lines.ask({})
-        with mock.patch("sayhop.judge.time.time", lambda t=__import__("time").time(): t + IDLE + 1): self.assertEqual(self.lines.ask({}), 2)
+        self.ask()
+        with mock.patch("providers.time.time", lambda t=time.time(): t + providers.IDLE + 1): self.assertEqual(self.ask(), 2)
+    def test_opening_ahead_counts_the_ones_that_are_ready(self): self.lines.open(2); self.lines.open(2); self.assertEqual(len(self.made), 2)
 
 
 class Answers(unittest.TestCase):
     """What the director says, without a model: each verb and what it leaves."""
     def setUp(self):
         self.file = Path(tempfile.mkdtemp()) / "about.txt"; self.said = []; self.did = []; now = Window(1, "a", "a", "t", 1, (9, 9)); self.told = 1
-        s = self.s = SimpleNamespace(pre=None, spoken=None, texto="x", arbol=1, desktop=SimpleNamespace(focused=lambda: now, windows=lambda: [now]), routes=SimpleNamespace(called=lambda w: w.name, answer=lambda text: Way("aqui")), judge=SimpleNamespace(told=lambda phrase, fact: self.told, reset=lambda: None),
-            bar=lambda *a: None, _paga=print, read_now=lambda: None, ahead=SimpleNamespace(ready=lambda: True, stop=lambda: None), _wait_window=lambda *a: True, _one=lambda way, text, *a: self.did.append(text) or ("ok", "Listo"), point=lambda n: self.did.append(n) or True); self.steps = Steps(s)
+        s = self.s = SimpleNamespace(spoken="", page=SimpleNamespace(tree=1, text="x"), worker=mock.Mock(), ledger=mock.Mock(), desktop=SimpleNamespace(focused=lambda: now, windows=lambda: [now]), judge=SimpleNamespace(told=lambda phrase, fact: self.told, reset=lambda: None),
+            routes=SimpleNamespace(called=lambda w: w.name, answer=lambda text: Way("aqui")), bar=lambda *a: None, read_now=lambda: None, ahead=SimpleNamespace(ready=lambda: True, stop=lambda: None), wait_window=lambda *a: True, wait_page=lambda *a: True,
+            do=lambda way, text, heard: self.did.append(text) or ("ok", "Listo"), point=lambda n: self.did.append(n) or True); self.steps = Steps(s)
         def says(scene, paid): self.scene = scene; return self.said.pop(0)
         for p in (mock.patch("sayhop.steps.director.following", says), mock.patch("sayhop.steps.memory._file", lambda: self.file), mock.patch("sayhop.steps.SETTLE", 0), mock.patch("sayhop.steps.LOADING", 0), mock.patch("sayhop.steps.web.available", lambda: True), mock.patch("sayhop.steps.web.search", lambda text, paid: f"dato de {text}")): p.start(); self.addCleanup(p.stop)
-    def run_(self, phrase, *said): self.said = list(said); return self.steps.run(phrase, {}, 0, lambda: False)
+    def run_(self, phrase, *said): self.said = list(said); return self.steps.run(Heard(phrase, 0, 0), lambda: False)
     def test_opens_reads_and_answers(self): self.assertEqual(self.run_("qué tengo mañana", ("paso", "abre la página x.com"), ("espera", ""), ("responde", "Nada"))[:2], ("answer", "Nada")); self.assertEqual(self.did, ["abre la página x.com"]); self.assertEqual(self.scene.done, ["abre la página x.com"])
     def test_what_it_finds_goes_to_the_next_step(self): self.run_("cuánto está", ("busca", "dólar"), ("responde", "3")); self.assertIn("dato de dólar", self.scene.found)
     def test_points_and_never_reads_the_number(self): self.assertEqual(self.run_("dónde está", ("señala", "[7] es el botón"))[1], "es el botón"); self.assertEqual(self.did, [7])
@@ -125,7 +141,7 @@ class Answers(unittest.TestCase):
     def test_the_first_step_is_ready_before_the_person_ends(self):
         self.s.routes.answer = lambda phrase: Way("aqui", .9, 0, .9); self.s.routes.think = self.did.append; asked = lambda: len(self.said)
         self.said = [("paso", "abre x")]; self.steps.prepare("revisa x"); self.assertEqual((asked(), self.did), (0, ["abre x"])); self.run_("revisa x", ("responde", "Nada")); self.assertEqual(asked(), 0)
-        self.said = [("paso", "abre x")]; self.steps.prepare("revisa x"); self.s.texto = "y"; self.run_("revisa x", ("responde", "otra cosa"), ("responde", "Nada")); self.assertEqual(asked(), 1)  # the window changed: it thinks again
+        self.said = [("paso", "abre x")]; self.steps.prepare("revisa x"); self.s.page.text = "y"; self.run_("revisa x", ("responde", "otra cosa"), ("responde", "Nada")); self.assertEqual(asked(), 1)  # the window changed: it thinks again
     def test_it_does_not_go_on_forever(self): self.assertEqual(self.run_("x", *[("espera", "")] * 20)[0], "stop")
 
 
@@ -145,8 +161,8 @@ class Early(unittest.TestCase):
         with mock.patch("threading.excepthook", lambda *_: None): a = Ahead(lambda: None, lambda words: 1 / 0); a.start(); a.go("abre"); self.assertFalse(a.ready(5))
     def test_the_words_are_shown_while_the_window_is_still_being_read(self):
         s = Session.__new__(Session); told = []; s.bar = lambda *a: told.append(a); s.ahead = self.ahead; s.shown = None; self.ahead.start()
-        L = [dict(e="empieza", t=1), dict(e="oye", texto="abre", t=2), dict(e="oye", texto="abre la caja", t=3), dict(e="texto", texto="abre la caja", t=4), dict(e="final", texto="abre la caja", t=5)]; s._oye = lambda: L.pop(0)
-        self.assertEqual(s._listen()["e"], "final"); self.assertEqual(told, [("hear", "abre"), ("hear", "abre la caja"), ("hear", "abre la caja")]); self.assertFalse(self.read.is_set()); self.assertEqual(self.did, ["read"])
+        L = [dict(e="empieza", t=1), dict(e="oye", texto="abre", t=2), dict(e="oye", texto="abre la caja", t=3), dict(e="texto", texto="abre la caja", t=4), dict(e="final", texto=" abre la caja", fin_voz=4, t=5)]; s.ear = SimpleNamespace(next=lambda: L.pop(0))
+        self.assertEqual(s._listen(), Heard("abre la caja", 4, 5)); self.assertEqual(told, [("hear", "abre"), ("hear", "abre la caja"), ("hear", "abre la caja")]); self.assertFalse(self.read.is_set()); self.assertEqual(self.did, ["read"])
 
 
 def memory_of(file): return file.read_text() if file.exists() else ""
@@ -159,7 +175,7 @@ class Panels(unittest.TestCase):
         for p in (mock.patch.object(choices, "FILE", self.file), mock.patch.dict(os.environ, clean, clear=True)): p.start(); self.addCleanup(p.stop)
         self.sent = []; self.shown = []; self.pressed = []; self.f8 = next(c for c, n in here.shortcut_keys.items() if n == "F8")
         self.ctrl, self.alt, _, self.shift = here.modifiers; self.q = next(c for c, n in here.other_keys.items() if n == "Q")
-        self.panel = Panel(Choices.load(), SimpleNamespace(enviar=lambda **m: self.sent.append(m)), None, SimpleNamespace(window=None, tell=lambda facts: self.shown.append(facts)), self.pressed.append)
+        self.panel = Panel(Choices.load(), SimpleNamespace(send=lambda **m: self.sent.append(m)), None, SimpleNamespace(window=None, tell=lambda facts: self.shown.append(facts)), self.pressed.append)
     def test_a_new_key_is_kept_and_used(self):
         self.panel("catch talk"); self.panel.caught([self.f8]); self.assertEqual(Choices.load().talk, (self.f8,)); self.assertEqual(self.sent[-1], dict(op="atajos", hablar=(self.f8,), alto=here.stop_key)); self.assertEqual((self.shown[-1]["talk"], self.shown[-1]["catching"]), ("F8", ""))
     def test_a_combination_is_kept_in_order(self):
@@ -205,21 +221,6 @@ class AnyWindow(unittest.TestCase):
     def test_a_window_that_stays_is_not_closed(self): self.closes = lambda id: True; self.assertRaises(arrange.Unclear, self.go, "cerrar")
 
 
-class Plan(unittest.TestCase):
-    """The lines of a plan, while they arrive in pieces."""
-    def lines(self, text, size=7):
-        def event(t): return b"data: " + json.dumps(dict(choices=[dict(delta=dict(content=t))])).encode()
-        return list(Arq._lineas(SimpleNamespace(gl=threading.Lock(), gasto=0), [event(text[i:i + size]) for i in range(0, len(text), size)]))
-    def test_one_action_per_line(self): self.assertEqual(self.lines("clic [2] «+» x3\n\nlisto\n"), ["clic [2] «+» x3", "", "listo"])
-    def test_a_text_may_have_several_lines(self): self.assertEqual(self.lines("escribe [1] «pan\n15»\nclic [4] «Más»\nlisto"), ["escribe [1] «pan\n15»", "clic [4] «Más»", "listo"])
-    def test_a_text_that_never_ends_is_still_read(self): self.assertEqual(self.lines("escribe [1] «pan\nlisto"), ["escribe [1] «pan\nlisto"])
-
-
-class Writing(unittest.TestCase):
-    def test_never_a_new_line(self): self.assertEqual(in_one_line(" pan \n leche\n"), "pan leche")
-    def test_only_what_is_new(self): self.assertEqual(addition("pan leche", "pan leche 15"), "15"); self.assertEqual(addition("pan", "panes"), ""); self.assertEqual(addition("", "pan"), ""); self.assertEqual(addition("pan", "15"), "")
-
-
 class Director(unittest.TestCase):
     def test_reads_the_step(self): self.assertEqual(director.read("paso: «abre la calculadora»"), ("paso", "abre la calculadora")); self.assertEqual(director.read("\nListo"), ("listo", "")); self.assertEqual(director.read("pregunta: ¿a quién?"), ("pregunta", "¿a quién?"))
     def test_anything_else_is_not_an_answer(self):
@@ -235,31 +236,6 @@ class Address(unittest.TestCase):
 
 class Route(unittest.TestCase):
     def test_kinds(self): self.assertTrue(is_window("v12") and is_program("p3") and opens_something("web")); self.assertFalse(is_window("ver_todo") or is_program("programa") or opens_something("aqui"))
-
-
-class Private(unittest.TestCase):
-    def test_terminals_and_password_managers(self):
-        for app in (*here.private_apps, "com.1Password.app"): self.assertTrue(is_private(app), app)
-    def test_the_rest(self):
-        for app in ("org.kde.kcalc", "firefox", "com.apple.TextEdit", "", None): self.assertFalse(is_private(app), app)
-
-
-class Difference(unittest.TestCase):
-    def setUp(self): self.a = Image.new("RGB", (800, 600), "white"); self.b = self.a.copy()
-    def test_equal(self): self.assertEqual(difference(self.a, self.b, 800, 600)[:2], (0, None))
-    def test_where(self):
-        ImageDraw.Draw(self.b).rectangle([200, 150, 399, 299], fill="black"); share, (x, y, w, h), _ = difference(self.a, self.b, 800, 600)
-        self.assertAlmostEqual(share, 1 / 16, delta=.01); self.assertTrue(x <= 200 and y <= 150 and x + w >= 400 and y + h >= 300 and w < 260 and h < 210)
-    def test_our_piece_is_not_a_change(self):
-        for im, box in ((self.a, (300, 0, 120, 60)), (self.b, (250, 0, 300, 60))): im.info[PIECE] = box; x, y, w, h = box; ImageDraw.Draw(im).rectangle([x, y, x + w, y + h], fill=0)
-        self.assertGreater(difference(self.a, self.b, 800, 600)[0], 0); self.assertEqual(difference(*without_piece(self.a, self.b, 800), 800, 600)[0], 0)
-        ImageDraw.Draw(self.b).rectangle([200, 300, 399, 399], fill="black"); self.assertGreater(difference(*without_piece(self.a, self.b, 800), 800, 600)[0], .03)
-    def test_behind_the_toolbar_is_hidden(self):
-        page = (0, 88, 616, 728)
-        self.assertFalse(fits((16, 45, 42, 37), page)); self.assertTrue(fits((16, 97, 42, 37), page)); self.assertFalse(fits((494, 700, 42, 37), page)); self.assertTrue(fits((0, 88, 616, 2000), page), "a row bigger than the page")
-    def test_one_digit_is_a_change(self):
-        ImageDraw.Draw(self.b).text((600, 40), "7", fill="black"); self.assertTrue(small_change(self.a, self.b, 800, 100, 400)); self.assertFalse(small_change(self.a, self.b, 800, 600, 45), "next to the click it may be only the button")
-    def test_a_text_cursor_is_not(self): ImageDraw.Draw(self.b).line([600, 40, 600, 58], fill="black"); self.assertFalse(small_change(self.a, self.b, 800, 100, 400))
 
 
 if __name__ == "__main__": unittest.main()

@@ -1,12 +1,10 @@
 """Leads an order that is more than one action in one program: it crosses programs, or the person wants an answer. It only says what comes next: doing it, asking and stopping stay in steps.py."""
-import json
 import re
 import time
 from dataclasses import dataclass, field
 
-import agente_arq as core
-import agente_jev
-import nube
+import providers
+from engine import models
 
 SEEN = 9000  # letters of the window that travel with the question
 SYS = """Una persona maneja su computadora con la voz. Te toca lo que pasa por varios programas y lo que quiere saber. Otro agente toca los botones y solo sabe trabajar en un programa por vez. Tú le dices el paso que sigue, o le respondes a la persona. Responde con una sola línea:
@@ -112,10 +110,12 @@ def read(answer):
 def following(scene, paid):
     """What comes next. `paid(answer)` adds up the cost."""
     talk = [dict(role="system", content=SYS), *(m for a, b in EXAMPLE for m in (dict(role="user", content=a), dict(role="assistant", content=b))), dict(role="user", content=str(scene))]
-    for role, model in (("plan", core.MOD), ("backup", agente_jev.SUPLENTE)):
+    for role, model in (("plan", models.PLANNER), ("backup", models.BACKUP)):
         try:
-            r = nube.pedir(nube.conexion(role), "POST", "/api/v1/chat/completions", {**core.cuerpo(model, "", core.ESF, talk), "stream": False}); d = json.loads(r.read())
-            if r.status == 200: paid(d)
-            if r.status == 200 and (what := read(d["choices"][0]["message"].get("content") or "")): return what
-        except (OSError, ValueError, KeyError) as x: print("director:", role, type(x).__name__, flush=True)
+            answer = providers.lines(role).ask(models.CHAT, models.writing(model, talk, stream=False))
+            paid(answer)
+            if what := read(models.text_of(answer)):
+                return what
+        except (providers.Refused, *providers.BROKEN, ValueError, KeyError) as x:
+            print("director:", role, type(x).__name__, flush=True)
     raise NoAnswer
