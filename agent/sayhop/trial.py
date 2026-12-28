@@ -2,7 +2,8 @@
 take. Windows, names and voice are invented: it reads nothing of yours. Costs less than one US cent.
 
     sayhop models            for a person
-    sayhop models --json     for a program, or for an agent that is setting this up"""
+    sayhop models --json     for a program, or for an agent that is setting this up
+    sayhop models --list     the names of the models of each provider"""
 
 import contextlib
 import json
@@ -157,7 +158,7 @@ def _look():
 
 def _search():
     if not web.available():
-        return 0
+        return None  # Sayhop opens the search in the browser
     seconds, facts = _timed(web.search, "capital de Australia", lambda answer: None)
     if "canberra" not in plain(facts or ""):
         raise Wrong(f"it found «{(facts or 'nothing')[:80]}»")
@@ -181,21 +182,32 @@ TRIALS = dict(
 
 def _try(role):
     """What happened with a role, for --json."""
-    told = dict(role=role, ok=False, seconds=None, slow=False, provider="", api="", model="", problem="")
+    told = dict(role=role, ok=False, skipped=False, seconds=None, slow=False, provider="", api="", model="", problem="")
     try:
         c = providers.config(role)
         providers.key(role)
         told |= dict(provider=c["url"], api=c["api"], model=c.get("model") or "built-in")
         seconds = TRIALS[role]()
-        told |= dict(ok=True, seconds=round(seconds, 2), slow=seconds > SLOW[role])
+        told |= dict(ok=True, skipped=seconds is None)
+        if seconds is not None:
+            told |= dict(seconds=round(seconds, 2), slow=seconds > SLOW[role])
     except Exception as x:
         problem = str(x) if isinstance(x, (Wrong, RuntimeError)) else f"{type(x).__name__}: {x}"
         told["problem"] = problem[:300]
     return told
 
 
+def _list():
+    """One role for each provider is enough."""
+    for role in {providers.config(role)["url"]: role for role in providers.NEEDED}.values():
+        print(providers.config(role)["url"], *providers.names(role), sep="\n  ")
+
+
 def main(words=None):
     words = sys.argv[1:] if words is None else words
+    if "--list" in words:
+        _list()
+        sys.exit(0)
     with contextlib.redirect_stdout(sys.stderr), ThreadPoolExecutor(4) as pool:
         told = list(pool.map(_try, providers.NEEDED))
     ready = all(r["ok"] for r in told)
@@ -203,8 +215,9 @@ def main(words=None):
         print(json.dumps(dict(ready=ready, roles=told), ensure_ascii=False, indent=2))
         sys.exit(not ready)
     for r in told:
-        time_ = f"{r['seconds']:5.2f} s{' (lento)' if r['slow'] else ''}" if r["ok"] else ""
-        print(f"  {'ok     ' if r['ok'] else 'FALLA  '} {r['role']:<8} {time_:<16} {r['model']} · {r['provider']}")
+        state = "omitido" if r["skipped"] else "ok     " if r["ok"] else "FALLA  "
+        time_ = "" if r["seconds"] is None else f"{r['seconds']:5.2f} s{' (lento)' if r['slow'] else ''}"
+        print(f"  {state} {r['role']:<8} {time_:<16} {r['model']} · {r['provider']}")
         if r["problem"]:
             print(f"          → {r['problem']}")
     if ready and not web.available():

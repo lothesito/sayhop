@@ -24,7 +24,7 @@ class Provider(unittest.TestCase):
 
         class Http:
             def request(self, method, path, body, headers):
-                test.sent.append((path, json.loads(body), headers))
+                test.sent.append((path, body and json.loads(body), headers))
 
             def getresponse(self):
                 raw = test.says if isinstance(test.says, bytes) else json.dumps(test.says).encode()
@@ -78,6 +78,26 @@ class Chat(Provider):
         self.use(api="telepathy")
         with self.assertRaisesRegex(RuntimeError, "chat, decisions, messages, responses"):
             providers.config("plan")
+
+
+class File(unittest.TestCase):
+    def test_a_file_that_is_not_there_is_not_ignored(self):
+        """It would send everything to the default provider, without a word."""
+        self.addCleanup(providers._file.cache_clear)
+        providers._file.cache_clear()
+        with (
+            mock.patch.dict("os.environ", SAYHOP_PROVIDERS="nowhere/providers.json"),
+            self.assertRaisesRegex(RuntimeError, "nowhere/providers.json"),
+        ):
+            providers.config("plan")
+
+
+class Names(Provider):
+    def test_the_models_of_a_provider(self):
+        self.use(api="messages")
+        self.says = dict(data=[dict(id="small"), dict(id="big")])
+        self.assertEqual(providers.names("plan"), ["big", "small"])
+        self.assertEqual((self.sent[0][0], self.sent[0][2]["x-api-key"]), ("/v1/models", KEY))
 
 
 class Hearing(Provider):

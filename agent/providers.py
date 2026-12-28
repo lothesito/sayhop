@@ -38,6 +38,8 @@ BROKEN = (OSError, http.client.HTTPException)
 def _file():
     path = os.environ.get("SAYHOP_PROVIDERS") or CONFIG + "providers.json"
     if not os.path.exists(path):
+        if os.environ.get("SAYHOP_PROVIDERS"):
+            raise RuntimeError(f"SAYHOP_PROVIDERS: there is no file {path}. Give its whole path")
         return {}
     with open(path) as f:
         chosen = json.load(f)
@@ -119,10 +121,17 @@ class Connection:
 
     def send(self, path, body):
         """Returns the answer of the provider, still to be read."""
+        body = {name: v for name, v in {**body, **self.config.get("extra", {})}.items() if name not in self.config.get("drop", ())}
+        return self._request("POST", path, json.dumps(body))
+
+    def names(self):
+        """The models that this provider lists."""
+        return sorted(m["id"] for m in json.loads(self._request("GET", "/models", None).read())["data"])
+
+    def _request(self, method, path, body):
         secret = key(self.role)
         headers = {"Content-Type": "application/json", **self.kind.headers(secret), **self.config.get("headers", {})}
-        body = {name: v for name, v in {**body, **self.config.get("extra", {})}.items() if name not in self.config.get("drop", ())}
-        self.http.request("POST", self.base + path, json.dumps(body), headers)
+        self.http.request(method, self.base + path, body, headers)
         answer = self.http.getresponse()
         if answer.status != 200:
             says = answer.read().decode(errors="replace")
@@ -207,6 +216,11 @@ def _ask(c, path, body):
     if path == dialects.DECISIONS and c.config["api"] != "decisions":
         return dialects.decided(body, c.kind.back(json.loads(c.chat(dialects.decision(body)).read())))
     return json.loads(c.send(path, c.fit(body)).read())
+
+
+def names(role):
+    """The models that the provider of a role lists."""
+    return Connection(role).names()
 
 
 @functools.cache

@@ -92,7 +92,15 @@ class Trial(unittest.TestCase):
 
     def test_without_a_search_of_its_own_it_still_works(self):
         with mock.patch("sayhop.web.available", lambda: False):
-            self.assertEqual(self.bad(), (0, {}))
+            code, out = self.run_it("--json")
+            told = next(r for r in json.loads(out)["roles"] if r["role"] == "search")
+            self.assertEqual((code, told["skipped"], told["seconds"]), (0, True, None))
+            self.assertIn("omitido search", " ".join(self.run_it()[1].split()))
+
+    def test_the_names_of_the_models_without_showing_the_key(self):
+        with mock.patch("providers.names", lambda role: ["big", "small"]):
+            code, out = self.run_it("--list")
+        self.assertEqual((code, out.split()), (0, ["https://api.example.com/v1", "big", "small"]))
 
     def test_a_person_reads_it_in_their_language(self):
         code, out = self.run_it()

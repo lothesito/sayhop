@@ -4,11 +4,11 @@ Sayhop listens to a person and uses their real desktop for them: Linux (Wayland)
 
 ## Set it up with the models that the person has
 
-Nothing is tied to one provider. You are done when `./sayhop models` answers `ready: true`, not when the file looks right.
+Nothing is tied to one provider. The file is right when `./sayhop models` answers `ready: true`, not when it looks right. Then comes the installation.
 
 1. **Ask what they have**, if they did not say: which provider, and where the key is. To see what is there, list the *names* of the variables (`compgen -e | grep -i key`), never the values. If they have OpenRouter, there is nothing to configure: go to step 5.
-2. **Read the documentation of that provider** for the address, the format, and the current names of its models. Do not write model names from memory. Many answer `GET {url}/models`.
-3. **Write `~/.config/sayhop/providers.json`** (or any file, with `SAYHOP_PROVIDERS` pointing to it). See below.
+2. **Read the documentation of that provider** for the address, the format, and the current names of its models. Do not write model names from memory. `./sayhop models --list` asks the provider for them with the key, and does not show it: write the file first with any name in `model`. With no documentation, that list is enough: guess the job of each one from its name, and let step 4 judge.
+3. **Write `~/.config/sayhop/providers.json`**. See below. To try another one without touching it, put its whole path in `SAYHOP_PROVIDERS`: that is only for trying, because the program menu does not know that variable.
 4. **Run `./sayhop models --json`** and fix what it says until `ready` is true. It asks each model something whose answer is known, with the real questions of the product. It costs less than one US cent and reads nothing of the person.
 5. **Install**: `./sayhop check` lists what the system lacks and how to get it. Ask before you install system packages. Then `./sayhop setup < /dev/null`, and `./sayhop start`. On macOS, the person has to allow three permissions: you cannot do that.
 6. **Tell them** which model does each job, how long it takes, and what is slower or missing.
@@ -64,9 +64,10 @@ Nothing is tied to one provider. You are done when `./sayhop models` answers `re
 | `400 … temperature` (or another name) | Put that name in `drop`, in the block of that role |
 | `would press … without permission` | **Do not go on with that model.** It would send or delete things that nobody asked for. Use another in `decide` |
 | `its first line was …`, `it put … at …` | That model does not follow the format, or does not see well. Try another in that role |
-| `slow: true` | It works, but the person will feel it. Try a smaller model, or less effort in `extra` |
+| `skipped: true` | Only `search`: this provider has none, and Sayhop opens the search in the browser. It is fine |
+| `slow: true` | It works, so it does not stop you, but the person will feel it. Try a smaller model, or less effort in `extra`. If there is no other, leave it and tell them |
 
-One `ready` is not proof of speed: run it three times. A chat model decides 2 to 8 times slower than the default one (README, Providers).
+More than this is slow, in seconds: `hear` 1.5, `decide` 1, `extract` 2, `plan` 2.5, `backup` 3, `vision` 2, `look` 5, `search` 12. Run it three times: a model that is wrong in one of the three is not for `decide`; for speed, count the middle one. A chat model decides 2 to 8 times slower than the default one (README, Providers).
 
 ## Change the code
 
