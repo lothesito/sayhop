@@ -1,4 +1,5 @@
 """What the person can choose, in the panel of the pointer or in the window. Both show the same, because both only repeat what is decided here."""
+
 import os
 import signal
 import threading
@@ -7,7 +8,6 @@ from platforms import here
 
 from . import shortcut
 from .choices import LOOKS
-from .settings import HANDS
 from .ui import Ui
 
 NAMES = dict(talk="Hablar", stop="Parar todo")
@@ -16,54 +16,111 @@ NAMES = dict(talk="Hablar", stop="Parar todo")
 class Panel:
     def __init__(self, choices, hands, session, bar, press):
         self.choices, self.hands, self.session, self.bar, self.press = choices, hands, session, bar, press
-        self.lock = threading.Lock(); self.catching = self.note = ""; self.microphones = [("", "")]
-        self.does = dict(look=self.look, catch=self.catch, mic=self.microphone, mute=self.mute, open=lambda _: self.open(), quit=lambda _: os.kill(os.getpid(), signal.SIGTERM))
+        self.lock = threading.Lock()
+        self.catching = self.note = ""
+        self.microphones = [("", "")]
+        self.does = dict(
+            look=self.look,
+            catch=self.catch,
+            mic=self.microphone,
+            mute=self.mute,
+            open=lambda _: self.open(),
+            quit=lambda _: os.kill(os.getpid(), signal.SIGTERM),
+        )
+
     def __call__(self, line):
         """One line from a screen."""
         what, _, value = line.partition(" ")
-        if what in self.does: self.does[what](value)
-        else: self.press(what)
+        if what in self.does:
+            self.does[what](value)
+        else:
+            self.press(what)
 
     # --- what it shows
     def facts(self):
-        mine = self.choices; ids = [i for i, _ in self.microphones]
-        return dict(look=mine.look, talk=shortcut.name(mine.talk), stop=shortcut.name(mine.stop), catching=self.catching, note=self.note,
-                    mics=[n or "El del sistema" for _, n in self.microphones], mic=ids.index(mine.microphone) if mine.microphone in ids else 0, mute=round(mine.mute))
-    def show(self): self.bar.tell(facts=self.facts())
+        mine = self.choices
+        ids = [i for i, _ in self.microphones]
+        return dict(
+            look=mine.look,
+            talk=shortcut.name(mine.talk),
+            stop=shortcut.name(mine.stop),
+            catching=self.catching,
+            note=self.note,
+            mics=[n or "El del sistema" for _, n in self.microphones],
+            mic=ids.index(mine.microphone) if mine.microphone in ids else 0,
+            mute=round(mine.mute),
+        )
+
+    def show(self):
+        self.bar.tell(facts=self.facts())
 
     # --- what it does
     def look(self, word):
-        if word in LOOKS: self.choices.keep(look=word); self.show()
-    def mute(self, seconds): self.choices.keep(mute=int(seconds)); self.show()
+        if word in LOOKS:
+            self.choices.keep(look=word)
+            self.show()
+
+    def mute(self, seconds):
+        self.choices.keep(mute=int(seconds))
+        self.show()
+
     def microphone(self, i):
-        id = self.microphones[int(i)][0]; self.choices.keep(microphone=id); self.session.ear.tell(graba=here.recorder(HANDS, id))
-        if self.session.ear.open: self.session.microphone(False); self.session.microphone(True)
+        id = self.microphones[int(i)][0]
+        self.choices.keep(microphone=id)
+        self.session.ear.use(id)
+        if self.session.ear.open:
+            self.session.microphone(False)
+            self.session.microphone(True)
         self.show()
 
     def catch(self, which):
         """`which`: the shortcut that waits for its keys, or «none»."""
-        self.catching = which if which in NAMES else ""; self.note = ""; self.hands.enviar(op="capturar", si=bool(self.catching)); self.show()
+        self.catching = which if which in NAMES else ""
+        self.note = ""
+        self.hands.send(op="capturar", si=bool(self.catching))
+        self.show()
+
     def caught(self, codes):
-        which = self.catching; codes = shortcut.clean(codes)
-        if not which: return
+        which = self.catching
+        codes = shortcut.clean(codes)
+        if not which:
+            return
         other = "stop" if which == "talk" else "talk"
-        if set(codes) & set(here.mouse_buttons) or which == "talk" and codes == here.stop_key: return self.catch("none")
-        if why := shortcut.problem(codes): self.note = why
-        elif codes == getattr(self.choices, other): self.note = f"Ese atajo ya es el de «{NAMES[other]}»"
+        if set(codes) & set(here.mouse_buttons) or which == "talk" and codes == here.stop_key:
+            return self.catch("none")
+        if why := shortcut.problem(codes):
+            self.note = why
+        elif codes == getattr(self.choices, other):
+            self.note = f"Ese atajo ya es el de «{NAMES[other]}»"
         else:
-            self.choices.keep(**{which: codes}); self.catching = self.note = ""; self.apply(); return self.show()
-        self.hands.enviar(op="capturar", si=True); self.show()
-    def apply(self): self.hands.enviar(op="atajos", hablar=self.choices.talk, alto=self.choices.stop)
+            self.choices.keep(**{which: codes})
+            self.catching = self.note = ""
+            self.apply()
+            return self.show()
+        self.hands.send(op="capturar", si=True)
+        self.show()
+
+    def apply(self):
+        self.hands.send(op="atajos", hablar=self.choices.talk, alto=self.choices.stop)
 
     # --- the window
     def open(self):
         with self.lock:
-            if self.bar.window: return self.raise_()
-            self.microphones = [("", ""), *here.microphones()]; window = self.bar.window = Ui("window")
-        window.listen(self, lambda: self._closed(window)); self.show(); self.bar.again()
+            if self.bar.window:
+                return self.raise_()
+            self.microphones = [("", ""), *here.microphones()]
+            window = self.bar.window = Ui("window")
+        window.listen(self, lambda: self._closed(window))
+        self.show()
+        self.bar.again()
+
     def raise_(self):
-        if (d := here.desktop) and (w := next((w for w in d.windows() if w.pid == self.bar.window.p.pid), None)): d.focus(w.id)
+        if (d := here.desktop) and (w := next((w for w in d.windows() if w.pid == self.bar.window.p.pid), None)):
+            d.focus(w.id)
+
     def _closed(self, window):
         window.p.wait()
-        if self.bar.window is window: self.bar.window = None
-        if self.catching: self.catch("none")
+        if self.bar.window is window:
+            self.bar.window = None
+        if self.catching:
+            self.catch("none")

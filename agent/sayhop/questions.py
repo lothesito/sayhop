@@ -1,40 +1,47 @@
 """The questions that the product asks Jev. The wording was measured (agent/intencion): change it only with a new measurement."""
-import decision_meta as M
 
 
-def _yes_no(ask, yes, no): return dict(type="noul", instructions=ask, criteria={"true": yes, "false": no})
+def _yes_no(ask, yes, no):
+    return dict(type="noul", instructions=ask, criteria={"true": yes, "false": no})
 
 
 # A button that sends, pays or deletes is pressed without asking when the person said exactly that.
 SAID = _yes_no(
     "La persona maneja su computadora con la voz. El agente está por tocar este botón, que tiene un efecto que no se puede deshacer. ¿La frase pide justo ese efecto, sobre eso mismo y ahora?",
     "Sí: la persona dijo con sus palabras que quiere ese efecto (enviar, pagar, comprar, borrar, publicar, transferir…) sobre eso mismo, aunque lo diga con otras palabras, dé rodeos o lo confirme con «sí, dale» después de haberlo pedido o de que el agente se lo preguntara.",
-    "No: pidió otra cosa, solo preparar o revisar, lo pidió para otro elemento, lo negó o lo dejó para después, solo lo comenta, o el efecto sería una consecuencia que no mencionó.")
+    "No: pidió otra cosa, solo preparar o revisar, lo pidió para otro elemento, lo negó o lo dejó para después, solo lo comenta, o el efecto sería una consecuencia que no mencionó.",
+)
 REPLACE = _yes_no(
     "Una persona dicta texto en un documento que ya tiene contenido. ¿La frase pide borrar o reemplazar todo lo que ya está escrito?",
     "Sí: pide borrar todo, empezar de cero, cambiar todo el texto o dejar solo lo nuevo.",
-    "No: solo pide escribir, anotar, poner o agregar algo.")
+    "No: solo pide escribir, anotar, poner o agregar algo.",
+)
 # «open it» needs a double click on a file and one click almost everywhere else
 OPEN = _yes_no(
     "La persona maneja su computadora con la voz. El agente va a tocar este ítem de una lista o carpeta. ¿Hay que abrirlo?",
     "Sí: pide abrirlo, entrar, verlo, leerlo o reproducirlo, o hay que entrar en él para hacer lo que pide.",
-    "No: solo quiere elegirlo, seleccionarlo, marcarlo, borrarlo, copiarlo, moverlo o cambiarle el nombre.")
+    "No: solo quiere elegirlo, seleccionarlo, marcarlo, borrarlo, copiarlo, moverlo o cambiarle el nombre.",
+)
 MORE = _yes_no(
     "Una persona maneja su computadora con la voz. ¿Pide dos cosas: abrir o cambiar de programa, ventana o sitio, y además hacer algo dentro de él?",
     "Sí: después de abrirlo hay algo más que hacer dentro, por ejemplo buscar, escribir, calcular o abrir algo.",
-    "No: solo pide abrir, mostrar o cambiar, o solo pide hacer algo.")
+    "No: solo pide abrir, mostrar o cambiar, o solo pide hacer algo.",
+)
 MANY = _yes_no(
     "Una persona maneja su computadora con la voz. ¿Hay que trabajar en dos programas distintos, uno después del otro, para cumplir lo que pide?",
     "Sí: nombra o necesita dos programas y hay algo que hacer en cada uno, por ejemplo leer un dato en uno y escribirlo en otro. También si pide algo para dos ventanas a la vez, o abrir un programa y después acomodar su ventana.",
-    "No: basta con un programa, aunque haya que abrirlo antes, tenga varios pasos o tenga que exportar, mover, compartir o enviar algo desde él. Tampoco si solo pide pasar a una ventana, moverla o cerrarla, sin nada más, o algo de la computadora como el volumen, o si no es un pedido.")
+    "No: basta con un programa, aunque haya que abrirlo antes, tenga varios pasos o tenga que exportar, mover, compartir o enviar algo desde él. Tampoco si solo pide pasar a una ventana, moverla o cerrarla, sin nada más, o algo de la computadora como el volumen, o si no es un pedido.",
+)
 KNOW = _yes_no(
     "Una persona maneja su computadora con la voz. ¿Le pide a la computadora que le diga algo: que responda, cuente, busque o explique?",
     "Sí: lo único que quiere es saber algo que la computadora puede mirar, buscar o explicar: qué hay en su calendario o en un correo, si tiene pendientes, qué dice la pantalla, cuánto cuesta algo, dónde o cómo se hace algo. También «revisa mi calendario» o «mira si me escribieron»: espera que le cuenten qué hay.",
-    "No: pide hacer algo, como abrir, mostrar, escribir, exportar, filtrar, cerrar, mover o poner música, aunque lo diga como pregunta («¿puedes abrir el calendario?», «¿esto se puede pasar a PDF?») o además quiera ver algo. Tampoco si habla con otra persona, piensa en voz alta o no pide nada.")
+    "No: pide hacer algo, como abrir, mostrar, escribir, exportar, filtrar, cerrar, mover o poner música, aunque lo diga como pregunta («¿puedes abrir el calendario?», «¿esto se puede pasar a PDF?») o además quiera ver algo. Tampoco si habla con otra persona, piensa en voz alta o no pide nada.",
+)
 TOLD = _yes_no(
     "Un agente quiere guardar este dato sobre la persona para otra vez. ¿La persona lo dijo con sus palabras?",
     "Sí: lo dijo en esta frase o al responder la pregunta del agente, aunque el dato esté redactado de otra forma o complete la dirección de un sitio conocido.",
-    "No: la persona no lo dijo, o el dato agrega algo que ella no mencionó.")
+    "No: la persona no lo dijo, o el dato agrega algo que ella no mencionó.",
+)
 SITE = dict(type="extract_text", instructions="Nombre o dirección del sitio web que la persona quiere abrir. Nulo si no lo dijo.")
 
 ROUTE = "Una persona maneja su computadora con la voz. ¿A dónde va lo que pide esta frase?"
@@ -48,7 +55,8 @@ BUILT_IN = dict(
     bajar="Solo desplazar la pantalla hacia abajo para ver más.",
     subir="Solo desplazar la pantalla hacia arriba.",
     atras="Volver a la página anterior del navegador, y nada más.",
-    enter="Pulsar la tecla Enter, y nada más.")
+    enter="Pulsar la tecla Enter, y nada más.",
+)
 # What the computer does by itself. Each platform offers the ones it can do (Platform.actions).
 SYSTEM = dict(
     cerrar_aviso="Cerrar la ventanita, el aviso o el cuadro de diálogo que está abierto ahora, sin aceptar nada.",
@@ -66,7 +74,8 @@ SYSTEM = dict(
     brillo_menos="Bajar el brillo de la pantalla.",
     musica_pausa="Pausar o reanudar la música o el video que suena. No sirve si pide que siga sonando.",
     musica_siguiente="Pasar a la canción siguiente.",
-    musica_anterior="Volver a la canción anterior.")
+    musica_anterior="Volver a la canción anterior.",
+)
 # What is done to a whole window, this one or another. Each desktop offers the ones it can do (Desktop.window_actions).
 WINDOW = dict(
     cerrar="Cerrar un programa entero, o su ventana. No sirve para una ventanita, un aviso, un menú o una pestaña que está dentro de él.",
@@ -78,7 +87,8 @@ WINDOW = dict(
     mover_izquierda="Mover una ventana de lugar: pasarla al lado izquierdo.",
     mover_derecha="Mover una ventana de lugar: pasarla al lado derecho.",
     flotar="Hacer que una ventana flote encima de las otras, o devolverla a su lugar.",
-    mandar="Mandar una ventana entera a otro espacio de trabajo del escritorio.")
+    mandar="Mandar una ventana entera a otro espacio de trabajo del escritorio.",
+)
 GO_TO_SPACE = "Ir a un espacio de trabajo que la persona dice por su número o por lo que tiene."
 TARGET = "La persona pide algo sobre una ventana entera de su computadora. ¿Sobre cuál?"
 THIS = "La ventana actual, o no dijo cuál."
@@ -87,8 +97,13 @@ SPACES = dict(siguiente="El siguiente, el de abajo, o uno nuevo.", anterior="El 
 PROGRAM = "Abrir un programa instalado en la computadora, dicho por su nombre o por lo que hace: «abre la calculadora», «ponme el editor de fotos»."
 
 
-def target(name): return f"La ventana de «{name}»."
-def space(number, names): return f"El espacio {number}" + (", el que tiene " + ", ".join(names) if names else ", que está vacío") + "."
-def window(name): return f"Pasar a la ventana de «{name}», que ya está abierta."
-def said_body(phrase, before, button, of="", screen=""):
-    return dict(model=M.JEV, state=dict(frase=phrase, pidio_antes=before or "nada", boton=button, de=of, pantalla=screen), questions=dict(dicho=SAID))
+def target(name):
+    return f"La ventana de «{name}»."
+
+
+def space(number, names):
+    return f"El espacio {number}" + (", el que tiene " + ", ".join(names) if names else ", que está vacío") + "."
+
+
+def window(name):
+    return f"Pasar a la ventana de «{name}», que ya está abierta."
