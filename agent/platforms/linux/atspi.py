@@ -1,6 +1,7 @@
 """Elements that Linux programs publish through AT-SPI."""
 
 import functools
+import threading
 import time
 
 import gi
@@ -16,7 +17,23 @@ _S, _WINDOW = Atspi.StateType, Atspi.CoordType.WINDOW
 _IN_PIXELS = ("chromium", "electron", "chrome")
 
 
+_turn = threading.RLock()
+
+
+def _alone(call):
+    """The library cannot be used by two threads at once: each one takes the answer of the other, and both wait 20 seconds."""
+
+    @functools.wraps(call)
+    def run(*a, **k):
+        with _turn:
+            return call(*a, **k)
+
+    return run
+
+
 def _safe(call):
+    call = _alone(call)
+
     @functools.wraps(call)
     def run(*a, **k):
         try:
@@ -71,6 +88,7 @@ class Element(Node):
     def count(self):
         return self.o.get_child_count()
 
+    @_alone
     def press(self):
         """What it does when it is clicked, without the mouse."""
         try:
@@ -78,6 +96,7 @@ class Element(Node):
         except GLib.Error:
             return False
 
+    @_alone
     def address(self):
         """Of a web page."""
         try:
@@ -98,6 +117,7 @@ class Element(Node):
     def parent(self):
         return (p := self.o.get_parent()) and Element(p)
 
+    @_alone
     def box(self):
         try:
             e = self.o.get_component_iface().get_extents(_WINDOW)
@@ -105,6 +125,7 @@ class Element(Node):
             return None
         return e.x, e.y, e.width, e.height
 
+    @_alone
     def at(self, x, y):
         try:
             o = self.o.get_component_iface().get_accessible_at_point(int(x), int(y), _WINDOW)
@@ -112,6 +133,7 @@ class Element(Node):
             return None
         return o and Element(o)
 
+    @_alone
     def reveal(self):
         try:
             self.o.get_component_iface().scroll_to(Atspi.ScrollType.ANYWHERE)
@@ -126,6 +148,7 @@ class Element(Node):
     def caret(self):
         return Atspi.Text.get_caret_offset(self.o)
 
+    @_alone
     def clickable(self):
         try:
             return Atspi.Action.get_n_actions(self.o) > 0 and Atspi.Action.get_action_name(self.o, 0) in ("click", "press", "jump")
@@ -267,12 +290,14 @@ class Popups(base.Popups):
         self._shown = []
         self._until = 0
 
+    @_alone
     def start(self, node):
         if self._pid is None:
             for event in self.EVENTS:
                 self._listener.register(event)
         self._pid, self._until = node.pid(), time.time() + self.WAIT
 
+    @_alone
     def stop(self):
         if self._pid is not None:
             for event in self.EVENTS:
@@ -291,6 +316,7 @@ class Popups(base.Popups):
         except (GLib.Error, Gone, TypeError):
             pass  # it closed, or it has no place on screen
 
+    @_alone
     def open(self):
         if self._pid is None:
             return []
@@ -304,7 +330,9 @@ class Popups(base.Popups):
 
 
 def programs():
-    return Element(Atspi.get_desktop(0)).children()
+    with _turn:
+        desktop = Atspi.get_desktop(0)
+    return Element(desktop).children()
 
 
 def _frame(program, node):
