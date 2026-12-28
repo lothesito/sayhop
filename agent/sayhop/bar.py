@@ -6,10 +6,13 @@ from .settings import TEST
 from .ui import Ui
 
 LISTENING = ("listen", "hear")
+OFFLINE = "stop", "Sin internet: no te oigo. Sigo intentando"
 SMALL = 60  # wide: bigger than the pointer alone, smaller than any words
 
 
 class Bar(Ui):
+    offline = False  # nobody can hear the person
+
     def __init__(self):
         super().__init__("piece")
         self.last = ("idle", "", 0)
@@ -33,7 +36,10 @@ class Bar(Ui):
             print(
                 f"[{state}] " + (f"({len(text)} letters)" if state == "answer" and not TEST else text), flush=True
             )  # an answer may be private: the log does not keep it
-        self.last = (state, text, sec if state in ("ok", "stop", "answer") else 0)
+        if state == "listen" and self.offline:
+            self.last = (*OFFLINE, 0)
+        else:
+            self.last = (state, text, sec if state in ("ok", "stop", "answer") else 0)
         self.again()
 
     def again(self):

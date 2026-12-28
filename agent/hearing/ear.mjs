@@ -6,7 +6,9 @@
 //          {abierto: true|false} {corta: true}                the microphone stays open, or closes; the order ends now
 //          {seguro: text}                                     it is clear what to do with these words: a shorter silence ends the order
 //   tells  listo, abierto, cerrado, error                     and `nivel`: how loud the voice is
+//          red                                                `hay`: whether the transcription can be reached
 //          empieza, oye, texto, final                         a voice starts; words that may change; the text until a pause; the whole order
+//                                                             (`por`: silencio, ruido or corte ended it; `ruido`: the noise of the room)
 import readline from 'node:readline';
 import { CLEAR, DOUBT, Ending, NOISE } from './ending.mjs';
 import { Hold } from './hold.mjs';

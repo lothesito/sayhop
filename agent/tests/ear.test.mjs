@@ -90,6 +90,20 @@ test('open: silence ends each order, sooner when it is clear', async (t) => {
   assert.deepEqual(names(await until('cerrado')), ['cerrado']);
 });
 
+test('open: typing does not hold the order', async (t) => {
+  const keys = Array(40)
+    .fill([
+      [40, true],
+      [160, false],
+    ])
+    .flat();
+  const { tell, until } = await listen(t, microphone([400, false], [600, true], ...keys), 'Abre Google.', 'Abre.', 'Abre.', 'Abre.');
+  tell({ abierto: true });
+  const final = (await until('final')).at(-1);
+  assert.deepEqual([final.texto, final.por, final.ruido < 500], ['Abre Google.', 'silencio', true]);
+  assert.ok(final.t - final.fin_voz < 1700, final.t - final.fin_voz);
+});
+
 test('open: a knock is not an order', async (t) => {
   const { tell, until } = await listen(t, microphone([400, false], [100, true]), 'Ah.');
   tell({ abierto: true });
@@ -119,12 +133,12 @@ function live(t) {
   const sockets = [];
   globalThis.WebSocket = class {
     static OPEN = 1;
-    readyState = 1;
+    readyState = sockets.slow ? 0 : 1;
     sent = [];
     constructor(url) {
       this.url = url;
       sockets.push(this);
-      setImmediate(() => (sockets.offline ? this.close() : this.says({ message_type: 'session_started' })));
+      if (!sockets.slow) setImmediate(() => (sockets.offline ? this.close() : this.says({ message_type: 'session_started' })));
     }
     close() {
       this.readyState = 3;
@@ -134,13 +148,15 @@ function live(t) {
       return this.onmessage({ data: JSON.stringify(message) });
     }
     send(data) {
+      if (!this.readyState) throw new Error('Sent before connected.');
       this.sent.push(JSON.parse(data));
     }
   };
   const told = [];
-  const words = new Words(new Ending(600, 1300, 900), (m) => told.push(m.e + ': ' + (m.texto ?? m.m)));
+  const tell = (m) => told.push(m.e + ': ' + (m.texto ?? m.hay ?? m.m));
+  const words = new Words(new Ending(600, 1300, 900), tell);
   const conf = { api: 'scribe', url: 'https://x.test/api/v1', modelo: 'm', idioma: 'es', llave: 'k' };
-  return { it: transcriber(conf, words, (m) => told.push(m.e + ': ' + m.m)), words, told, sockets };
+  return { it: transcriber(conf, words, tell), words, told, sockets };
 }
 
 test('live: words that may change, then the text', async (t) => {
@@ -154,6 +170,15 @@ test('live: words that may change, then the text', async (t) => {
   await sockets[0].says({ message_type: 'committed_transcript', text: ' Abre Google. ' });
   await sockets[0].says({ message_type: 'committed_transcript', text: 'nobody asked' });
   assert.deepEqual([told, it.waiting, sockets[0].sent[0].commit], [['oye: Abre', 'texto: Abre Google.'], 0, true]);
+});
+
+test('live: the same words again are not shown again', async (t) => {
+  const { it, words, told, sockets } = live(t);
+  await it.connect();
+  words.voiced = true;
+  for (const text of ['Busca en', 'Busca en Google', 'Busca en Google', 'Busca en Google. Google.', 'Busca en Google recetas'])
+    await sockets[0].says({ message_type: 'partial_transcript', text });
+  assert.deepEqual(told, ['oye: Busca en', 'oye: Busca en Google', 'oye: Busca en Google recetas']);
 });
 
 test('live: a late goodbye of the old connection does not close the new one', async (t) => {
@@ -210,9 +235,71 @@ test('live: without a network it tries less and less often, and at once when som
     t.mock.timers.tick(1000);
     await it.rest();
   }
-  assert.ok(sockets.length > 5 && sockets.length < 15, sockets.length);
+  assert.ok(sockets.length > 25 && sockets.length < 40, sockets.length); // the first seconds, and then each 10
   sockets.offline = false;
   const tries = sockets.length;
   await it.connect();
   assert.deepEqual([sockets.length, it.open], [tries + 1, true]);
+});
+
+test('live: what is said while it still connects does not break the ear', (t) => {
+  const { it, sockets } = live(t);
+  sockets.slow = true;
+  it.connect();
+  it.send(Buffer.alloc(960), true);
+  assert.deepEqual([sockets.length, sockets[0].sent], [1, []]);
+});
+
+test('live: it says once that there is no network, and once that it is back', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e6 });
+  const { it, sockets, told } = live(t);
+  await it.connect();
+  assert.deepEqual(told, []);
+  sockets.offline = true;
+  sockets[0].close();
+  await it.connect();
+  await it.connect();
+  sockets.offline = false;
+  await it.connect();
+  assert.deepEqual(told, ['red: false', 'red: true']);
+});
+
+test('live: a network that dies while somebody talks is noticed', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e6 });
+  const real = globalThis.fetch;
+  t.after(() => (globalThis.fetch = real));
+  let asked = 0;
+  let there = true;
+  globalThis.fetch = async () => (asked++, there ? {} : Promise.reject(new Error('no network')));
+  const { it, words, sockets, told } = live(t);
+  const talk = async (seconds) => {
+    for (let n = 0; n < seconds * 50; n++) {
+      t.mock.timers.tick(20);
+      it.send(Buffer.alloc(960), false);
+    }
+    await new Promise(setImmediate);
+  };
+  await it.connect();
+  await talk(5);
+  assert.equal(asked, 0); // nobody talked
+  words.voiced = true;
+  await talk(2);
+  await sockets[0].says({ message_type: 'partial_transcript', text: 'Abre' });
+  await talk(2);
+  assert.equal(asked, 0); // the words arrive
+  await talk(2);
+  assert.deepEqual([asked, told, it.open], [1, ['oye: Abre'], true]); // a noise without words
+  there = false;
+  await talk(4);
+  assert.deepEqual([told.at(-1), it.open], ['red: false', false]);
+});
+
+test('live: a pause that nobody answers means a dead connection', async (t) => {
+  const { it, sockets, told } = live(t);
+  await it.connect();
+  it.send(Buffer.alloc(960), true);
+  await it.settle(40);
+  assert.deepEqual([told, it.open], [['error: la transcripción no respondió'], false]);
+  await it.connect();
+  assert.equal(sockets.length, 2);
 });

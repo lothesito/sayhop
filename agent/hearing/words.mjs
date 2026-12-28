@@ -29,14 +29,16 @@ export class Words {
 
   /** What it understands so far. It is only to be shown: it may change, and with very little sound it guesses («Sí.», «Ah.»). */
   guess(text) {
-    if (!this.voiced || this.over || !this.ending.hear(text)) return;
-    if (/\p{L}{4}/u.test(text)) this.tell({ e: 'oye', texto: joined([...this.parts, text.trim()]) });
+    if (!this.voiced || this.over) return;
+    const isNew = this.ending.follow(text);
+    if (this.ending.hear(text) && isNew && /\p{L}{4}/u.test(text)) this.tell({ e: 'oye', texto: joined([...this.parts, text.trim()]) });
   }
 
   /** The text of what was said until a pause. */
   add(text) {
     this.voiced = false;
     if (this.over) return;
+    if (this.ending.news !== null) this.ending.follow(text, true);
     const isNew = Boolean(text) && this.ending.hear(text);
     if (isNew) this.parts.push(text);
     if (isNew || !this.ending.clear) this.tell({ e: 'texto', texto: this.text });

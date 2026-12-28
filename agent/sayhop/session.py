@@ -45,8 +45,8 @@ class Session:
         )
         self.steps = Steps(self)
         self.ahead = Ahead(self._read, self._think)
-        self.ear = Ear(bar.level, choices.microphone)
         self.busy = self.asking = self.halted = False
+        self.ear = Ear(bar.level, choices.microphone, self.network)
         self.ended = self.warmed = 0
         self.spoken = ""  # the words of the person, while a model writes the steps
         self.why = ""  # why the window in front cannot be used
@@ -76,6 +76,12 @@ class Session:
     def microphone(self, on):
         self.bar.mic = on
         self.ear.set(on)
+        if not self.busy:
+            self.bar.rest()
+
+    def network(self, there):
+        self.bar.offline = not there
+        print("network:", "back" if there else "lost", flush=True)
         if not self.busy:
             self.bar.rest()
 
@@ -199,7 +205,7 @@ class Session:
             self.ahead.go()
         heard = self._listen()
         if not heard.text:
-            return self.bar("stop", "No te oí. Intenta otra vez") if by_key else self.bar.rest()
+            return self.bar("stop", "No te oí. Intenta otra vez") if (by_key or self.unheard) and not self.bar.offline else self.bar.rest()
         self.busy = True
         self.bar("work", heard.text)
         if is_stop(heard.text):
@@ -221,16 +227,17 @@ class Session:
 
     def _listen(self):
         """Shows the words as they are said, until the order ends. Everything else is worked out meanwhile."""
-        began = None
+        began, self.unheard = None, False
         while True:
             m = self.ear.next()
             event, words = m["e"], m.get("texto")
             if event == "empieza":
                 began = m["t"]
             elif event == "error":
+                self.unheard = True
                 print("hearing:", m["m"], flush=True)
             elif event == "final":
-                return Heard(words.strip(), m["fin_voz"], m["t"])
+                return Heard(words.strip(), m["fin_voz"], m["t"], m.get("por", ""), m.get("ruido", 0))
             elif words:
                 self.bar("hear", words)
                 self.shown = self.shown or began and round(time.time() * 1000 - began)
@@ -247,7 +254,9 @@ class Session:
                         reading=self.reading,
                         voice_to_text=round(heard.ready - heard.ended),
                         voice_to_route=round(time.time() * 1000 - heard.ended),
-                    )
+                    ),
+                    ended_by=heard.why,
+                    noise=heard.noise,
                 )
             ),
             flush=True,

@@ -19,13 +19,15 @@ class Heard(NamedTuple):
     text: str
     ended: float  # the voice
     ready: float  # the text
+    why: str = ""  # what ended it: silencio, ruido or corte (hearing/ending.mjs)
+    noise: int = 0  # of the room: the peak of a quiet moment
 
 
 class Ear:
-    def __init__(self, level, microphone):
-        """`level(volume)` moves the piece with the voice."""
+    def __init__(self, level, microphone, network=lambda there: None):
+        """`level(volume)` moves the piece with the voice; `network(there)` says when the transcription cannot be reached, and when it is back."""
         settings = providers.hearing()
-        self.level = level
+        self.level, self.network = level, network
         self.live = settings["api"] == "scribe"  # the words arrive while they are said, not only at each pause
         self.open = False
         self.heard = time.time()
@@ -44,9 +46,12 @@ class Ear:
 
     def _wait(self):
         """Until it is connected to the transcription: what is said before that would be lost."""
-        line = self.process.stdout.readline()
-        if not line or json.loads(line)["e"] != "listo":
-            raise ConnectionError("the transcription did not start " + line.strip()[:120])
+        for line in self.process.stdout:
+            if (m := json.loads(line))["e"] == "listo":
+                return
+            if m["e"] == "red":
+                self.network(m["hay"])
+        raise ConnectionError("the ear did not start")
 
     def tell(self, **m):
         with self._turn:
@@ -78,6 +83,8 @@ class Ear:
             event = m["e"]
             if event == "nivel":
                 self.level(m["v"])
+            elif event == "red":
+                self.network(m["hay"])
             elif event == "error" and m["m"].startswith("no pude abrir"):
                 print("hearing:", m["m"], flush=True)
             elif event not in ("listo", "abierto", "cerrado") and not m.get("cancelado"):  # a short tap of the key is not an order

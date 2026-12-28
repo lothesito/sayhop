@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import queue
 import tempfile
 import threading
 import time
@@ -77,6 +78,47 @@ class Hearing(unittest.TestCase):
 
     def test_it_says_when_it_could_not_connect(self):
         self.assertRaises(ConnectionError, self.ear, io.StringIO(""))
+
+
+class NoNetwork(unittest.TestCase):
+    """The person has to know that nobody hears them."""
+
+    def setUp(self):
+        self.told = []
+        self.bar = bar = Bar.__new__(Bar)
+        bar.last, bar.mic, bar.covered, bar.window, bar.offline = ("idle", "", 0), False, False, None, False
+        bar.send = lambda words: self.told.append((words["state"], words["text"]))
+        self.session = Session.__new__(Session)
+        self.session.bar, self.session.busy = bar, False
+        self.session.ear = SimpleNamespace(set=lambda on: None)
+
+    def test_it_says_so_while_the_microphone_is_open(self):
+        self.session.microphone(True)
+        self.session.network(False)
+        self.assertEqual(self.told[-1], ("stop", "Sin internet: no te oigo. Sigo intentando"))
+        self.bar("listen")
+        self.assertEqual(self.told[-1][0], "stop", "a noise does not hide it")
+        self.session.network(True)
+        self.assertEqual(self.told[-1], ("listen", ""))
+
+    def test_with_the_microphone_closed_it_is_quiet(self):
+        self.session.network(False)
+        self.assertEqual(self.told[-1], ("idle", ""))
+        self.session.microphone(True)
+        self.assertEqual(self.told[-1][0], "stop")
+
+    def test_it_does_not_cover_what_it_is_doing(self):
+        self.session.busy = True
+        self.session.network(False)
+        self.assertEqual(self.told, [])
+
+    def test_the_ear_tells_it(self):
+        ear, heard = Ear.__new__(Ear), []
+        ear._said, ear.network = queue.Queue(), heard.append
+        ear.process = SimpleNamespace(stdout=['{"e": "red", "hay": false}', '{"e": "red", "hay": true}'])
+        ear._read(lambda words: None, lambda what: None)
+        self.assertEqual(heard, [False, True])
+        self.assertEqual(ear._said.get()["e"], "final", "only that it ended")
 
 
 class Clear(unittest.TestCase):
