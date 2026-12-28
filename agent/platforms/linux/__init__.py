@@ -105,6 +105,9 @@ class LinuxPlatform(Platform):
             subprocess.run(["busctl", "--user", "set-property", *switch, "b", "true" if on else "false"], capture_output=True)
         return subprocess.run(["busctl", "--user", "get-property", *switch], capture_output=True, text=True).stdout.strip() == "b true"
 
+    def players(self):
+        return system.players()
+
     def actions(self):
         return {**(self.desktop.workspace_actions() if self.desktop else {}), **system.actions()}
 

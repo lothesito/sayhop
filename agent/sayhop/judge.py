@@ -5,8 +5,9 @@ from engine import models
 
 from . import questions as Q
 from .settings import SAID
+from .site import spoken
 
-OPENS, REPLACES = 0.5, 0.7  # how sure it has to be
+OPENS, REPLACES, WHOLE = 0.5, 0.7, 0.5  # how sure it has to be
 
 
 class Judge:
@@ -42,6 +43,10 @@ class Judge:
 
     def replaces(self, phrase):
         return self._sure("reemplaza", Q.REPLACE, frase=phrase) >= REPLACES
+
+    def whole(self, phrase, url):
+        """Does opening that address do everything that the person asked for?"""
+        return self._sure("todo", Q.WHOLE, frase=phrase, hecho="se abrió " + spoken(url)) >= WHOLE
 
     def told(self, phrase, fact):
         return self._sure("dijo", Q.TOLD, frase=phrase, dato=fact) >= SAID

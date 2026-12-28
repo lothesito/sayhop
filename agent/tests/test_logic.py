@@ -16,7 +16,7 @@ from engine import hands as engine_hands
 from engine.order import Order, Step
 from platforms import here
 from platforms.base import Desktop, Output, Program, Space, Window
-from sayhop import arrange, choices, director
+from sayhop import arrange, choices, director, site
 from sayhop.ahead import Ahead
 from sayhop.bar import Bar
 from sayhop.choices import Choices
@@ -24,8 +24,9 @@ from sayhop.ear import Ear, Heard
 from sayhop.hands import Hands
 from sayhop.panel import Panel
 from sayhop.report import report
-from sayhop.routes import Routes, Thought, Way, address, is_program, is_window, opens_something
+from sayhop.routes import Routes, Thought, Way, is_program, is_window, opens_something
 from sayhop.session import Session
+from sayhop.site import address
 from sayhop.steps import Steps
 
 
@@ -118,7 +119,7 @@ class SameQuestion(unittest.TestCase):
             asked = []
             got = []
             r.route = lambda phrase: asked.append(phrase) or Way("web", 1)
-            r.judge = mock.Mock()
+            r.judge, r.site = mock.Mock(), lambda phrase: "https://x.com"
             meet = threading.Barrier(6)
             with mock.patch("sayhop.routes.threading.Thread", Slow):
                 T = [threading.Thread(target=lambda: (meet.wait(), got.append(r.answer("abre x").to))) for _ in range(6)]
@@ -134,6 +135,7 @@ class WhileTalking(unittest.TestCase):
         self.asked, self.go = [], threading.Event()
         r = self.routes = Routes.__new__(Routes)
         r.lock, r.later, r.latest, r.judge = threading.Lock(), {}, None, mock.Mock()
+        r.site = lambda phrase: "https://x.com"
         r.route = lambda phrase: (self.asked.append(phrase), self.go.wait(5)) and Way("web", 1)
         self.addCleanup(self.go.set)
 
@@ -167,12 +169,12 @@ class EarlySite(unittest.TestCase):
     def test_neither_question_waits_for_the_other(self):
         both = threading.Barrier(2, timeout=2)
         ask = lambda answer: lambda phrase: both.wait() is not None and answer
-        t = Thought("abre Google", ask(Way("web", 0.9)), ask("Google"))
+        t = Thought("abre Google", ask(Way("web", 0.9)), ask("Google"), mock.Mock())
         self.assertEqual((t.way(3).to, t.site(3)), ("web", "Google"))
 
     def test_knowing_the_way_does_not_wait_for_the_website(self):
         go = threading.Event()
-        t = Thought("abre Google", lambda f: Way("web", 0.9), lambda f: go.wait(5) and "Google")
+        t = Thought("abre Google", lambda f: Way("web", 0.9), lambda f: go.wait(5) and "Google", mock.Mock())
         began = time.time()
         self.assertEqual(t.way(1).to, "web")
         self.assertLess(time.time() - began, 0.5)
@@ -181,9 +183,136 @@ class EarlySite(unittest.TestCase):
 
     def test_a_failure_leaves_nobody_waiting(self):
         broken = mock.Mock(side_effect=OSError("no network"))
-        t = Thought("abre x", broken, broken)
+        t = Thought("abre x", broken, broken, broken)
         self.assertEqual(t.way(1), Way())
         self.assertIsNone(t.site(1))
+
+
+class NothingLeft(unittest.TestCase):
+    """«busca en Google cómo hacer pan»: the address already carries the search, so opening it is all there is to do."""
+
+    def way(self, way, whole):
+        self.asked = mock.Mock(return_value=whole)
+        return Thought("x", lambda phrase: way, lambda phrase: "https://a.com/?q=pan", self.asked).way(1)
+
+    def test_opening_the_address_was_everything(self):
+        self.assertEqual(self.way(Way("web", 0.9, 0.9, 0, 0.9), True), Way("web", 0.9))
+        self.asked.assert_called_once_with("x", "https://a.com/?q=pan")
+
+    def test_something_is_left(self):
+        way = Way("web", 0.9, 0.9)
+        self.assertEqual(self.way(way, False), way)
+
+    def test_a_phrase_that_seemed_to_need_two_programs(self):
+        self.assertEqual(self.way(Way("web", 0.9, 0, 0.6), True), Way("web", 0.9))
+
+    def test_only_an_address_is_asked_about(self):
+        way = Way("p1", 0.9, 0.9)
+        self.assertEqual(self.way(way, True), way)
+        self.asked.assert_not_called()
+
+
+class Votes(unittest.TestCase):
+    """What Jev answers, and where the order ends up."""
+
+    def setUp(self):
+        r = self.routes = Routes.__new__(Routes)
+        r.programs = [Program("Firefox", "", "firefox", None), Program("Spotify", "", "spotify", None)]
+        r.known = {p.app: p for p in r.programs}
+        r.arrange = SimpleNamespace(does={}, routes=dict, questions=lambda *a: {})
+        r.actions = {}
+        self.open = [
+            Window(1, "chat", "Chat", "", 3, (9, 9)),
+            Window(2, "spotify", "Spotify", "", 2, (9, 9)),
+            Window(3, "own", "Mine", "", 1, (9, 9)),
+        ]
+        r.desktop = SimpleNamespace(windows=lambda: self.open, focused=lambda: self.open[0], opener=lambda w: None)
+        patch = mock.patch.object(here, "players", dict)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def route(self, route, *which):
+        """`which`: what Jev says each time that it is asked for the program."""
+        which = iter(which)
+        route = {route: 0.9} if isinstance(route, str) else route
+        self.asked = []
+
+        def ask(questions, **state):
+            self.asked.append(questions)
+            self.state = state
+            named = lambda: (lambda votes: dict(choice=max(votes, key=votes.get), probabilities=votes))(next(which, dict(ninguno=1)))
+            other = lambda k: dict(choice=max(route, key=route.get), probabilities=route) if k == "ruta" else dict(noul=0)
+            return {k: named() if k.startswith("cual") else other(k) for k in questions}
+
+        self.routes.judge = SimpleNamespace(ask=ask)
+        return self.routes.route("abre x")
+
+    def test_a_program_and_its_window_are_one_choice(self):
+        self.assertEqual(self.route("programa", dict(p1=0.95, ninguno=0.05)), Way("p1", 0.9))
+        self.assertNotIn("v2", self.asked[0]["ruta"]["criteria"])
+        self.assertNotIn("v2", self.asked[0]["cual0"]["criteria"])
+
+    def test_a_window_of_no_known_program_can_be_named(self):
+        self.assertIn("v3", self.asked_for("programa"))
+        self.assertEqual(self.route("programa", dict(v3=0.95, ninguno=0.05)).to, "v3")
+
+    def asked_for(self, route):
+        self.route(route)
+        return self.asked[0]["cual0"]["criteria"]
+
+    def test_what_is_not_installed_is_a_website_and_never_another_window(self):
+        self.assertEqual(self.route("programa", dict(ninguno=0.97, p0=0.03)), Way("web", 0.9))
+
+    def test_a_doubt_is_asked_again_only_with_the_candidates(self):
+        self.assertEqual(self.route("programa", dict(ninguno=0.5, p1=0.3, p0=0.2), dict(p1=0.8, ninguno=0.2)).to, "p1")
+        self.assertEqual(set(self.asked[1]["cual"]["criteria"]), {"p0", "p1", "ninguno"})
+
+    def test_a_program_or_a_website_is_something_to_open_anyway(self):
+        doubt = dict(web=0.4, programa=0.35, aqui=0.25)
+        self.assertEqual(self.route(doubt, dict(p1=0.95, ninguno=0.05)), Way("p1", 0.75))
+        self.assertEqual(self.route(doubt, dict(ninguno=1)), Way("web", 0.75))
+
+    def test_a_clear_website_is_never_a_program(self):
+        self.assertEqual(self.route(dict(web=0.8, programa=0.1), dict(p0=0.95)).to, "web")
+
+    def test_jev_knows_what_is_installed_when_it_chooses_between_a_program_and_a_website(self):
+        self.route("programa", dict(p1=0.95))
+        self.assertEqual(self.state["programas"], "Firefox, Spotify")
+
+    def test_talk_that_is_not_an_order_stays_here(self):
+        self.assertEqual(self.route("nada").to, "aqui")
+
+
+class Music(unittest.TestCase):
+    """«pon algo en Spotify»: a program that can play does it by itself, without its window."""
+
+    def test_each_player_is_a_place_to_go(self):
+        play = mock.Mock(return_value="Listo")
+        r = Routes.__new__(Routes)
+        r.arrange, r.actions = SimpleNamespace(handles=lambda route: False), {}
+        with mock.patch.object(here, "players", lambda: {"spotify": play}):
+            self.assertEqual(r.go(Way("suena_spotify", 1), "pon algo en Spotify", None, None, None), "Listo")
+            self.assertFalse(r.go(Way("suena_vlc", 1), "x", None, None, None))
+        play.assert_called_once()
+
+
+class NoWindow(unittest.TestCase):
+    """With nothing in front, an order can only be for another place."""
+
+    def leaves(self, focused, *way):
+        s = Session.__new__(Session)
+        s.desktop = SimpleNamespace(focused=lambda: focused)
+        s.routes = SimpleNamespace(arrange=SimpleNamespace(lacks=lambda *a: False), actions={})
+        s.ahead, s.worker = mock.Mock(), mock.Mock(page=mock.Mock(tree=None))
+        return s._leaves(Way(*way))
+
+    def test_the_best_guess_is_opened(self):
+        self.assertTrue(self.leaves(None, "p1", 0.4))
+        self.assertFalse(self.leaves(object(), "p1", 0.4))
+
+    def test_a_guess_never_does_anything_else(self):
+        self.assertFalse(self.leaves(None, "cerrar", 0.4))
+        self.assertFalse(self.leaves(None, "aqui", 0.9))
 
 
 class FullScreen(unittest.TestCase):
@@ -628,6 +757,37 @@ class Director(unittest.TestCase):
     def test_anything_else_is_not_an_answer(self):
         for text in ("", "paso:", "Claro, abro la calculadora"):
             self.assertIsNone(director.read(text))
+
+
+class Written(unittest.TestCase):
+    """The address that a model writes. It is opened as it comes, so nothing but a page may get through."""
+
+    def test_an_address_with_its_search(self):
+        self.assertEqual(
+            site.clean("`https://www.google.com/search?q=cómo+hacer pan`"), "https://www.google.com/search?q=c%C3%B3mo+hacer%20pan"
+        )
+        self.assertEqual(site.clean("https://youtube.com"), "https://youtube.com")
+
+    def test_anything_else_is_nothing(self):
+        for bad in (
+            "",
+            "youtube",
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "https://localhost/x",
+            "https://a.com\nhttps://b.com",
+            'https://a.com/"x',
+            "https://yo@a.com",
+        ):
+            self.assertIsNone(site.clean(bad), bad)
+
+    def test_without_the_model_the_name_is_enough(self):
+        r = Routes.__new__(Routes)
+        r.judge = mock.Mock(site=lambda phrase: "youtube punto com")
+        with mock.patch.object(site, "write", return_value=None):
+            self.assertEqual(r.site("abre youtube punto com"), "https://youtube.com")
+            r.judge.site = lambda phrase: ""
+            self.assertFalse(r.site("abre"))
 
 
 class Address(unittest.TestCase):

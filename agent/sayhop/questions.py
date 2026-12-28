@@ -42,16 +42,23 @@ TOLD = _yes_no(
     "Sí: lo dijo en esta frase o al responder la pregunta del agente, aunque el dato esté redactado de otra forma o complete la dirección de un sitio conocido.",
     "No: la persona no lo dijo, o el dato agrega algo que ella no mencionó.",
 )
+WHOLE = _yes_no(
+    "Una persona maneja su computadora con la voz. La computadora ya abrió en el navegador la dirección que está en «hecho», y la persona ve esa página. ¿Con eso quedó hecho todo lo que pide la frase?",
+    "Sí: pedía ir a ese sitio, buscar eso o ver esos resultados, y nada más.",
+    "No: falta algo, como elegir, abrir o reproducir un resultado, escribir, comprar, hacer algo en un programa, o que la computadora le diga con palabras lo que encontró.",
+)
 SITE = dict(type="extract_text", instructions="Nombre o dirección del sitio web que la persona quiere abrir. Nulo si no lo dijo.")
 
-ROUTE = "Una persona maneja su computadora con la voz. ¿A dónde va lo que pide esta frase?"
-WHICH = "La persona pide abrir un programa. ¿Cuál de estos es?"
+HEARD = " La frase viene de un transcriptor que se equivoca y escribe los nombres como le suenan."
+ROUTE = f"Una persona maneja su computadora con la voz.{HEARD} Si comenta algo que ya pasó y después pide otra cosa, vale lo que pide. ¿A dónde va lo que pide esta frase?"
+WHICH = f"La persona necesita un programa de su computadora.{HEARD} ¿Cuál de estos? Si lo nombra, el que suena igual o parecido en voz alta. Si no lo nombra, el que sirve para lo que pide: para una carpeta, el de archivos."
 WHICH_FINAL = WHICH + " Si varios sirven, el más común y sencillo."
-NONE = "Ninguno de estos es el que pide."
+NONE = "Ninguno: nombra otro que no está en esta lista, o lo que pide es un sitio web."
 
-HERE = "Hacer algo dentro de la ventana actual: tocar, abrir, escribir, elegir, marcar o buscar algo que hay en ella. También si la frase no es un pedido, pide NO hacer algo, está cortada o hay dudas."
+HERE = "Hacer algo dentro de la ventana actual: tocar, abrir, escribir, elegir, marcar o buscar algo que hay en ella."
+NOTHING = "Nada: la frase no es un pedido para la computadora, o pide NO hacer algo."
 BUILT_IN = dict(
-    web="Abrir un sitio web nuevo por su nombre o dirección, por ejemplo «ve a youtube» o «abre la página de El Comercio».",
+    web="Abrir un sitio web, o buscar algo en internet y ver los resultados, aunque diga con qué navegador: «ve a youtube», «abre la página de El Comercio», «busca en Google cómo hacer pan». No sirve para buscar algo de la persona: una carpeta, un archivo, un correo, un chat, o algo que está en la ventana actual.",
     bajar="Solo desplazar la pantalla hacia abajo para ver más.",
     subir="Solo desplazar la pantalla hacia arriba.",
     atras="Volver a la página anterior del navegador, y nada más.",
@@ -94,7 +101,7 @@ TARGET = "La persona pide algo sobre una ventana entera de su computadora. ¿Sob
 THIS = "La ventana actual, o no dijo cuál."
 SPACE = "La persona nombra un espacio de trabajo de su computadora. ¿Cuál es?"
 SPACES = dict(siguiente="El siguiente, el de abajo, o uno nuevo.", anterior="El anterior, el de arriba.", ninguno="No nombra ninguno.")
-PROGRAM = "Abrir un programa instalado en la computadora, dicho por su nombre o por lo que hace: «abre la calculadora», «ponme el editor de fotos»."
+PROGRAM = "Abrir uno de los programas instalados, o pasar a él si ya está abierto, aunque su nombre esté escrito como suena y aunque después haya algo más que hacer en él. También si no lo nombra pero lo que pide está en uno de ellos, como una carpeta, un documento o la papelera: «abre la calculadora», «ponme el editor de fotos», «Spotify», «escríbele a Ana en el chat»."
 
 
 def target(name):
@@ -103,6 +110,10 @@ def target(name):
 
 def space(number, names):
     return f"El espacio {number}" + (", el que tiene " + ", ".join(names) if names else ", que está vacío") + "."
+
+
+def player(name):
+    return f"Poner música en «{name}» sin decir cuál, o reanudar la que estaba: «pon algo», «dale play». No sirve si nombra una canción, un artista o una lista."
 
 
 def window(name):

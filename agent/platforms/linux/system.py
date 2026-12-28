@@ -72,6 +72,25 @@ def actions():
     return {name: do for tool, group in tools.items() if shutil.which(tool) for name, do in group.items()}
 
 
+def players():
+    if not shutil.which("playerctl"):
+        return {}
+    found = {}
+    for id in _run("playerctl", "-l").stdout.split():  # «firefox.instance_1_52» is one of the windows of firefox
+        found.setdefault(id.split(".")[0], functools.partial(_play, id))
+    return found
+
+
+def _play(id):
+    """Some answer that they will play and stay silent: only what plays counts."""
+    _run("playerctl", "-p", id, "play")
+    for _ in range(10):
+        if _run("playerctl", "-p", id, "status").stdout.strip() == "Playing":
+            return "Listo"
+        time.sleep(0.1)
+    return None
+
+
 def programs():
     import gi
 

@@ -9,8 +9,9 @@ from platforms import here
 
 from . import director, memory, web
 from .report import NOT_AN_ORDER, steps
-from .routes import address, opens_something
+from .routes import opens_something
 from .settings import MANY, SETTLE, STEPS
+from .site import address
 
 LOADING = 1.2  # seconds more for a window that is still empty
 STOPPED = "stop", "Me detuve"

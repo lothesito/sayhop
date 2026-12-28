@@ -1,19 +1,21 @@
 """Orders that are not about an element of the window: where they go, and how they are carried out."""
 
-import re
 import threading
 import time
-from dataclasses import dataclass, field
-from urllib.parse import quote
+from dataclasses import dataclass, field, replace
 
 from engine.privacy import is_private
 from engine.words import bare
 from platforms import here
 
 from . import questions as Q
+from . import site
 from .arrange import Arrange
 from .settings import MANY, SURE
 
+WAIT = 4  # seconds for an answer
+PLAYS = "suena_"  # and the name of the program that plays
+CLEAR = 0.9  # which program it is, without a second question
 GROUP = 90  # Jev takes a limited number of options per question, so the programs go in groups
 
 
@@ -29,17 +31,6 @@ class Way:
     about: dict = field(default_factory=dict)  # which window and which workspace: (choice, certainty)
 
 
-def address(site):
-    """«youtube» is a search; «youtube punto com» is an address."""
-    site = site.strip()
-    u = re.sub(r"^https?://", "", site.lower()).replace(" punto ", ".").replace(" ", "") if "." in site or " punto " in site.lower() else ""
-    return (
-        ("http://" if site.lower().startswith("http://") else "https://") + u
-        if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(/[^\s\"'<>]*)?", u)
-        else "https://www.google.com/search?q=" + quote(site)
-    )
-
-
 def is_window(route):
     return route[0] == "v" and route[1:].isdigit()
 
@@ -52,12 +43,21 @@ def opens_something(route):
     return route == "web" or is_window(route) or is_program(route)
 
 
-class Thought:
-    """What is worked out about a phrase in the background: where it goes and, in case it is a website, which one. Both at once: the second costs almost nothing, and asking it later would be one more wait."""
+def asks_more(way):
+    return way.to == "web" and max(way.more, way.many, way.know) >= MANY
 
-    def __init__(self, phrase, route, site):
+
+class Thought:
+    """What is worked out about a phrase in the background: where it goes and, in case it is a website, its address. Both at once: the second costs almost nothing, and asking it later would be one more wait."""
+
+    def __init__(self, phrase, route, site, whole):
         self._way = self._ask(route, phrase)
         self._site = self._ask(site, phrase)
+        self._whole = self._ask(lambda phrase: self._is_whole(phrase, whole), phrase)
+
+    def _is_whole(self, phrase, whole):
+        way = self._answer(self._way, WAIT)
+        return bool(way and asks_more(way) and (url := self.site()) and whole(phrase, url))
 
     def _ask(self, what, phrase):
         box = []
@@ -82,9 +82,11 @@ class Thought:
         return self._way[0].is_alive()
 
     def way(self, wait):
-        return self._answer(self._way, wait) or Way()
+        """An address may already carry everything that was asked: then nothing is left to do after opening it."""
+        way = self._answer(self._way, wait) or Way()
+        return replace(way, more=0, many=0, know=0) if asks_more(way) and self._answer(self._whole, wait) else way
 
-    def site(self, wait=4):
+    def site(self, wait=WAIT):
         return self._answer(self._site, wait)
 
 
@@ -111,6 +113,14 @@ class Routes:
         p = self.known.get(w.app.lower())
         return w.name if not p else f"{p.name} ({p.about[:60]})" if p.about else p.name
 
+    def _names(self):
+        """What can be opened by its name. A program brings its window when it is already open, so a window only goes by itself when no program owns it."""
+        alone = {w.app: w for w in self.desktop.windows() if w.app and not any(p.owns(w) for p in self.programs)}
+        return [
+            *((f"p{i}", p.name) for i, p in enumerate(self.programs)),
+            *((f"v{w.id}", Q.window(self.called(w))) for w in alone.values()),
+        ]
+
     # --- where does it go
     def options(self):
         """The question of the route and the ones about it."""
@@ -125,10 +135,11 @@ class Routes:
         others = list(others.values())
         options = {
             "aqui": Q.HERE,
+            "nada": Q.NOTHING,
             **Q.BUILT_IN,
             **offered,
+            **{PLAYS + name: Q.player(name) for name in here.players()},
             **self.arrange.routes(),
-            **{f"v{w.id}": Q.window(self.called(w)) for w in others},
             "programa": Q.PROGRAM,
         }
         return now, dict(
@@ -144,7 +155,7 @@ class Routes:
         key = bare(phrase)
         with self.lock:
             if key not in self.later:
-                self.later[key] = self.latest = Thought(phrase, self.route, self.judge.site)
+                self.later[key] = self.latest = Thought(phrase, self.route, self.site, self.judge.whole)
             return self.later[key]
 
     def early(self, phrase):
@@ -152,8 +163,12 @@ class Routes:
         if not (self.latest and self.latest.thinking):
             self.think(phrase)
 
-    def answer(self, phrase, wait=4):
+    def answer(self, phrase, wait=WAIT):
         return self.think(phrase).way(wait)
+
+    def site(self, phrase):
+        """The address to open, if the phrase asks for one."""
+        return site.write(phrase, self.judge.ledger.paid) or (name := self.judge.site(phrase)) and site.address(name)
 
     def reset(self):
         self.later = {}
@@ -171,18 +186,25 @@ class Routes:
         """Any failure means «this window»."""
         try:
             now, asked = self.options()
-            names = [p.name for p in self.programs]
+            names = self._names()
             for g in range(0, len(names), GROUP):
-                asked[f"cual{g}"] = dict(
-                    type="choice",
-                    instructions=Q.WHICH,
-                    criteria={**{f"p{i}": n for i, n in enumerate(names[g : g + GROUP], g)}, "ninguno": Q.NONE},
-                )
-            answers = self.judge.ask(asked, frase=phrase, ventana_actual=self.called(now) if now and now.app else "ninguna")
+                asked[f"cual{g}"] = dict(type="choice", instructions=Q.WHICH, criteria={**dict(names[g : g + GROUP]), "ninguno": Q.NONE})
+            answers = self.judge.ask(
+                asked,
+                frase=phrase,
+                ventana_actual=self.called(now) if now and now.app else "ninguna",
+                programas=", ".join(p.name for p in self.programs),
+            )
             route = answers["ruta"]["choice"]
-            sure = answers["ruta"]["probabilities"].get(route, 0)
-            if route == "programa":
-                route, sure = self._program(phrase, answers, sure)
+            votes = answers["ruta"]["probabilities"]
+            sure = votes.get(route, 0)
+            if route == "nada":
+                route = "aqui"
+            named = 1
+            if route in ("web", "programa"):  # there is something to open either way, so the two do not compete
+                if sure < SURE or route == "programa":
+                    route, named = self._program(phrase, answers)
+                sure = named * (votes.get("web", 0) + votes.get("programa", 0))
             about = {
                 k: (answers[k]["choice"], answers[k]["probabilities"].get(answers[k]["choice"], 0))
                 for k in ("sobre", "espacio")
@@ -191,40 +213,37 @@ class Routes:
             if (
                 route in self.arrange.does and route != "cerrar"
             ):  # «maximize» and «full screen» share the votes, and so does going to that same window
-                p = answers["ruta"]["probabilities"]
-                sure = sum(p.get(k, 0) for k in {*self.arrange.does, about["sobre"][0]} - {"cerrar"})
+                sure = sum(votes.get(k, 0) for k in {*self.arrange.does, about["sobre"][0]} - {"cerrar"})
             return Way(route, sure, answers["mas"]["noul"], answers["varios"]["noul"], answers["saber"]["noul"], about)
         except Exception as x:
             print("route:", type(x).__name__, str(x)[:120], flush=True)
             return Way()
 
-    def _program(self, phrase, answers, sure):
-        groups = [a for k, a in answers.items() if k.startswith("cual")]
-        found = [(a["probabilities"].get(a["choice"], 0), a["choice"]) for a in groups if a["choice"] != "ninguno"]
-        p, name = max(found, default=(0, "aqui"))
-        if len(found) > 1:
-            p, name = self._final(phrase, groups, (p, name))
-        if name == "aqui":  # not installed by that name: it is a window
-            name, p = max(
-                ((k, sure + v) for k, v in answers["ruta"]["probabilities"].items() if is_window(k)), key=lambda x: x[1], default=(name, 0)
-            )
-        return name, p if is_window(name) else sure if p >= 0.35 else 0  # with two calculators either one will do
+    def _program(self, phrase, answers):
+        """Which program or window, and whether it is clear (1 or 0). What is not here may have a website."""
+        votes = [(v, k) for q, a in answers.items() if q.startswith("cual") for k, v in a["probabilities"].items() if k != "ninguno"]
+        finalists = [(v, k) for v, k in sorted(votes, reverse=True) if v >= 0.05][:12]
+        if not finalists:
+            return "web", 1
+        if len(finalists) == 1 and finalists[0][0] >= CLEAR:
+            return finalists[0][1], 1
+        v, k = self._final(phrase, [k for _, k in finalists])
+        return ("web", 1) if k == "ninguno" else (k, int(v >= 0.35))  # with two calculators either one will do
 
-    def _final(self, phrase, groups, best):
+    def _final(self, phrase, keys):
         """Certainties from different groups do not compare: two calculators in one group share the votes. The best of each group meet in one question."""
-        finalists = sorted(((v, k) for a in groups for k, v in a["probabilities"].items() if k != "ninguno" and v >= 0.05), reverse=True)[
-            :12
-        ]
 
         def what(k):
+            if is_window(k):
+                return Q.window(self.called(self.desktop.find(int(k[1:]))))
             p = self.programs[int(k[1:])]
             return p.name + (f": {p.about[:90]}" if p.about else "")
 
         a = self.judge.ask(
-            dict(cual=dict(type="choice", instructions=Q.WHICH_FINAL, criteria={**{k: what(k) for _, k in finalists}, "ninguno": Q.NONE})),
+            dict(cual=dict(type="choice", instructions=Q.WHICH_FINAL, criteria={**{k: what(k) for k in keys}, "ninguno": Q.NONE})),
             frase=phrase,
         )["cual"]
-        return (a["probabilities"].get(a["choice"], 0), a["choice"]) if a["choice"] != "ninguno" else best
+        return a["probabilities"].get(a["choice"], 0), a["choice"]
 
     # --- do it
     def go(self, way, phrase, hands, screen, allow):
@@ -239,10 +258,13 @@ class Routes:
         if is_program(route):
             return self._open(self.programs[int(route[1:])])
         if route == "web":
-            if not (site := self.think(phrase).site() or self.judge.site(phrase)):
+            if not (url := self.think(phrase).site()):
                 return None
-            here.open_url(address(site))
-            return f"Abrí {site}"
+            here.open_url(url)
+            return f"Abrí {site.called(url)}"
+        if route.startswith(PLAYS):
+            play = here.players().get(route.removeprefix(PLAYS))
+            return play and play()
         if not screen:
             return None
         middle = dict(op="scroll", x=screen.w / 2, y=screen.h * 0.6)

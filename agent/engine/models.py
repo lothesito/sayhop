@@ -32,6 +32,11 @@ def writing(model, messages, stream=True):
     return body
 
 
+def at_once(model, messages):
+    """The body of a question with a short answer that needs no thinking."""
+    return {**writing(model, messages, stream=False), "max_tokens": 200, "reasoning": dict(enabled=False)}
+
+
 def looking(model, ask, image, kind="PNG", **settings):
     """The body of a question about a picture."""
     f = io.BytesIO()

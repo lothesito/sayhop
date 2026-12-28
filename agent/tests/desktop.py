@@ -14,6 +14,7 @@ import sys
 import tempfile
 import threading
 import time
+from urllib.parse import unquote
 
 A = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [A]
@@ -39,7 +40,7 @@ os.makedirs(MINE)
 os.makedirs(TMP + "/bin")
 open(F + "/agenda.txt", "w").write("Lunes: reunión con Ana a las 9\nMartes: dentista a las 4 de la tarde\n")
 open(TMP + "/bin/xdg-open", "w").write(
-    f'#!/bin/sh\nexec chromium --user-data-dir={TMP}/browser --no-first-run --ozone-platform=wayland --force-renderer-accessibility "$1"\n'
+    f'#!/bin/sh\necho "$1" >>{TMP}/opened\nexec chromium --user-data-dir={TMP}/browser --no-first-run --ozone-platform=wayland --force-renderer-accessibility "$1"\n'
 )
 os.chmod(TMP + "/bin/xdg-open", 0o755)  # never your own browser
 XDG = {f"XDG_{k}_HOME": f"{TMP}/{k.lower()}" for k in ("CONFIG", "DATA", "STATE", "CACHE")}
@@ -91,6 +92,20 @@ def page_in_front(w):
     ok = "chromium" in (focus_app() or "").lower()
     ok and action("focus-window", "--id", str(w["id"]))
     return ok
+
+
+def opened(*words):
+    """The last page has all of that in its address, and it is in front."""
+
+    def check(w):
+        try:
+            url = unquote(open(TMP + "/opened").read().splitlines()[-1]).lower()
+        except (OSError, IndexError):
+            return False
+        print("     opened:", url[:120], flush=True)
+        return all(x in url for x in words) and page_in_front(w)
+
+    return check
 
 
 CASES = dict(
@@ -256,6 +271,18 @@ CASES = dict(
     ),
     # the second one: the browser is behind, and the person repeats the verb because nothing happened yet
     web=(["kclock"], {}, [("Abre Google.", page_in_front), ("Abre YouTube. | Abre. | Abre.", page_in_front)]),
+    google=(
+        ["kclock"],
+        {},
+        [
+            ("Busca en Google cómo comprar una moto.", opened("google.", "moto")),
+            (
+                "Le dije que abra el reloj y demoró demasiado. Eh, busca videos de cocina en YouTube.",
+                opened("youtube.com/results", "cocina"),
+            ),
+            ("Abre YouTube.", opened("youtube.com")),
+        ],
+    ),
     thunar=(["thunar", F], {}, [("abre la carpeta Fotos", lambda w: title(w).startswith("Fotos"))]),
     calc=(
         ["soffice", f"-env:UserInstallation=file://{TMP}/lo", "--norestore", "--nologo", "--calc"],

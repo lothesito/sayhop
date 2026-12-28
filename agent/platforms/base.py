@@ -258,6 +258,10 @@ class Platform(ABC):
     def actions(self) -> dict[str, Callable[[], str | bool | None]]:
         """What this computer can do by itself. Each action answers what to tell the person, or something false."""
 
+    def players(self) -> dict[str, Callable[[], str | bool | None]]:
+        """The programs that can play something right now, and what makes each one play. Not every system says it."""
+        return {}
+
     @abstractmethod
     def programs(self) -> list[Program]: ...
     @abstractmethod

@@ -285,7 +285,7 @@ class Session:
         self.routes.think(phrase)
         self.read_now()
         way = self.routes.answer(phrase)
-        if self.routes.arrange.handles(way.to) and self._leaves(way):  # «open it and make it full screen»
+        if not opens_something(way.to) and self._leaves(way):  # «open it and make it full screen», «open it and play something»
             return self.do(way, phrase, heard)
         if self.halted:
             return STOPPED
@@ -294,11 +294,7 @@ class Session:
     def _leaves(self, way):
         """Does the order go somewhere else than this window?"""
         route = way.to
-        if (
-            route == "aqui"
-            or way.sure < (TO_SCROLL if route in ("bajar", "subir") else SURE)
-            or self.routes.arrange.lacks(route, way.about)
-        ):
+        if route == "aqui" or way.sure < self._enough(route) or self.routes.arrange.lacks(route, way.about):
             return False
         may_be_a_button = opens_something(route) and route[0] != "v" or route in self.routes.actions and route != "cerrar_aviso"
         if not may_be_a_button:
@@ -306,6 +302,12 @@ class Session:
         # the route does not see the screen: in a page with a «YouTube» button, the button wins
         self.ahead.ready(PATIENCE)
         return not (self.page.tree and self.worker.names_element())
+
+    def _enough(self, route):
+        """How sure Jev has to be to leave this window."""
+        if opens_something(route) and not self.desktop.focused():
+            return 0  # there is nowhere to stay, and opening something loses nothing
+        return TO_SCROLL if route in ("bajar", "subir") else SURE
 
     def _act(self, phrase, heard):
         """Does what the phrase asks inside the window and tells how it went."""
