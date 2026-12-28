@@ -152,13 +152,13 @@ class WhileTalking(unittest.TestCase):
         s.ear, s.worker = mock.Mock(), mock.Mock(page=page)
         s.routes, s.steps = mock.Mock(answer=lambda words: Way(way, 1)), mock.Mock(wants=lambda way: wants)
         s._think("x")
-        return page.see_all.called
+        return page.see_all.called, s.worker.prepare.call_args.kwargs["here"]
 
     def test_the_whole_window_is_only_seen_for_an_order_that_needs_it(self):
-        self.assertFalse(self.seen("web"))
-        self.assertFalse(self.seen("aqui"))  # one look may be enough: it is decided when the order ends
-        self.assertTrue(self.seen("aqui", blind=False))
-        self.assertTrue(self.seen("web", wants=True))
+        self.assertEqual(self.seen("web"), (False, False))
+        self.assertEqual(self.seen("aqui"), (False, True))  # one look may be enough
+        self.assertEqual(self.seen("aqui", blind=False), (True, True))
+        self.assertEqual(self.seen("web", wants=True), (True, False))
 
 
 class EarlySite(unittest.TestCase):

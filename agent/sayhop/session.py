@@ -135,7 +135,7 @@ class Session:
         first.start()
         if self.page.tree:
             try:
-                self.worker.prepare(words)
+                self.worker.prepare(words, here=way.to == "aqui")
             except Exception as x:
                 self.worker.chooser.forget()
                 print("prepare:", type(x).__name__, str(x)[:120], flush=True)

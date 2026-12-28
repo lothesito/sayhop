@@ -9,11 +9,16 @@ import io
 import providers
 
 from . import models
+from .changes import difference
 
 CLEAR = 0.5
 CERTAIN = 0.4  # of the box
+LITTLE = 0.01  # of the window
 SIDE = 1024  # pixels: Jev takes up to 1568, and it was not more exact
-CLOSER = 480, 300  # points around the first box. It comes in hundredths of the picture: in a wide window, that is as much as a button
+CLOSER = (
+    480,
+    300,
+)  # points around the first box, which in a wide window may land on the button beside: with one look, 23 or 24 of 26 were right; with two, all
 WHERE = "En la imagen pantalla: el control (botón, menú, icono, campo, archivo o fila) que hay que pulsar para hacer lo que pide esta frase: «{}»"
 SURE = dict(
     esta="¿Se ve en la imagen pantalla el control que pide la frase? Tiene que ser ese mismo, no uno parecido.",
@@ -35,6 +40,14 @@ def find(phrase, image, width, paid):
     part = image.crop((*corner, corner[0] + size[0], corner[1] + size[1]))
     at = _middle(_ask(phrase, part, paid, {}), size)
     return at and ((corner[0] + at[0]) / k, (corner[1] + at[1]) / k)
+
+
+def still(a, b, at, width):
+    """Is the place that was found in picture `a` the same in `b`? A little may change far from it: a clock, a cursor."""
+    k = a.width / width
+    around = [round((v + d * side / 2) * k) for d in (-1, 1) for v, side in zip(at, CLOSER)]
+    near = difference(a.crop(around), b.crop(around), *CLOSER)[0]
+    return a.size == b.size and not near and difference(a, b, width, a.height / k)[0] < LITTLE
 
 
 def _middle(answers, size):

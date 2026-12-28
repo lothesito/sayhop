@@ -154,27 +154,56 @@ class AtSight(Case):
     def test_the_picture_stays_here_until_an_order_needs_it(self):
         listed = self.blind()
         self.worker.open()
-        self.worker.prepare("abre google")
+        self.worker.prepare("abre google", here=False)
         self.assertEqual((self.script.pictures, listed.called), (0, False))
+
+    def test_it_looks_while_the_person_talks(self):
+        self.blind()
+        self.worker.open()
+        self.worker.prepare("abre fotos", here=True)
+        self.assertEqual((self.script.pictures, self.did), (2, []))
+        self.assertEqual((self.worker.do("Abre Fotos.").end, self.did, self.script.pictures), (DONE, [("Fotos", 1)], 2))
+
+    def test_it_looks_again_if_the_window_changed(self):
+        self.blind()
+        self.worker.open()
+        self.worker.prepare("abre fotos", here=True)
+        self.desk.root.kids[0].place = (500, 420, 100, 30)
+        self.assertEqual((self.worker.do("abre fotos").end, self.did, self.script.pictures), (DONE, [("Fotos", 1)], 4))
+
+    def test_the_list_does_not_wait_for_the_end_of_the_phrase(self):
+        listed = self.blind(basta=0.1)
+        self.worker.open()
+        self.worker.prepare("abre fotos", here=True)
+        self.assertTrue(listed.called)
+        self.assertEqual((self.worker.do("abre fotos").end, self.did, self.script.pictures), (DONE, [("Fotos", 1)], 1))
 
     def test_it_says_when_nothing_happened(self):
         self.blind(does=lambda control: None)
         self.assertIn("no veo ningún cambio", self.do("abre fotos"))
         self.assertEqual(self.did, [("Fotos", 1)])
 
+    def test_the_pointer_jumps_over_the_menu_that_it_may_have_opened(self):
+        """On its way to the next entry it would cross the one beside it, and open another menu."""
+        self.blind()
+        [self.do("abre fotos") for _ in range(2)]
+        clicks = [call.kwargs for call in self.worker.hands.call_args_list if call.kwargs["op"] == "clic"]
+        self.assertEqual([click.get("salta", False) for click in clicks], [False, True])
+
     def test_a_small_button_of_a_wide_window(self):
-        """One look is not enough: a hundredth of the picture is more than half of the button."""
-        lines = mock.Mock(
-            ask=lambda path, body: dict(
-                answers={id: dict(noul=float(id != "peligro")) for id in body["questions"]} | dict(donde=blue(body))
-            )
-        )
+        """Jev lands a little beside it: a small part of the picture, which in a wide window is the next button. The closer look corrects it."""
+
+        def answer(path, body):
+            seen = blue(body)
+            beside = seen | dict(box={side: v + 0.015 for side, v in seen["box"].items()})
+            return dict(answers={id: dict(noul=float(id != "peligro")) for id in body["questions"]} | dict(donde=beside))
+
         for x, y in ((3, 2), (900, 500), (1780, 1070), (611, 333)):
             image = Image.new("RGB", (3616, 2176), "white")
-            ImageDraw.Draw(image).rectangle([2 * x, 2 * y, 2 * x + 48, 2 * y + 24], fill="blue")
-            with self.subTest(at=(x, y)), mock.patch("providers.lines", lambda role: lines):
+            ImageDraw.Draw(image).rectangle([2 * x, 2 * y, 2 * x + 48, 2 * y + 32], fill="blue")
+            with self.subTest(at=(x, y)), mock.patch("providers.lines", lambda role: mock.Mock(ask=answer)):
                 a, b = sight.find("abre fotos", image, 1808, lambda answer: None)
-                self.assertTrue(x + 4 <= a <= x + 20 and y + 2 <= b <= y + 10, (a, b))
+                self.assertTrue(x < a < x + 24 and y < b < y + 16, (a, b))
 
 
 class Planner(Case):

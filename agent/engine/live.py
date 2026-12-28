@@ -49,6 +49,7 @@ class Live(Tree):
         super().__init__(1.0)
         self.win, self.screen, self.picture, self.aside, self.paid, self.popups = win, screen, picture, aside, paid, popups
         self.whole = False  # its picture goes to a model only when an order needs it
+        self.maybe_menu = False  # a click in the picture changed something, and nobody read what
         self.pointer = (0, 0), None  # where a menu may open, and the picture before that
         self.born = time.time()
         self.full = False  # it publishes something besides its bars
@@ -296,6 +297,6 @@ class Live(Tree):
 
     def keep(self, old):
         """The same window, one order later: a menu may still be open."""
-        for what in ("seen", "published_before", "spots", "popup", "base", "parts", "unseen"):
+        for what in ("seen", "published_before", "spots", "popup", "base", "parts", "unseen", "maybe_menu"):
             setattr(self, what, getattr(old, what))
         old.full and self.look_at_change()  # there is time to read it while the person talks
