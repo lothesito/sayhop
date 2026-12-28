@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import time
 from abc import ABC, abstractmethod
+from collections.abc import Callable, Container, Iterable, Iterator
 from dataclasses import dataclass, field
-from typing import Any, Callable, Container, Iterable, Iterator, Optional
+from typing import Any
 
 Box = tuple[float, float, float, float]  # x, y, width, height
 
@@ -86,14 +87,14 @@ class Node:
     def children(self) -> Iterable[Node]:
         return ()
 
-    def parent(self) -> Optional[Node]:
+    def parent(self) -> Node | None:
         return None
 
-    def box(self) -> Optional[Box]:
+    def box(self) -> Box | None:
         """From the corner of the window, in the units of the program."""
         return None
 
-    def at(self, x: float, y: float) -> Optional[Node]:
+    def at(self, x: float, y: float) -> Node | None:
         return None
 
     def reveal(self) -> None:
@@ -133,7 +134,7 @@ class Desktop(ABC):
     lacks: dict[str, str] = {}  # the same as Platform.lacks, for this desktop
 
     @abstractmethod
-    def focused(self) -> Optional[Window]: ...
+    def focused(self) -> Window | None: ...
     @abstractmethod
     def windows(self) -> list[Window]: ...
     @abstractmethod
@@ -192,10 +193,10 @@ class Desktop(ABC):
         """Waits until the window stops sliding into place."""
         return win
 
-    def find(self, id: int) -> Optional[Window]:
+    def find(self, id: int) -> Window | None:
         return next((w for w in self.windows() if w.id == id), None)
 
-    def opener(self, win: Window) -> Optional[Window]:
+    def opener(self, win: Window) -> Window | None:
         """The window of the same program that was there before this one: `win` is probably its dialog."""
         return max((w for w in self.windows() if w.pid == win.pid and w.order < win.order), key=lambda w: w.order, default=None)
 
@@ -222,7 +223,7 @@ class Platform(ABC):
     @abstractmethod
     def frame_by_title(self, title: str) -> Frame: ...
     @abstractmethod
-    def accessibility(self, on: Optional[bool] = None) -> bool:
+    def accessibility(self, on: bool | None = None) -> bool:
         """Reads or sets the switch that makes programs publish their elements."""
 
     @abstractmethod

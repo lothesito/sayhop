@@ -4,5 +4,5 @@ line-length = 140
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "SIM"]
-ignore = ["E501"]  # the questions to the models are long lines
+select = ["E4", "E7", "E9", "F", "I", "UP", "B904"]
+ignore = ["E402", "E731", "E741"]  # gi asks for its versions before the imports; short local functions and names are fine

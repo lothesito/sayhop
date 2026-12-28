@@ -5,7 +5,7 @@ It does not write. What goes in a field comes from the phrase itself, through a 
 import re
 import threading
 import time
-from typing import NamedTuple, Optional
+from typing import NamedTuple
 
 import providers
 
@@ -44,9 +44,9 @@ FINISHED = dict(
 
 
 class Choice(NamedTuple):
-    what: Optional[str]  # «e12», one of REASONS, or None when Jev did not answer
+    what: str | None  # «e12», one of REASONS, or None when Jev did not answer
     sure: float = 0
-    finished: Optional[float] = None  # how sure it is that nothing is missing; only after the first step
+    finished: float | None = None  # how sure it is that nothing is missing; only after the first step
 
     @property
     def element(self):

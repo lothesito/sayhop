@@ -3,15 +3,27 @@ Usage, on niri: python3 -m tests.desktop [kcalc kwrite dolphin blind]   blind = 
 OPEN=1 leaves the microphone open for all the orders instead of holding the key for each one.
 The voices are in voices/. After a new phrase: python3 -m tests.voices"""
 
-import json, os, queue, re, shutil, signal, subprocess, sys, tempfile, threading, time
+import json
+import os
+import queue
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
 
 A = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [A]
 from engine.hands import Hands
 from platforms.base import Gone
 from platforms.linux import atspi
-from platforms.linux.niri import action, query as niri
+from platforms.linux.niri import action
+from platforms.linux.niri import query as niri
 from platforms.linux.system import volume
+
 from tests import voices
 
 TMP = tempfile.mkdtemp(prefix="sayhop-desk-")

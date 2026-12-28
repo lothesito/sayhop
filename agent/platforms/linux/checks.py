@@ -29,7 +29,9 @@ def run(compositor):
         "ejecuta: sudo usermod -aG input $USER  y vuelve a entrar en la sesión",
     )
     try:
-        import cairo, gi, PIL  # noqa: F401
+        import cairo  # noqa: F401
+        import gi
+        import PIL  # noqa: F401
 
         gi.require_version("Atspi", "2.0")
         gi.require_version("Gtk", "4.0")

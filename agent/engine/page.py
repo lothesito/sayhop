@@ -2,8 +2,9 @@
 
 import re
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Callable, NamedTuple
+from typing import Any, NamedTuple
 
 from PIL import ImageDraw
 
@@ -153,7 +154,7 @@ class Page:
                 break
             except Moved:
                 if last:
-                    raise Closed("La ventana activa cambió varias veces y me detuve")
+                    raise Closed("La ventana activa cambió varias veces y me detuve") from None
         if shot:
             self._look(self.picture() if shot.exception() else shot.result())
         return self.text

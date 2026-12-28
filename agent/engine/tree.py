@@ -7,7 +7,7 @@ import re
 import time
 from collections import Counter
 from dataclasses import dataclass
-from typing import Any, NamedTuple, Optional
+from typing import Any, NamedTuple
 
 from platforms.base import Box, Gone, Node, NotPublished
 
@@ -47,8 +47,8 @@ class Element:
     id: int
     role: str
     name: str
-    box: Optional[Box]
-    value: Optional[str] = None
+    box: Box | None
+    value: str | None = None
     checked: bool = False
     editable: bool = False
     disabled: bool = False
@@ -63,7 +63,7 @@ class Element:
 
 class Line(NamedTuple):
     parts: list  # texts and elements
-    box: Optional[Box]
+    box: Box | None
     loose: bool  # what is at the same height may join it
 
 

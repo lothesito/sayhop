@@ -10,11 +10,10 @@ import threading
 import time
 from types import SimpleNamespace
 
-from PIL import Image
-
 from engine.hands import Hands
 from engine.live import Live
 from engine.screen import Screen
+from PIL import Image
 from platforms import here
 
 os.environ["SAYHOP_CHOICES"] = os.path.join(tempfile.mkdtemp(), "choices.json")  # not what the person chose

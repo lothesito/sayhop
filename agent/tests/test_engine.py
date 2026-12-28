@@ -5,8 +5,6 @@ import threading
 import unittest
 from unittest import mock
 
-from PIL import Image, ImageDraw
-
 from engine import choose, plan
 from engine.changes import PIECE, difference, in_small, in_text, without_piece
 from engine.ledger import Ledger
@@ -19,6 +17,7 @@ from engine.screen import Screen
 from engine.touch import addition, in_one_line
 from engine.words import forbidden, is_stop
 from engine.worker import Worker
+from PIL import Image, ImageDraw
 from platforms import here
 
 from .window import Control, Screenful, Script

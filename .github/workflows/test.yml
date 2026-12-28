@@ -2,12 +2,20 @@
 name: test
 on:
   pull_request:
-    paths: ["agent/**", "hands/**", "ui/**", "scripts/**", "sayhop", ".github/workflows/**"]
+    paths: ["agent/**", "hands/**", "ui/**", "scripts/**", "sayhop", "pyproject.toml", ".prettierrc", ".github/workflows/**"]
   workflow_dispatch:
 concurrency: { group: "test-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 
 jobs:
+  style:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run ruff==0.15.8 check agent && pipx run ruff==0.15.8 format --check agent
+      - run: npx --yes prettier@3.9.4 --check "agent/**/*.mjs"
+      - run: test -z "$(gofmt -l hands)"
   mac:
     runs-on: macos-15
     timeout-minutes: 15

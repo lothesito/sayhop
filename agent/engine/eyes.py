@@ -6,9 +6,8 @@ positions: gemini-3.1-flash-lite put 48 in place in each of two runs, with the p
 import re
 from concurrent.futures import ThreadPoolExecutor
 
-from PIL import Image, ImageChops
-
 import providers
+from PIL import Image, ImageChops
 
 from . import models
 from .tree import BUTTON, FIELD, ITEM, MENU

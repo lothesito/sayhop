@@ -39,13 +39,15 @@ def probe():
 
     CDLL("libgtk4-layer-shell.so.0")
     import threading
+
     import cairo
     import gi
 
     gi.require_version("Gdk", "4.0")
     gi.require_version("Gtk", "4.0")
     gi.require_version("Gtk4LayerShell", "1.0")
-    from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as Layer
+    from gi.repository import Gdk, GLib, Gtk
+    from gi.repository import Gtk4LayerShell as Layer
 
     app = Gtk.Application()
 

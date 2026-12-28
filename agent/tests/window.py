@@ -4,9 +4,8 @@ import json
 import re
 import threading
 
-from PIL import Image, ImageDraw
-
 from engine import models
+from PIL import Image, ImageDraw
 from platforms.base import Desktop, Frame, Gone, Node, Output, Window
 
 W, H = 800, 600
@@ -139,7 +138,9 @@ class Script:
     def stream(self, path, body):
         asked = body["messages"][-1]["content"]
         self.asked.append(asked)
-        text = re.sub(
-            r"\[([^\]\d][^\]]*)\]", lambda m: f"[{re.search(rf'.(\d+). [^\[]*?«?{re.escape(m[1])}', asked)[1]}]", self.plans.pop(0)
-        )
+
+        def number(name):
+            return "[" + re.search(r".(\d+). [^\[]*?«?" + re.escape(name[1]), asked)[1] + "]"
+
+        text = re.sub(r"\[([^\]\d][^\]]*)\]", number, self.plans.pop(0))
         yield b"data: " + json.dumps(dict(choices=[dict(delta=dict(content=text))])).encode() + b"\n"

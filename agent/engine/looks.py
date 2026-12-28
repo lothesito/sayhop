@@ -5,9 +5,8 @@ import hashlib
 import re
 from concurrent.futures import ThreadPoolExecutor, wait
 
-from PIL import Image, ImageChops, ImageStat
-
 import providers
+from PIL import Image, ImageChops, ImageStat
 
 from . import models
 from .tree import BUTTON, CELL, FIELD, NAMELESS, ROW, TEXT
