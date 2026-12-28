@@ -196,7 +196,7 @@ The questions were written while testing Jev, so other models may gain from thei
 | `agent/engine/` | One order inside one window: reads it, decides, touches and checks. It does not know about the voice nor about the rest of the desktop. `engine/__init__.py` is its map |
 | `agent/platforms/` | The only door to the operating system. `base.py` says what each one must do; `linux/` and `mac/` do it |
 | `agent/providers.py` | The only door to the models: which provider plays each role, and its open connections |
-| `agent/vivo/oido.mjs` | Streaming hearing and end-of-speech rule |
+| `agent/hearing/` | The ear, in Node: the microphone, who transcribes it (one class for each kind of provider) and the rule that says when an order ended |
 | `agent/tests/` | `test_logic.py`, `test_engine.py` and `test_contract.py` need no screen, no models and no key. `platform.py` needs a screen and no models. `desktop.py` runs spoken orders on niri |
 | `hands/` | Go program that moves the mouse and types. `internal/host` has one file per system |
 | `ui/` | The arrow, the panel and the window, in Blood. Each animation is one `look_*.blood` |

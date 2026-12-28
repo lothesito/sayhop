@@ -1,5 +1,9 @@
 // When an order ends, with the microphone open. Silence ends it: a short one if what to do is already clear, a long one if half a phrase may be missing.
 // Once it is clear, a sound without new words does not hold it for long: a noise, or the person saying the same again because nothing happened yet.
+// Milliseconds of silence that end an order when it is clear, and when it is not; and how long a sound without new words may hold it.
+export const CLEAR = 600, DOUBT = 1300, NOISE = 900;
+/** A shorter silence than those: the person takes breath, and the text until here is wanted. */
+export const PAUSE = 180;
 const FILLER = /^(eh|ah|oh|em|mm+|hm+|este|aja|si|ya)$/, NUMBER = /^(\d.*|un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)$/;
 const words = text => (text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\d]+/gu) || [];
 

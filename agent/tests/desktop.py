@@ -1,7 +1,7 @@
 """Spoken orders on native programs, on your real desktop: simulated key, virtual microphone. The effect is checked from outside the agent.
 Usage, on niri: python3 -m tests.desktop [kcalc kwrite dolphin blind]   blind = a program that publishes nothing, read only from its picture.
 OPEN=1 leaves the microphone open for all the orders instead of holding the key for each one.
-Make the audio first: python3 vivo/voces.py frases/desktop.json"""
+The voices are in voices/. After a new phrase: python3 -m tests.voices"""
 import json, os, queue, re, shutil, signal, subprocess, sys, tempfile, threading, time
 A = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0] = [A]
 from engine.hands import Hands
@@ -9,7 +9,7 @@ from platforms.base import Gone
 from platforms.linux import atspi
 from platforms.linux.niri import action, query as niri
 from platforms.linux.system import volume
-from tests.voice import pcm
+from tests import voices
 TMP = tempfile.mkdtemp(prefix="sayhop-desk-"); F = TMP + "/prueba"; [os.makedirs(F + "/" + d) for d in ("Facturas", "Fotos")]; open(F + "/notas.txt", "w").write("Lista de prueba\n"); PIC = os.environ.get("PICS"); OPEN = os.environ.get("OPEN"); SINK = f"sayhop_test_{os.getpid()}"
 MINE = TMP + "/mine"; os.makedirs(MINE); os.makedirs(TMP + "/bin"); open(F + "/agenda.txt", "w").write("Lunes: reunión con Ana a las 9\nMartes: dentista a las 4 de la tarde\n")
 open(TMP + "/bin/xdg-open", "w").write(f'#!/bin/sh\nexec chromium --user-data-dir={TMP}/browser --no-first-run --ozone-platform=wayland --force-renderer-accessibility "$1"\n'); os.chmod(TMP + "/bin/xdg-open", 0o755)  # never your own browser
@@ -79,9 +79,6 @@ def tell_calendar():
     os.makedirs(MINE + "/sayhop", exist_ok=True); open(MINE + "/sayhop/about.txt", "w").write(f"su calendario está en http://calendario.localhost:{server.server_port}\n"); return True
 VOL = volume()
 CALC = ("org.kde.kalk", "org.kde.kcalc")
-def sound(f):
-    """The voice of a phrase. «a | b» is a person who says something else a moment later."""
-    return (b"\0" * 14400).join(open(pcm(x), "rb").read() for x in f.split(" | "))
 def focus_app(): return (niri("focused-window") or {}).get("app_id")
 def space_of(apps): return next((x["workspace_id"] for x in niri("windows") if x["app_id"] in apps and x["id"] not in START), None)
 def main(names):
@@ -112,7 +109,7 @@ def main(names):
                 m = Hands(A + "/sayhop-hands"); m(op="ventana", id=w["id"]); m(op="tecla", teclas=["f9"]); time.sleep(.5); m.close()
             for i, (f, check, *yes) in enumerate(orders):
                 assert niri("focused-window")["id"] not in start, "another window has the focus"
-                OPEN or key("abajo"); time.sleep(.1); began = time.time(); subprocess.run(["pacat", "--device=" + SINK, "--raw", "--format=s16le", "--rate=24000", "--channels=1", "--latency-msec=20"], input=sound(f)); first = began + len(sound(f.split(" | ")[0])) / 48000; OPEN or key("arriba")
+                OPEN or key("abajo"); time.sleep(.1); began = time.time(); subprocess.run(["pacat", "--device=" + SINK, "--raw", "--format=s16le", "--rate=24000", "--channels=1", "--latency-msec=20"], input=voices.said(f)); first = began + len(voices.said(f.split(" | ")[0])) / 48000; OPEN or key("arriba")
                 LAST[0] = ""; l = until("[ok]", "[stop]", "[ask]", "[answer]"); LAST[0] = l.removeprefix("[answer]") if l.startswith("[answer]") else ""; print(f"     {time.time() - first:.2f} s from the end of the first words to the result")
                 if yes and l.startswith("[ask]"):
                     time.sleep(.5)
@@ -122,6 +119,9 @@ def main(names):
                 if PIC: subprocess.run(["grim", "-s", "0.6", f"{PIC}/{n}-{i}.png"])
                 good = check(w) if check else None; t = time.time()
                 while good is False and time.time() - t < 2: time.sleep(.2); good = check(w)  # a window takes a moment to close
+                if OPEN and " | " in f:  # the order may end before the person does, and then the rest is another one
+                    time.sleep(3)
+                    while not L.empty(): L.get()
                 bad += good is False; good is False and print("     windows:", [(x["app_id"], x["title"]) for x in niri("windows") if x["id"] not in start], [t.strip()[:120] for t in texts(w).split(" | ") if len(t.strip()) > 14][:6]); print("LOOK" if good is None else "GOOD" if good else "BAD ", n, "|", f, flush=True)
             time.sleep(1.8); action("close-window", "--id", str(w["id"])); time.sleep(.3); os.killpg(p.pid, signal.SIGKILL); p.wait(5)  # it may be asking to save the test file
             for x in niri("windows"):  # what the agent opened: a program that allows one copy would not open a window for the next case

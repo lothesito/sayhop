@@ -1,5 +1,5 @@
 // When an order ends with the microphone open. Usage: node --test tests/ending.test.mjs
-import {test} from 'node:test'; import assert from 'node:assert/strict'; import {Ending} from '../vivo/ending.mjs';
+import {test} from 'node:test'; import assert from 'node:assert/strict'; import {Ending} from '../hearing/ending.mjs';
 
 /** Plays sounds as [milliseconds, voice?] and answers when the order ended, or null. */
 function play(ending, ...sounds) { let at = 0; for (const [ms, voice] of sounds) for (let i = 0; i < ms; i += 20) { at += 20; if (ending.sound(20, voice)) return at } return null }

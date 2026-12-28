@@ -1,4 +1,4 @@
-"""The microphone and the transcription (vivo/oido.mjs), read in the background: it speaks at any time while it is open."""
+"""The microphone and the transcription (hearing/ear.mjs), read in the background: it speaks at any time while it is open."""
 import json
 import queue
 import subprocess
@@ -29,7 +29,7 @@ class Ear:
         self.heard = time.time()
         self._said = queue.Queue()
         self._turn = threading.Lock()
-        self.process = subprocess.Popen(["node", str(AGENT / "vivo" / "oido.mjs")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+        self.process = subprocess.Popen(["node", str(AGENT / "hearing" / "ear.mjs")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
         self.tell(conf={**settings, "graba": here.recorder(HANDS, microphone)})
         self._wait()
 

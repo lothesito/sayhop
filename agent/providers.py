@@ -77,7 +77,7 @@ def check_keys(roles=NEEDED):
 
 
 def hearing():
-    """Settings for vivo/oido.mjs."""
+    """Settings for hearing/ear.mjs."""
     c = config("hear")
     return dict(url=c["url"], api=c["api"], modelo=c.get("model") or "elevenlabs/scribe-v3-live", idioma=c.get("language", "es"), llave=key("hear"))
 
