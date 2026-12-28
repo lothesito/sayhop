@@ -27,7 +27,8 @@ jobs:
         with: { python-version: "3.13" }
       - name: Blood
         run: |
-          curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh
+          version="$(sed -n 's|.*refs/tags/v\([0-9.]*\)".*|\1|p' ui/package.lock | head -1)"
+          curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh --version "$version"
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
       - name: Unit tests of the hands
         run: cd hands && go vet ./... && go test ./...

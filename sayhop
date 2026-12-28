@@ -13,11 +13,13 @@ python() { if [ -x "$here/.venv/bin/python" ]; then "$here/.venv/bin/python" "$@
 need() { command -v "$1" > /dev/null || { echo "Falta $1. $2"; exit 1; }; }
 built() { [ -x "$agent/sayhop-hands" ] && [ -x "$agent/sayhop-ui" ]; }
 build() {
-  export PATH="$HOME/.blood/bin:$PATH"
+  # the exact version that ui/package.lock asks for: Blood refuses the packages of another one
+  local version blood; version="$(sed -n 's|.*refs/tags/v\([0-9.]*\)".*|\1|p' "$here/ui/package.lock" | head -1)"
+  blood="$HOME/.blood/toolchains/v$version/blood"
   need go "Instálalo desde tu gestor de paquetes."
-  need blood "Instálalo con: curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh"
+  need "$blood" "Instala Blood $version con: curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh --version $version --no-default"
   (cd "$here/hands" && go build -o "$agent/sayhop-hands" ./cmd/sayhop-hands)
-  (cd "$here/ui" && blood pkg fetch && blood build sayhop_ui.main -o "$agent/sayhop-ui" --release)
+  (cd "$here/ui" && "$blood" pkg fetch && "$blood" build sayhop_ui.main -o "$agent/sayhop-ui" --release)
 }
 check() { (cd "$agent" && python -m sayhop.check); }
 save_key() {
