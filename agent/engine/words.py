@@ -5,7 +5,7 @@ import unicodedata
 NUMBER = r"\b(cero|un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci\w+|veint\w+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien\w*|doscient\w+|trescient\w+|mil)\b"
 _NUMBER = re.compile(NUMBER)
 _ANY_NUMBER = re.compile(NUMBER + r"|\d")
-_STOP = re.compile(r"^(para|parate|alto|stop|basta|detente|quieto|cancela|espera)([ ,.!]+(para|ahi|ya|todo|espera|no sigas))*[ .!]*$")
+_STOP = re.compile(r"^\W*(para|parate|alto|stop|basta|detente|quieto|cancela|espera)([ ,.!]+(para|alto|ahi|ya|todo|espera|no sigas))*\W*$")
 
 # A button with one of these may send, pay or delete.
 DANGER = re.compile(

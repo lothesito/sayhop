@@ -168,7 +168,7 @@ class Words(unittest.TestCase):
         self.assertFalse(forbidden("envíalo"))
 
     def test_stop(self):
-        for phrase, stop in (("para", True), ("Detente.", True), ("para mañana pon sol", False)):
+        for phrase, stop in (("para", True), ("¡Para!", True), ("¡Alto, alto!", True), ("Detente…", True), ("para mañana pon sol", False), ("¿Para qué sirve?", False)):
             self.assertEqual(is_stop(phrase), stop, phrase)
 
 
