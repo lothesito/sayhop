@@ -14,6 +14,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"iter"
 	"os"
 	"runtime"
 	"time"
@@ -49,7 +50,9 @@ type key struct {
 	flags uint64
 }
 
-func About() Info { return Info{Esc: 53, Allow: 54, FocusEvery: 30 * time.Millisecond} } // virtual key codes; 54 is Right Command
+func About() Info { // virtual key codes; 54 is Right Command
+	return Info{Esc: 53, Allow: 54, Twins: map[int]int{62: 59, 61: 58, 54: 55, 60: 56}, FocusEvery: 30 * time.Millisecond}
+}
 
 // Modes adds the options that only exist on this system.
 func Modes() func() bool {
@@ -115,6 +118,22 @@ func (m *mac) point(ctx context.Context, p desktop.Point) error {
 	}
 	C.sh_move(C.double(p.X), C.double(p.Y))
 	return wait(ctx, pressTime)
+}
+
+func (m *mac) Pointer(context.Context) (desktop.Point, bool) {
+	var x, y C.double
+	ok := C.sh_pointer(&x, &y)
+	return desktop.Point{X: float64(x), Y: float64(y)}, bool(ok)
+}
+
+func (m *mac) Move(_ context.Context, way iter.Seq[desktop.Point]) error {
+	for p := range way {
+		if !p.Finite() {
+			return errors.New("punto inválido")
+		}
+		C.sh_move(C.double(p.X), C.double(p.Y))
+	}
+	return nil
 }
 
 func (m *mac) Click(ctx context.Context, p desktop.Point, count int) error {

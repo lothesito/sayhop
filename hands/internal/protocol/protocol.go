@@ -8,21 +8,25 @@ import (
 	"sync"
 )
 
-// Order is what the agent asks for. Op is one of: ventana, soltar, permiso, clic, texto, tecla, scroll, parar, simular, atajos, capturar.
+// Order is what the agent asks for. Op is one of: ventana, soltar, permiso, clic, mover, texto, tecla, scroll, parar, simular, atajos, capturar.
 type Order struct {
 	Op      string
 	ID, N   int
 	X, Y    float64
 	Dy      int
-	S       string   // text to write, or «abajo» and «arriba» to simulate a key: the talk key, or the code in N
-	Limpiar bool     // replace what the field has
-	Fin     bool     // write after what the field has
-	Aqui    bool     // write at the cursor, without clicking
-	Teclas  []string // keys pressed together
-	Seg     float64  // how long to wait for permission
-	Hablar  int      // atajos: code of the new talk key
-	Alto    int      // atajos: code of the new stop key
-	Si      bool     // capturar: the next key is a new shortcut; false = not any more
+	Menu    []float64 // left and right sides of the open menu that the target is in
+	Ventana []float64 // x, y, width and height of the window, when the pointer gives the focus to what it crosses: it does not leave it
+	Salta   bool      // go straight there, without a path
+	S       string    // text to write, or «abajo» and «arriba» to simulate keys: the ones of Codigos, or the talk key
+	Codigos []int     // simular: the keys
+	Limpiar bool      // replace what the field has
+	Fin     bool      // write after what the field has
+	Aqui    bool      // write at the cursor, without clicking
+	Teclas  []string  // keys pressed together
+	Seg     float64   // how long to wait for permission
+	Hablar  []int     // atajos: codes of the new talk key
+	Alto    []int     // atajos: codes of the new stop key
+	Si      bool      // capturar: the next keys are a new shortcut; false = not any more
 }
 
 // Fields is one line for the agent.

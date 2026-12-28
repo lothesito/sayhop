@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"math"
 	"os"
 	"strings"
@@ -149,6 +150,25 @@ func (e *Input) Move(ctx context.Context, p desktop.Point) error {
 	return e.run(ctx, func() error {
 		_, err := e.moveTo(ctx, p)
 		return err
+	})
+}
+
+// Cursor is where we last left the pointer. The person may have moved it since.
+func (e *Input) Cursor() (desktop.Point, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.cursor, e.hasCursor
+}
+
+// Follow takes the pointer through each point, at the pace of way.
+func (e *Input) Follow(ctx context.Context, way iter.Seq[desktop.Point]) error {
+	return e.run(ctx, func() error {
+		for p := range way {
+			if _, err := e.warp(p); err != nil && !errors.Is(err, errPointOffscreen) { // a path may cross a gap between two screens
+				return err
+			}
+		}
+		return ctx.Err()
 	})
 }
 

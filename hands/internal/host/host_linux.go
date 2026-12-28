@@ -3,7 +3,9 @@ package host
 import (
 	"context"
 	"errors"
+	"iter"
 	"strings"
+	"sync"
 	"time"
 
 	"sayhop/hands/internal/desktop"
@@ -13,14 +15,18 @@ import (
 // Without an input method, symbols may come out as another key of the physical layout: better not to write them.
 const plain = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,"
 
-func About() Info { return Info{Esc: 1, Allow: 97, FocusEvery: 10 * time.Millisecond} } // evdev codes; 97 is Right Ctrl
+func About() Info { // evdev codes; 97 is Right Ctrl. AltGr is not here: it writes other letters
+	return Info{Esc: 1, Allow: 97, Twins: map[int]int{97: 29, 54: 42, 126: 125}, FocusEvery: 10 * time.Millisecond}
+}
 
 // Modes adds the options that only exist on this system.
 func Modes() func() bool { return func() bool { return false } }
 
 type linux struct {
 	in    *wayland.Input
+	mu    sync.Mutex // the focus is asked while an action goes on, and by the action too
 	focus focusSource
+	over  int // the window that had the focus when we last moved the pointer
 }
 
 // New connects to the compositor of this session.
@@ -30,11 +36,15 @@ func New() (Host, error) {
 		return nil, err
 	}
 	in := wayland.NewInput()
-	in.StepDelay = 2 * time.Millisecond
-	return &linux{in, f}, nil
+	in.Jump = true
+	return &linux{in: in, focus: f, over: NoWindow}, nil
 }
 
-func (h *linux) Focused() (int, error) { return h.focus.focused() }
+func (h *linux) Focused() (int, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.focus.focused()
+}
 func (h *linux) Click(ctx context.Context, p desktop.Point, n int) error {
 	return h.in.Click(ctx, p, desktop.ButtonLeft, n)
 }
@@ -51,6 +61,21 @@ func (h *linux) Type(ctx context.Context, text string) (bool, error) {
 		return false, errors.New("el campo no acepta texto con símbolos")
 	}
 	return whole, h.in.Type(ctx, text)
+}
+
+// Pointer trusts the last place we left it in, unless the person moved the mouse or another window took the focus, as some compositors take the
+// pointer there. Asking the compositor covers the screen for an instant, and that could close an open menu.
+func (h *linux) Pointer(ctx context.Context) (desktop.Point, bool) {
+	id, _ := h.Focused()
+	if at, ok := h.in.Cursor(); ok && !personMoved.Swap(false) && id == h.over {
+		return at, true
+	}
+	h.over = id
+	return wayland.Locate(ctx)
+}
+func (h *linux) Move(ctx context.Context, way iter.Seq[desktop.Point]) error {
+	h.over, _ = h.Focused()
+	return h.in.Follow(ctx, way)
 }
 func (h *linux) Scroll(ctx context.Context, p desktop.Point, lines int) error {
 	return h.in.Scroll(ctx, p, 0, lines)

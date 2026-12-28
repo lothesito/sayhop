@@ -94,7 +94,10 @@ type Input struct {
 	// where it already rests would still reach the capsule that PassThrough took out of the way.
 	// NewInput sets it under Hyprland.
 	StepAside bool
-	mu        sync.Mutex
+	// Jump goes straight to the target. On a slanted path from a menu to one of its entries, the
+	// pointer crosses the next menu, and that one opens instead.
+	Jump bool
+	mu   sync.Mutex
 
 	conn       *wire.Conn
 	registry   uint32
@@ -379,11 +382,14 @@ func (e *Input) moveTo(ctx context.Context, to desktop.Point) (uint32, error) {
 		from = e.cursor
 	}
 	pts, stepDelay := interpolatePath(from, to)
+	if e.Jump {
+		pts, stepDelay = []desktop.Point{to}, 2*time.Millisecond
+	}
 	if e.StepDelay > 0 {
 		stepDelay = e.StepDelay
 	}
 	var ptr uint32
-	if e.StepAside {
+	if e.StepAside || e.Jump {
 		last := len(pts) - 1
 		aside := desktop.Point{X: to.X - 1, Y: to.Y}
 		if _, _, _, _, _, err := e.pointerFor(aside); err != nil {

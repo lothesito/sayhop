@@ -11,7 +11,12 @@ from platforms.linux.niri import action, query as niri
 from platforms.linux.system import volume
 from tests.voice import pcm
 TMP = tempfile.mkdtemp(prefix="sayhop-desk-"); F = TMP + "/prueba"; [os.makedirs(F + "/" + d) for d in ("Facturas", "Fotos")]; open(F + "/notas.txt", "w").write("Lista de prueba\n"); PIC = os.environ.get("PICS"); OPEN = os.environ.get("OPEN"); SINK = f"sayhop_test_{os.getpid()}"
+MINE = TMP + "/mine"; os.makedirs(MINE); os.makedirs(TMP + "/bin"); open(F + "/agenda.txt", "w").write("Lunes: reunión con Ana a las 9\nMartes: dentista a las 4 de la tarde\n")
+open(TMP + "/bin/xdg-open", "w").write(f'#!/bin/sh\nexec chromium --user-data-dir={TMP}/browser --no-first-run --ozone-platform=wayland --force-renderer-accessibility "$1"\n'); os.chmod(TMP + "/bin/xdg-open", 0o755)  # never your own browser
 XDG = {f"XDG_{k}_HOME": f"{TMP}/{k.lower()}" for k in ("CONFIG", "DATA", "STATE", "CACHE")}; ENV = {k: v for k, v in os.environ.items() if k != "NO_AT_BRIDGE"} | XDG
+LAST = [""]  # what the piece answered
+os.makedirs(XDG["XDG_CONFIG_HOME"]); open(XDG["XDG_CONFIG_HOME"] + "/mimeapps.list", "w").write("[Default Applications]\nx-scheme-handler/https=chromium.desktop\n")
+def said(*words): return all(w in LAST[0].lower() for w in words)
 START = {x["id"] for x in niri("windows")}; mine = lambda app: sum(x["app_id"] == app and x["id"] not in START for x in niri("windows"))  # never counts or closes your own windows
 title = lambda w: next((x["title"] or "" for x in niri("windows") if x["id"] == w["id"]), "")
 def texts(w):
@@ -28,6 +33,9 @@ def texts(w):
 def moved(w):
     """The next workspace has the focus. Then it goes back to the test window."""
     a = next(x["workspace_id"] for x in niri("windows") if x["id"] == w["id"]); ok = not next(x["is_focused"] for x in niri("workspaces") if x["id"] == a); action("focus-window", "--id", str(w["id"])); return ok
+def page_in_front(w):
+    """The browser has the focus, also when it was already open behind. Then it goes back to the test window."""
+    ok = "chromium" in (focus_app() or "").lower(); ok and action("focus-window", "--id", str(w["id"])); return ok
 CASES = dict(kcalc=(["kcalc"], {}, [("siete más ocho, dale igual", lambda w: "15" in texts(w)), ("borra todo y suma nueve más seis", lambda w: "15" in texts(w) or "9+6" in texts(w).replace(" ", ""))]),
     kwrite=(["kwrite", F + "/notas.txt"], {}, [("abre el menú archivo", None), ("nuevo", lambda w: "notas" not in title(w) or mine("org.kde.kwrite") == 2)]),
     write=(["kwrite", F + "/notas.txt"], {}, [("escribe comprar pan y leche", lambda w: "lista de prueba comprar pan y leche" in " ".join(texts(w).lower().split())), ("borra todo y escribe llamar al banco", lambda w: "llamar al banco" in texts(w).lower() and "lista de prueba" not in texts(w).lower())]),
@@ -35,17 +43,53 @@ CASES = dict(kcalc=(["kcalc"], {}, [("siete más ocho, dale igual", lambda w: "1
     dialog=(["kwrite", F + "/notas.txt"], {}, [("abre el menú preferencias", None), ("configurar atajos de teclado", lambda w: mine("org.kde.kwrite") == 2), ("cierra esa ventanita", lambda w: mine("org.kde.kwrite") == 1 and bool(title(w)))]),
     menu=(["kwrite", F + "/notas.txt"], {}, [("abre el menú preferencias y dale a configurar atajos de teclado", lambda w: mine("org.kde.kwrite") == 2)]),
     then=(["kclock"], {}, [("abre la calculadora y suma siete más ocho", lambda w: niri("focused-window")["app_id"] in ("org.kde.kalk", "org.kde.kcalc") and bool(re.search(r"\b15\b", texts(niri("focused-window")))))]),
+    # any window, not only the active one
+    arrange=(["kclock"], {}, [("abre la calculadora", lambda w: focus_app() in CALC), ("pon esta ventana a la mitad de la pantalla", lambda w: niri("focused-window")["layout"]["window_size"][0] < niri("focused-output")["logical"]["width"] * .52),
+        ("manda la calculadora al siguiente espacio", lambda w: space_of(CALC) not in (None, space_of(("org.kde.kclock",)))), ("cierra el reloj", lambda w: not mine("org.kde.kclock"))]),
+    # closing a terminal asks first: a third value says yes with the talk key
+    private=(["kitty", "--config=NONE", "-o", "confirm_os_window_close=0", "sleep", "90"], {}, [("cierra la terminal", lambda w: not mine("kitty"), "yes")]),
+    # one order that crosses two programs
+    across=(["kwrite", F + "/notas.txt"], {}, [("suma siete más ocho en la calculadora y anota el resultado en el editor de texto", lambda w: bool(re.search(r"\b15\b", texts(w))) and "Lista de prueba" in texts(w))]),
+    # the data is in one window and goes to another that is not open yet
+    carry=(["dolphin", "--new-window", F], {}, [("abre el editor de texto y anota cómo se llaman las carpetas que hay aquí", lambda w: (e := next((x for x in niri("windows") if x["app_id"] in ("org.kde.kwrite", "org.kde.kate") and x["id"] not in START), None)) is not None and all(n in texts(e) for n in ("Facturas", "Fotos")))]),
+    hop=(["kwrite", F + "/notas.txt"], {}, [("abre el reloj y ponlo en pantalla completa", lambda w: focus_app() == "org.kde.kclock" and niri("focused-window")["layout"]["window_size"][0] >= niri("focused-output")["logical"]["width"] - 2)]),
+    pair=(["kclock"], {}, [("abre la calculadora y el editor de texto", lambda w: space_of(CALC) and space_of(("org.kde.kwrite", "org.kde.kate"))), ("cierra la calculadora y el reloj", lambda w: not space_of(CALC) and not mine("org.kde.kclock"))]),
+    # it answers in words, from the window and from a page that has to be opened
+    ask=(["kwrite", F + "/agenda.txt"], {}, [("¿a qué hora es el dentista?", lambda w: said("4") and "dentista a las 4 de la tarde" in texts(w))]),
+    calendar=(["kclock"], {}, [("¿puedes revisar mi calendario?", lambda w: said("?") and tell_calendar()), ("¿qué tengo mañana?", lambda w: said("rosa", "11") and not said("contador"))]),
+    where=(["kwrite", F + "/notas.txt"], {}, [("¿dónde está el botón de deshacer?", lambda w: said("deshacer"))]),
+    search=(["kclock"], {}, [("¿cuál es la última versión de Blender?", lambda w: said("blender") and any(c.isdigit() for c in LAST[0]))]),
+    # a window that never stays still and publishes nothing: the words and the next program do not wait for it
+    busy=([sys.executable, A + "/tests/sample_busy.py", "Chat"], dict(AT_SPI_BUS_ADDRESS="unix:path=/nonexistent", GTK_A11Y="none"), [("Necesito que revises, este, el reloj.", lambda w: focus_app() == "org.kde.kclock" and len(LAST[0]) > 5)]),
+    # the second one: the browser is behind, and the person repeats the verb because nothing happened yet
+    web=(["kclock"], {}, [("Abre Google.", page_in_front), ("Abre YouTube. | Abre. | Abre.", page_in_front)]),
     thunar=(["thunar", F], {}, [("abre la carpeta Fotos", lambda w: title(w).startswith("Fotos"))]),
     calc=(["soffice", f"-env:UserInstallation=file://{TMP}/lo", "--norestore", "--nologo", "--calc"], {}, [("pon la letra en negrita", None), ("abre el menú insertar", None)]),
     desk=(["kclock"], {}, [("baja el volumen", lambda w: volume() < VOL - .05), ("sube el volumen", lambda w: volume() > VOL - .015), ("ve al espacio de trabajo de abajo", moved), ("cierra este programa", lambda w: not mine("org.kde.kclock"))]),
     blind=(["kcalc"], dict(AT_SPI_BUS_ADDRESS="unix:path=/nonexistent", QT_ACCESSIBILITY="0"), [("siete más ocho, dale igual", None)]))
+def tell_calendar():
+    """A calendar on a page of this computer, in a browser of its own. The next order has to open it."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    day = lambda n: time.strftime("%d/%m/%Y", time.localtime(time.time() + 86400 * n))
+    page = f"<title>Calendario</title><h1>Calendario</h1><button>Crear</button><h2>Hoy, {day(0)}</h2><button>9:00 Llamar al contador</button><h2>{day(1)}</h2><button>11:00 Café con Rosa</button><h2>{day(2)}</h2><button>16:00 Dentista</button>".encode()
+    class Page(BaseHTTPRequestHandler):
+        def do_GET(self): self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.end_headers(); self.wfile.write(page)
+        def log_message(self, *_): pass
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Page); threading.Thread(target=server.serve_forever, daemon=True).start()
+    os.makedirs(MINE + "/sayhop", exist_ok=True); open(MINE + "/sayhop/about.txt", "w").write(f"su calendario está en http://calendario.localhost:{server.server_port}\n"); return True
 VOL = volume()
+CALC = ("org.kde.kalk", "org.kde.kcalc")
+def sound(f):
+    """The voice of a phrase. «a | b» is a person who says something else a moment later."""
+    return (b"\0" * 14400).join(open(pcm(x), "rb").read() for x in f.split(" | "))
+def focus_app(): return (niri("focused-window") or {}).get("app_id")
+def space_of(apps): return next((x["workspace_id"] for x in niri("windows") if x["app_id"] in apps and x["id"] not in START), None)
 def main(names):
     before = (niri("focused-window") or {}).get("id"); start = START; mod = subprocess.run(["pactl", "load-module", "module-null-sink", "sink_name=" + SINK], capture_output=True, text=True).stdout.strip(); app = None; ps = []; bad = 0; L = queue.Queue()
     def cut(*_): signal.signal(signal.SIGTERM, signal.SIG_IGN); sys.exit("cut short")
     signal.signal(signal.SIGTERM, cut)
     try:
-        app = subprocess.Popen([sys.executable, "-u", *(os.environ.get("APP") or "-m sayhop").split()], cwd=A, env={**os.environ, "SAYHOP_TEST": "1", "SAYHOP_MIC": SINK + ".monitor"}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        app = subprocess.Popen([sys.executable, "-u", *(os.environ.get("APP") or "-m sayhop").split()], cwd=A, env={**os.environ, "SAYHOP_TEST": "1", "SAYHOP_CHOICES": MINE + "/sayhop/choices.json", "PATH": f"{TMP}/bin:" + os.environ["PATH"], "SAYHOP_MIC": SINK + ".monitor", "XDG_CONFIG_HOME": XDG["XDG_CONFIG_HOME"]}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         threading.Thread(target=lambda: ([L.put(l.strip()) for l in app.stdout], L.put(None)), daemon=True).start()
         def until(*starts, t=30):
             end = time.time() + t
@@ -64,17 +108,25 @@ def main(names):
                 time.sleep(.1); w = next((x for x in niri("windows") if x["id"] not in old), None)
                 if w: break
             time.sleep(1.2); action("focus-window", "--id", str(w["id"])); time.sleep(.3); size = w["layout"]["window_size"]; print("==", n, w["app_id"], size)
-            if n == "dolphin":  # hide the side panel: it names your disks
+            if cmd[0] == "dolphin":  # hide the side panel: it names your disks
                 m = Manos(A + "/sayhop-hands"); m(op="ventana", id=w["id"]); m(op="tecla", teclas=["f9"]); time.sleep(.5); m.p.stdin.close()
-            for i, (f, check) in enumerate(orders):
+            for i, (f, check, *yes) in enumerate(orders):
                 assert niri("focused-window")["id"] not in start, "another window has the focus"
-                OPEN or key("abajo"); time.sleep(.1); subprocess.run(["pacat", "--device=" + SINK, "--raw", "--format=s16le", "--rate=24000", "--channels=1", "--latency-msec=20", pcm(f)]); OPEN or key("arriba")
-                l = until("[ok]", "[stop]", "[ask]"); time.sleep(.4); now = next((x["layout"]["window_size"] for x in niri("windows") if x["id"] == w["id"]), size); now != size and print("     the window changed size:", size, now)
+                OPEN or key("abajo"); time.sleep(.1); began = time.time(); subprocess.run(["pacat", "--device=" + SINK, "--raw", "--format=s16le", "--rate=24000", "--channels=1", "--latency-msec=20"], input=sound(f)); first = began + len(sound(f.split(" | ")[0])) / 48000; OPEN or key("arriba")
+                LAST[0] = ""; l = until("[ok]", "[stop]", "[ask]", "[answer]"); LAST[0] = l.removeprefix("[answer]") if l.startswith("[answer]") else ""; print(f"     {time.time() - first:.2f} s from the end of the first words to the result")
+                if yes and l.startswith("[ask]"):
+                    time.sleep(.5)
+                    for s in ("abajo", "arriba") * 2: key(s); time.sleep(.08)
+                    l = until("[ok]", "[stop]")
+                time.sleep(.4); now = next((x["layout"]["window_size"] for x in niri("windows") if x["id"] == w["id"]), size); now != size and print("     the window changed size:", size, now)
                 if PIC: subprocess.run(["grim", "-s", "0.6", f"{PIC}/{n}-{i}.png"])
                 good = check(w) if check else None; t = time.time()
                 while good is False and time.time() - t < 2: time.sleep(.2); good = check(w)  # a window takes a moment to close
-                bad += good is False; good is False and print("     windows:", [(x["app_id"], x["title"]) for x in niri("windows") if x["id"] not in start]); print("LOOK" if good is None else "GOOD" if good else "BAD ", n, "|", f, flush=True)
+                bad += good is False; good is False and print("     windows:", [(x["app_id"], x["title"]) for x in niri("windows") if x["id"] not in start], [t.strip()[:120] for t in texts(w).split(" | ") if len(t.strip()) > 14][:6]); print("LOOK" if good is None else "GOOD" if good else "BAD ", n, "|", f, flush=True)
             time.sleep(1.8); action("close-window", "--id", str(w["id"])); time.sleep(.3); os.killpg(p.pid, signal.SIGKILL); p.wait(5)  # it may be asking to save the test file
+            for x in niri("windows"):  # what the agent opened: a program that allows one copy would not open a window for the next case
+                if x["id"] not in start: action("close-window", "--id", str(x["id"]))
+            time.sleep(.8)
     finally:
         if app: app.send_signal(signal.SIGTERM); app.wait(8)
         for x in niri("windows"):

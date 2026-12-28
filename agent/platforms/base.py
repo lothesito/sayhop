@@ -1,6 +1,7 @@
 """What Sayhop needs from an operating system. Each system implements this once; the rest of the program only knows these names."""
 from __future__ import annotations
 
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Callable, Container, Iterable, Iterator, Optional
@@ -41,11 +42,22 @@ class Output:
 
 
 @dataclass(frozen=True)
+class Space:
+    """One workspace."""
+    number: int  # as the person counts them, from 1
+    focused: bool
+    windows: tuple[int, ...] = ()  # ids
+
+
+@dataclass(frozen=True)
 class Program:
     name: str
     about: str
-    app: str  # matches Window.app when it is open
+    app: str
     launch: Callable[[], bool] = field(compare=False, repr=False)
+    alias: str = ""  # its windows may use another name
+
+    def owns(self, win: Window) -> bool: return bool(win.app) and win.app.lower() in (self.app.lower(), self.alias.lower())
 
 
 class Node:
@@ -89,6 +101,8 @@ class Frame:
 class Desktop(ABC):
     """Windows, monitors and pictures."""
     bar_in_pictures = True  # our own piece shows in the pictures of a window
+    focus_follows_pointer = True  # crossing another window with the pointer may give it the focus
+    lacks: dict[str, str] = {}  # the same as Platform.lacks, for this desktop
 
     @abstractmethod
     def focused(self) -> Optional[Window]: ...
@@ -114,6 +128,24 @@ class Desktop(ABC):
     def picture(self, win: Window, box: Box):
         """The window as an RGB picture. `box` is its place on the desktop."""
 
+    def window_actions(self) -> dict[str, Callable[[Window], bool]]:
+        """What can be done to any window, open or behind others. Closing is `close`."""
+        return {}
+    def spaces(self) -> list[Space]:
+        """The workspaces of the monitor that has the focus. Empty when they cannot be chosen."""
+        return []
+    def go_to_space(self, number: int) -> bool: return False
+    def send_to_space(self, win: Window, number: int) -> bool: return False
+
+    def full_screen(self) -> bool:
+        """Does the window that has the focus take its whole monitor? Then our own piece goes away while it has nothing to say, like every bar."""
+        w = self.focused()
+        if not w: return False
+        o = self.output(); return w.size[0] >= o.width and w.size[1] >= o.height
+    def changes(self) -> Iterator[None]:
+        """One value each time that the windows may have changed. A desktop that can tell it should not be asked all the time."""
+        while True: yield; time.sleep(1)
+
     def settled(self, win: Window) -> Window:
         """Waits until the window stops sliding into place."""
         return win
@@ -125,12 +157,15 @@ class Desktop(ABC):
 
 class Platform(ABC):
     name = ""
-    talk_key = 0  # code of the key that people hold to talk
-    stop_key = 0  # two taps stop everything
-    shortcut_keys: dict[int, str] = {}  # the keys that can be a shortcut, because they write nothing, and what a person calls them
+    talk_key: tuple[int, ...] = ()  # codes of the keys that people hold to talk
+    stop_key: tuple[int, ...] = ()  # two taps stop everything
+    shortcut_keys: dict[int, str] = {}  # the keys that can be a shortcut by themselves, because they write nothing, and what a person calls them
+    modifiers: dict[int, str] = {}  # the ones of the left side that make a combination with any other key
+    other_keys: dict[int, str] = {}  # names of the keys that only serve in a combination
     mouse_buttons: tuple[int, ...] = ()  # the ones that always mean a click
     back_keys: list[str] = []  # previous page in a browser
     private_apps: tuple[str, ...] = ()  # they show passwords or run what you type
+    lacks: dict[str, str] = {}  # what this system cannot do → why. tests/contract.py fails when something is missing and is not here
     desktop: Desktop
 
     @abstractmethod
@@ -147,7 +182,8 @@ class Platform(ABC):
     @abstractmethod
     def programs(self) -> list[Program]: ...
     @abstractmethod
-    def open_url(self, url: str) -> None: ...
+    def open_url(self, url: str) -> None:
+        """Opens a page, and brings its window to the front."""
     @abstractmethod
     def recorder(self, hands: str, microphone: str = "") -> list[str]:
         """Command that writes the microphone to stdout: raw, 16 bits, 24 kHz, mono."""

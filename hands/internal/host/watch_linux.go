@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unsafe"
@@ -13,7 +14,12 @@ import (
 const (
 	eventSize = 24
 	evKey     = 1
+	evRel     = 2 // a mouse that moves
+	evAbs     = 3 // a finger on a touchpad
 )
+
+// personMoved says that the pointer may not be where we left it.
+var personMoved atomic.Bool
 
 // Watch calls key for every key or mouse button of the person. It only sees codes and never keeps them.
 func Watch(key func(code int, down bool)) error {
@@ -40,6 +46,9 @@ func watchDevice(path string, key func(int, bool)) {
 		}
 		for i := 0; i+eventSize <= n; i += eventSize {
 			kind, code, value := binary.LittleEndian.Uint16(b[i+16:]), binary.LittleEndian.Uint16(b[i+18:]), binary.LittleEndian.Uint32(b[i+20:])
+			if kind == evRel || kind == evAbs {
+				personMoved.Store(true)
+			}
 			if kind == evKey && value < 2 { // 2 is a key that repeats
 				key(int(code), value == 1)
 			}

@@ -82,6 +82,14 @@ int sh_focused(void) {
 
 // --- mouse and keyboard
 
+bool sh_pointer(double *x, double *y) {
+    CGEventRef e = CGEventCreate(NULL);
+    if (!e) return false;
+    CGPoint p = CGEventGetLocation(e);
+    CFRelease(e); *x = p.x; *y = p.y;
+    return true;
+}
+
 void sh_move(double x, double y) { post(CGEventCreateMouseEvent(source(), kCGEventMouseMoved, CGPointMake(x, y), kCGMouseButtonLeft), 0); }
 
 void sh_button(double x, double y, int down, int count) {

@@ -69,7 +69,7 @@ fn general(s: State, mut v: ui.View<Msg>) {
 
 fn now_words(s: State) -> str {
     if !s.text.is_empty() { return s.text.clone() }
-    if s.kind == "listen" || s.kind == "hear" { "Te escucho" } else if s.kind == "work" { "Trabajando" } else { "Micrófono cerrado" }
+    if s.kind == "listen" || s.kind == "hear" { "Te escucho" } else if s.kind == "work" || s.kind == "aside" { "Trabajando" } else { "Micrófono cerrado" }
 }
 
 fn mic_row(s: State, mut v: ui.View<Msg>, i: u64) {

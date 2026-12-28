@@ -8,6 +8,8 @@ namespace sayhop_ui
     Talk, Stop
     /// The panel under the pointer.
     Unfold, Fold
+    /// The answer was read.
+    Shut
     /// The window.
     Open, Go(Page), Quit
     Pick(Look), Catch(Shortcut), Microphone(u64), Mute(u64)
@@ -25,8 +27,12 @@ pub struct State {
     facts: Facts = Facts { look: "", talk: "", stop: "", catching: "", note: "", mics: [], mic: 0, mute: 0 }
     unfolded: bool = false
     page: Page = .General
+    /// A full screen window is under it.
+    covered: bool = false
     /// How wide the pill is going to be.
     goal_w: f32 = 0.0
+    /// How high the words of an answer are.
+    goal_h: f32 = 0.0
     /// The mouse is over the pointer.
     over: bool = false
     /// The own letters are loaded.
@@ -42,6 +48,7 @@ fn answer(mut s: State, m: Msg) -> str {
         .Stop => "stop\n",
         .Unfold => { s.unfolded = true; "" },
         .Fold => { s.unfolded = false; if s.facts.catching != "" { "catch none\n" } else { "" } },
+        .Shut => { s.until_ns = 1; "" },
         .Open => { s.unfolded = false; "open\n" },
         .Go(page) => { s.page = page; if s.facts.catching != "" { "catch none\n" } else { "" } },
         .Quit => "quit\n",

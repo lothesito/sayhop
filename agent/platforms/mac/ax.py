@@ -48,6 +48,12 @@ def place(ref):
     return _box(get(ref, "AXPosition"), get(ref, "AXSize"))
 
 
+def put(ref, x, y, width, height):
+    """Moves and resizes a window. Twice the place: a window that does not fit where it is refuses to grow."""
+    place = AS.AXValueCreate(AS.kAXValueCGPointType, Quartz.CGPoint(x, y)); size = AS.AXValueCreate(AS.kAXValueCGSizeType, Quartz.CGSize(width, height))
+    return [AS.AXUIElementSetAttributeValue(ref, a, v) for a, v in (("AXPosition", place), ("AXSize", size), ("AXPosition", place))][1:] == [0, 0]
+
+
 class Context:
     """What the elements of one window share: the program and the corner of the window."""
     def __init__(self, app, window): self.app, self.window = app, window; self.move()

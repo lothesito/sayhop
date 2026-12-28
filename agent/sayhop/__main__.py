@@ -70,6 +70,7 @@ def main():
         panel = Panel(choices, hands, session, bar, keys.press); hands.al_capturar = panel.caught; panel.apply(); panel.show(); bar.listen(panel)
         signal.signal(signal.SIGUSR1, lambda *_: threading.Thread(target=panel.open, daemon=True).start())
         bar("ok", "Sayhop listo · toca la flecha y habla", 6)
+        threading.Thread(target=bar.watch, args=(here.desktop,), daemon=True).start()
         if not TEST: panel.open()
         if TEST: threading.Thread(target=simulated_keys, args=(hands,), daemon=True).start()
         serve(session, keys, hands)

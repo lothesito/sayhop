@@ -4,6 +4,7 @@ package host
 
 import (
 	"context"
+	"iter"
 	"time"
 
 	"sayhop/hands/internal/desktop"
@@ -23,6 +24,10 @@ type Host interface {
 	GoToEnd(ctx context.Context) error
 	// Type writes in the field that has the focus. The first value tells if the text went in one piece.
 	Type(ctx context.Context, text string) (bool, error)
+	// Pointer is where the pointer is now. False when the system does not tell.
+	Pointer(ctx context.Context) (desktop.Point, bool)
+	// Move takes the pointer through each point, when it comes. Clicking and scrolling go to their place by themselves: this is the way there.
+	Move(ctx context.Context, way iter.Seq[desktop.Point]) error
 	Scroll(ctx context.Context, p desktop.Point, lines int) error
 	// ReleaseAll lets go of every key and button.
 	ReleaseAll() error
@@ -32,5 +37,6 @@ type Host interface {
 // Info is what changes between systems and the rest needs to know.
 type Info struct {
 	Esc, Allow int           // key codes
+	Twins      map[int]int   // right key → the left one that does the same
 	FocusEvery time.Duration // how often it is reasonable to ask for the focus
 }

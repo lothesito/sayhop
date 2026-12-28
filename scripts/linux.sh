@@ -13,7 +13,7 @@ platform_start() {
   local env=() v
   for v in $(compgen -e SAYHOP_ || true); do env+=("--setenv=$v"); done
   # keys that live in the environment go by name, so their value never shows in a command line
-  for v in $(cd "$agent" && python3 -c 'import nube; print(*{nube.config(r).get("key_env") or "" for r in nube.ROLES[:7]})'); do [ -z "${!v:-}" ] || env+=("--setenv=$v"); done
+  for v in $(cd "$agent" && python3 -c 'import nube; print(*{nube.config(r).get("key_env") or "" for r in nube.ROLES[:8]})'); do [ -z "${!v:-}" ] || env+=("--setenv=$v"); done
   systemd-run --user --quiet --collect --unit="$unit" --property=Restart=on-failure --property=RestartSec=2 --working-directory="$agent" "${env[@]}" python3 -u -m sayhop
 }
 platform_stop() { systemctl --user stop "$unit"; }
