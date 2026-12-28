@@ -128,6 +128,9 @@ class Session:
 
     def _think(self, words):
         """In the background: what the order needs if it ends with these words."""
+        way = self.routes.answer(words)
+        if self.page.tree and (self.steps.wants(way) or way.to == "aqui" and not self.page.blind):
+            self._see_all()
         first = threading.Thread(target=self.steps.prepare, args=(words,), daemon=True)
         first.start()
         if self.page.tree:
@@ -139,6 +142,12 @@ class Session:
             if self.worker.names_element():
                 self.ear.settle(words)
         first.join()
+
+    def _see_all(self):
+        try:
+            self.page.see_all()
+        except Exception as x:
+            print("see:", type(x).__name__, str(x)[:120], flush=True)
 
     def wait_window(self, before, way):
         """After opening something. A page may open in the browser window that was already there."""
@@ -225,6 +234,7 @@ class Session:
             elif words:
                 self.bar("hear", words)
                 self.shown = self.shown or began and round(time.time() * 1000 - began)
+                self.routes.early(words)
                 self.ahead.go(words if event == "texto" else None)
 
     def _clock(self, heard):

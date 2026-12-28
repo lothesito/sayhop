@@ -6,7 +6,7 @@ import re
 from collections import Counter
 from typing import NamedTuple
 
-from . import choose, plan
+from . import choose, plan, sight
 from .changes import NOTHING
 from .choose import REASONS, Chooser
 from .gesture import CLICK, RIGHT
@@ -100,6 +100,8 @@ class Worker:
 
     def prepare(self, phrase):
         """Works out the first step with the words heard so far."""
+        if self.page.blind and not self.page.whole:
+            return
         self.page.read()
         self.risk.start()
         self.chooser.prepare(self._order(phrase), self.page)
@@ -120,14 +122,42 @@ class Worker:
         self.hands.person.clear()
         if self.page.follow() or not self.chooser.is_fresh(phrase):
             self.page.read()
-        try:
-            order.end = self._choose(order)
-        except Doubt as why:
-            print("planner:", why, flush=True)
-            order.end = self._plan(order)
+        order.end = self.page.blind and not self.page.whole and self._at_sight(order) or self._with_all(order)
         order.usd = self.ledger.usd - usd
         self.page.used()
         return order
+
+    def _at_sight(self, order):
+        """In a window that publishes nothing, one click may be all. Returns how it ended, or nothing if that is not clear."""
+        page = self.page
+        page.image = page.picture()
+        try:
+            at = sight.find(order.phrase, page.image, page.screen.w, self.ledger.paid)
+        except Exception as x:
+            at = self.ledger.failed("sight", x)
+        if self.hands.person.is_set():
+            return STOPPED
+        if not at:
+            return None
+        e, before = page.point_out(*at, order.phrase[:50]), page.now()
+        fail = self.touch.at_sight(order, order.step(f"clic a la vista en ({at[0]:.0f}, {at[1]:.0f})"), e)
+        change = NOTHING
+        if not fail:
+            page.settle()
+            change = page.change(before, self.touch.last)
+            order.notes.append(f"clic en lo que pidió → {change}")
+        page.tree and page.tree.forget_spots()
+        if fail == UNREACHABLE:
+            return None
+        return fail or (DONE if change != NOTHING else f"{ASK}hice clic ahí y no veo ningún cambio")
+
+    def _with_all(self, order):
+        self.page.see_all()
+        try:
+            return self._choose(order)
+        except Doubt as why:
+            print("planner:", why, flush=True)
+            return self._plan(order)
 
     def _choose(self, order):
         """Jev picks one element after another."""

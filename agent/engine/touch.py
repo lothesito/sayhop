@@ -52,6 +52,10 @@ class Touch:
     def click(self, order, step, e, times=1, risky=False):
         return self._do(order, step, e, dict(op="clic"), times, risky)
 
+    def at_sight(self, order, step, e):
+        """What was found in the picture. It is already known that it does not send, pay or delete anything."""
+        return self._do(order, step, e, dict(op="clic"), safe=True)
+
     def write(self, order, step, e, text):
         op, erased = self._keep_text(order, e, in_one_line(text))
         fail = self._do(order, step, e, op)

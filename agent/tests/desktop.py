@@ -272,6 +272,12 @@ CASES = dict(
             ("cierra este programa", lambda w: not mine("org.kde.kclock")),
         ],
     ),
+    # one click in a program that publishes nothing, and an order that does not need its window
+    sight=(
+        ["soffice", f"-env:UserInstallation=file://{TMP}/lo", "--norestore", "--nologo", "--calc"],
+        dict(AT_SPI_BUS_ADDRESS="unix:path=/nonexistent", GTK_A11Y="none", QT_ACCESSIBILITY="0"),
+        [("abre el menú insertar", None), ("pon la letra en negrita", None), ("Abre Google.", page_in_front)],
+    ),
     blind=(["kcalc"], dict(AT_SPI_BUS_ADDRESS="unix:path=/nonexistent", QT_ACCESSIBILITY="0"), [("siete más ocho, dale igual", None)]),
 )
 

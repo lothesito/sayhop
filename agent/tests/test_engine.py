@@ -5,7 +5,7 @@ import threading
 import unittest
 from unittest import mock
 
-from engine import choose, plan, popup
+from engine import choose, plan, popup, sight
 from engine.changes import PIECE, difference, in_small, in_text, without_piece
 from engine.ledger import Ledger
 from engine.live import fits
@@ -15,12 +15,14 @@ from engine.page import Piece
 from engine.privacy import is_private
 from engine.screen import Screen
 from engine.touch import addition, in_one_line
+from engine.tree import BUTTON
 from engine.words import forbidden, is_stop
 from engine.worker import Worker
 from PIL import Image, ImageDraw
 from platforms import here
+from platforms.base import NotPublished
 
-from .window import Control, Screenful, Script
+from .window import Control, Screenful, Script, blue
 
 
 def button(name, x=10, y=100, **more):
@@ -122,6 +124,57 @@ class Slow(Case):
         menu = Control("push button", "Preferencias", (10, 10, 200, 30), does=opens)
         self.window(menu, picks=[("Preferencias", 0.95), ("terminado", 0.9, 0.95)])
         self.assertEqual((self.do("abre preferencias"), self.did), (DONE, [("Preferencias", 1)]))
+
+
+class AtSight(Case):
+    """A program that publishes nothing: there is only its picture."""
+
+    def blind(self, does=None, **sight):
+        target = button("Fotos", 300, 200, does=does)
+        target.on.add("checked")  # drawn in blue
+        self.window(target, picks=[("Fotos", 0.95), ("terminado", 0.9, 0.95)], sight=dict(esta=0.9, basta=0.9, peligro=0) | sight)
+        listed = mock.Mock(side_effect=lambda *a, **k: [(BUTTON, "Fotos", 350, 215)])
+        for patch in (mock.patch.object(here, "frame", side_effect=NotPublished), mock.patch("engine.live.eyes.look", listed)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        return listed
+
+    def test_one_click_needs_no_list(self):
+        listed = self.blind()
+        self.assertEqual((self.do("abre fotos"), self.did, self.script.pictures), (DONE, [("Fotos", 1)], 2))
+        self.assertFalse(listed.called)
+
+    def test_what_is_not_clear_goes_to_the_list(self):
+        for doubt in (dict(esta=0.1), dict(basta=0.1), dict(peligro=0.9)):
+            with self.subTest(doubt):
+                listed = self.blind(**doubt)
+                self.assertEqual((self.do("abre fotos"), self.did, self.script.pictures), (DONE, [("Fotos", 1)], 1))
+                self.assertTrue(listed.called)
+
+    def test_the_picture_stays_here_until_an_order_needs_it(self):
+        listed = self.blind()
+        self.worker.open()
+        self.worker.prepare("abre google")
+        self.assertEqual((self.script.pictures, listed.called), (0, False))
+
+    def test_it_says_when_nothing_happened(self):
+        self.blind(does=lambda control: None)
+        self.assertIn("no veo ningún cambio", self.do("abre fotos"))
+        self.assertEqual(self.did, [("Fotos", 1)])
+
+    def test_a_small_button_of_a_wide_window(self):
+        """One look is not enough: a hundredth of the picture is more than half of the button."""
+        lines = mock.Mock(
+            ask=lambda path, body: dict(
+                answers={id: dict(noul=float(id != "peligro")) for id in body["questions"]} | dict(donde=blue(body))
+            )
+        )
+        for x, y in ((3, 2), (900, 500), (1780, 1070), (611, 333)):
+            image = Image.new("RGB", (3616, 2176), "white")
+            ImageDraw.Draw(image).rectangle([2 * x, 2 * y, 2 * x + 48, 2 * y + 24], fill="blue")
+            with self.subTest(at=(x, y)), mock.patch("providers.lines", lambda role: lines):
+                a, b = sight.find("abre fotos", image, 1808, lambda answer: None)
+                self.assertTrue(x + 4 <= a <= x + 20 and y + 2 <= b <= y + 10, (a, b))
 
 
 class Planner(Case):

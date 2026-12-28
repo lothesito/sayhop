@@ -1,11 +1,13 @@
 """A window, a mouse and models that only exist here: the engine works on them as on the real ones, without a screen or a network."""
 
+import base64
+import io
 import json
 import re
 import threading
 
 from engine import models
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 from platforms.base import Desktop, Frame, Gone, Node, Output, Popup, Window
 
 W, H = 800, 600
@@ -152,11 +154,25 @@ class Screenful(Desktop):
         return dict(ok=True)
 
 
+def blue(body):
+    """The box of what is blue in the picture, in hundredths of it, as Jev gives it."""
+    (picture,) = body["assets"].values()
+    image = Image.open(io.BytesIO(base64.b64decode(picture["data_base64"]))).convert("RGB")
+    red, _, blue = image.split()
+    box = ImageChops.subtract(blue, red).point(lambda v: 255 * (v > 128)).getbbox()
+    if not box:
+        return dict(confidence=0.1, box=dict(left=0, top=0, right=1, bottom=1))
+    sides = zip(("left", "top", "right", "bottom"), box, image.size * 2)
+    return dict(confidence=0.9, box={side: round(v / whole, 2) for side, v, whole in sides})
+
+
 class Script:
     """The models. `picks` is what Jev chooses, one after another: (name or reason, how sure, how finished); `plans`, what the planner writes, with names in place of numbers."""
 
-    def __init__(self, picks=(), plans=(), risky=(), fields=None, gesture="normal"):
+    def __init__(self, picks=(), plans=(), risky=(), fields=None, gesture="normal", sight=None):
         self.picks, self.plans, self.risky, self.fields, self.gesture = list(picks), list(plans), risky, fields or {}, gesture
+        self.sight = sight  # what Jev says of a picture; the place is the one of the blue control
+        self.pictures = 0  # how many it was sent
         self.rules = []  # and its instructions
         self.asked = []  # what the planner was told
 
@@ -165,6 +181,11 @@ class Script:
 
     def ask(self, path, body):
         assert path == models.DECISIONS, path  # the window of the test has no nameless buttons to look at
+        if "assets" in body:
+            self.pictures += 1
+            return dict(
+                answers={id: dict(noul=self.sight.get(id)) for id in body["questions"]} | dict(donde=blue(body)), usage=dict(cost=0.001)
+            )
         return dict(answers={id: self._answer(id, q, body["state"]) for id, q in body["questions"].items()}, usage=dict(cost=0.001))
 
     def _answer(self, id, q, state):

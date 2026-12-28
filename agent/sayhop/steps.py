@@ -67,6 +67,7 @@ class Steps:
         self.heard, self.scene = heard, self._scene(phrase)
         ready, self.first = self.first, None
         for _ in range(STEPS):
+            s.page.tree and s.page.see_all()
             self._look(self.scene)
             try:
                 what, text = ready[1] if ready and ready[0] == self.scene else director.following(self.scene, s.ledger.paid)

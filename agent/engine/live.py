@@ -10,7 +10,7 @@ from platforms.base import Gone, Node, NotPublished
 from . import eyes, popup
 from .changes import difference, in_small, without_piece
 from .screen import Moved
-from .tree import FIELD, WEB, Line, Tree
+from .tree import BUTTON, FIELD, WEB, Line, Tree
 
 BIG_LIST = 40  # children: from here on, only the ones near the screen are read
 HUGE_TABLE = 5000  # a spreadsheet publishes every possible cell
@@ -48,6 +48,7 @@ class Live(Tree):
         `popups` are the menus that the program leaves out of the tree of the window."""
         super().__init__(1.0)
         self.win, self.screen, self.picture, self.aside, self.paid, self.popups = win, screen, picture, aside, paid, popups
+        self.whole = False  # its picture goes to a model only when an order needs it
         self.pointer = (0, 0), None  # where a menu may open, and the picture before that
         self.born = time.time()
         self.full = False  # it publishes something besides its bars
@@ -192,6 +193,8 @@ class Live(Tree):
 
     def _from_picture(self, lines):
         """What the tree does not say is read from the picture: nothing published, an empty middle, or a change that the tree does not show."""
+        if not self.whole and not self._has_middle(lines):
+            return self._spots_as_lines()
         tree = [[p if isinstance(p, str) else (p.name, p.value, p.checked) for p in line.parts] for line in lines]
         image = self.picture()
         moved, looked = self._watch(image, tree), False
@@ -266,6 +269,13 @@ class Live(Tree):
         """A click on (x, y) wrote something small in another place, such as a digit on the display of a calculator."""
         return not self.published() and in_small(*without_piece(before, after, self.screen.w), self.screen.w, x, y)
 
+    def point_out(self, x, y, name):
+        """The only thing that is known of the picture."""
+        self.spots, self.seen = [(BUTTON, name, x, y)], None
+
+    def forget_spots(self):
+        self.spots, self.seen = [], None
+
     def forget_field(self, e):
         self.spots = [s for s in self.spots if s[:2] != (FIELD, e.name)]
 
@@ -288,4 +298,4 @@ class Live(Tree):
         """The same window, one order later: a menu may still be open."""
         for what in ("seen", "published_before", "spots", "popup", "base", "parts", "unseen"):
             setattr(self, what, getattr(old, what))
-        self.look_at_change()  # there is time to read it while the person talks
+        old.full and self.look_at_change()  # there is time to read it while the person talks
