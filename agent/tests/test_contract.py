@@ -30,12 +30,13 @@ SECRETS = re.compile(
     r"sys\.platform|platform\.system\(|here\.name|\b(niri|swaymsg|hyprctl|osascript|AppKit|Quartz|xdg-open|busctl|grim|wpctl)\b"
 )
 
-OURS = {"sayhop", "engine", "platforms", "providers", "tests"}
+OURS = {"sayhop", "engine", "platforms", "providers", "dialects", "tests"}
 KNOWS = {
     "sayhop": {"sayhop", "engine", "platforms", "providers"},
     "engine": {"engine", "platforms", "providers"},
     "platforms": {"platforms"},
-    "providers.py": set(),
+    "providers.py": {"dialects"},
+    "dialects.py": set(),
 }
 
 

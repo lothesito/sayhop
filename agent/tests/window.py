@@ -202,7 +202,7 @@ class Script:
             return dict(noul=self.finished)
         return dict(noul=1 if id == "tocar" else float(q["instructions"]["boton"] in self.risky))
 
-    def stream(self, path, body):
+    def stream(self, body):
         asked = body["messages"][-1]["content"]
         self.asked.append(asked)
         self.rules.append(body["messages"][0]["content"])

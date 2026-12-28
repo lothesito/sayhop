@@ -34,6 +34,7 @@ case "${1:-run}" in
   setup) platform_setup; build; save_key; add_command; platform_install; check && echo "Listo. Ábrelo desde el menú de programas (Sayhop) o con: sayhop start" ;;
   build) build ;;
   check) check ;;
+  models) cd "$agent"; shift; python -m sayhop.trial "$@" ;;
   run) built || build; cd "$agent"; python -u -m sayhop ;;
   start)
     if platform_running; then (cd "$agent" && python -m sayhop); echo "Sayhop ya estaba encendido: abrí su ventana."; exit 0; fi
@@ -44,5 +45,5 @@ case "${1:-run}" in
   stop) if platform_running; then platform_stop; echo "Apagado."; else echo "Ya estaba apagado."; fi ;;
   status) if platform_running; then echo "Encendido."; else echo "Apagado."; fi ;;
   log) platform_log "${2:-40}" ;;
-  *) echo "Uso: sayhop [setup|build|start|stop|status|check|log|run]"; exit 2 ;;
+  *) echo "Uso: sayhop [setup|build|start|stop|status|check|models|log|run]"; exit 2 ;;
 esac

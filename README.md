@@ -164,19 +164,17 @@ The cases were written by the author of the prompts, so treat them as a check, n
 
 OpenRouter is only the default. Put your own key in `~/.config/sayhop/openrouter.key` (mode 600) or in `OPENROUTER_API_KEY`.
 
-To use anything else, copy `providers.example.json` to `~/.config/sayhop/providers.json`. Each role can have its own provider: `hear`, `decide`, `extract`, `plan`, `backup`, `vision`, `look`, `search`, `speech`.
+**With any other provider, ask your coding agent**: «set up this repository with the models that I have». [`AGENTS.md`](AGENTS.md) tells it how, and `sayhop models` tells it if it did it right. By hand, copy `providers.example.json` to `~/.config/sayhop/providers.json`: the same file explains each field.
 
-| Role | What the provider needs |
-|---|---|
-| `decide`, `extract` | A decisions API, or any `/chat/completions` |
-| `plan`, `backup` | `/chat/completions` with streaming |
-| `vision`, `look` | `/chat/completions` with images |
-| `search` | `/chat/completions` that searches by itself: say so with `"web": true`. Without it, Sayhop opens the search in your browser and reads it |
-| `hear` | `/audio/transcriptions`, such as a local Whisper server |
+It takes the formats Chat Completions, Responses and Messages (Anthropic) for everything except the voice, which needs `/audio/transcriptions`, such as a local Whisper server. Each role can have its own provider: `hear`, `decide`, `extract`, `plan`, `backup`, `vision`, `look`, `search`.
 
-`cd agent && python3 providers.py` prints which provider each role uses and which key is missing. A role with another URL never receives the OpenRouter key. An invalid or missing answer counts as "not sure".
+```bash
+sayhop models    # asks each model something with a known answer: does it work, is it right, how long does it take
+```
 
-A chat model can decide, but it is slower. On 20 phrases, one run: Jev 0.20 s median, Claude Haiku 5.5 by chat 1.94 s, both 11 of 11 correct and no wrong click.
+A role with another URL never receives the OpenRouter key. An invalid or missing answer counts as "not sure". With a provider that has no live transcription, the words show when you stop talking, not while you talk. With one that has no decisions API, a click on a program that publishes no buttons always goes through the list of what is in the picture, which is slower.
+
+A chat model can decide, but it is slower. Time to know where an order goes, on 24 invented phrases, 3 times each: 0.42 s with the default (67 of 72 right), 1.02 s with Gemini 3.1 Flash Lite for everything (66), 3.31 s with Claude Haiku 5.5 for everything (67).
 
 ## Why Jev decides
 

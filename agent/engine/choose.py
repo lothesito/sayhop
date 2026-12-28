@@ -130,6 +130,13 @@ def with_other_quotes(phrase):
     return re.sub(r'"([^"]*)"', r"«\1»", phrase).replace('"', "")
 
 
+def dictation(phrase, fields):
+    """The question for the text of each field. `fields` is {id: name}."""
+    ask = "Texto exacto que la persona quiere poner en el campo «{}». Si se corrige, lo último que dijo. Nulo si no lo dijo."
+    questions = {i: dict(type="extract_text", instructions=ask.format(name)) for i, name in fields.items()}
+    return dict(model=models.EXTRACT, state=dict(frase=with_other_quotes(phrase)), questions=questions)
+
+
 class Dictated:
     """What the person wants to write in each field of the window. It is asked in the background."""
 
@@ -153,18 +160,10 @@ class Dictated:
         return (value or "").strip(' .,;:«»"“”') if missing <= 0.4 else ""
 
     def _ask(self, phrase, fields, ledger):
-        questions = {
-            i: dict(
-                type="extract_text",
-                instructions=f"Texto exacto que la persona quiere poner en el campo «{name or owner}». Si se corrige, lo último que dijo. Nulo si no lo dijo.",
-            )
-            for i, (name, owner) in list(fields.items())[:20]
-        }
+        body = dictation(phrase, {i: name or owner for i, (name, owner) in list(fields.items())[:20]})
         for _ in range(2):
             try:
-                answer = providers.lines("extract").ask(
-                    models.DECISIONS, dict(model=models.EXTRACT, state=dict(frase=with_other_quotes(phrase)), questions=questions)
-                )
+                answer = providers.lines("extract").ask(models.DECISIONS, body)
                 ledger.paid(answer)
                 for i, field in fields.items():
                     a = answer["answers"].get(i) or {}

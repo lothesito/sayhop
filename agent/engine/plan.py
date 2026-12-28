@@ -186,7 +186,7 @@ class Planner:
         for attempt in range(3 if role == "plan" else 1):
             time.sleep(0.3 * attempt)
             try:
-                events = providers.lines(role).stream(models.CHAT, body)
+                events = providers.lines(role).stream(body)
                 first = next(events, b"")
                 break
             except (providers.Refused, *providers.BROKEN) as x:
