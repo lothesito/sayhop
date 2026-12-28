@@ -2,6 +2,7 @@
 
 import io
 import json
+import os
 import unittest
 from unittest import mock
 
@@ -10,6 +11,8 @@ import providers
 from engine import models, sight
 from engine.plan import split_lines
 from PIL import Image
+
+from tests import start
 
 PICTURE = models.looking("m", "¿qué dice?", Image.new("RGB", (4, 4)), max_tokens=40)
 KEY = "a-secret"
@@ -90,6 +93,15 @@ class File(unittest.TestCase):
             self.assertRaisesRegex(RuntimeError, "nowhere/providers.json"),
         ):
             providers.config("plan")
+
+    def test_the_files_that_this_repository_gives_are_valid(self):
+        """The example that people copy, and the one that starts the whole program in the tests."""
+        with open(os.path.join(os.path.dirname(__file__), "../../providers.example.json")) as f:
+            example = json.load(f)
+        for name, file in dict(example=example, start=start.NOBODY).items():
+            for role in providers.NEEDED:
+                with self.subTest(name, role=role), mock.patch("providers._file", lambda: file):
+                    self.assertTrue(providers.config(role)["model"])
 
 
 class Names(Provider):

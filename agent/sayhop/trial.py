@@ -1,5 +1,6 @@
 """Asks every model something whose answer is known, with the real questions of the product: does each one work, is it right, how long does it
-take. Windows, names and voice are invented: it reads nothing of yours. Costs less than one US cent.
+take. Windows, names and voice are invented: it reads nothing of yours. Each one answers five times, and has to be right
+in all of them.
 
     sayhop models            for a person
     sayhop models --json     for a program, or for an agent that is setting this up
@@ -31,6 +32,9 @@ WINDOW = """# Notas
 ## Contactos
 [5] fila: Rosa Medina · [6] fila: Tomás Arce"""
 SLOW = dict(hear=1.5, decide=1.0, extract=2.0, plan=2.5, backup=3.0, vision=2.0, look=5.0, search=12.0)  # seconds: more is felt
+TIMES = dict(
+    search=1
+)  # the others, 5: a model that is wrong 6 times out of 10 passes one try 4 times out of 10, and five tries 1 out of 100
 
 
 class Pick(NamedTuple):
@@ -180,20 +184,40 @@ TRIALS = dict(
 # --- all of them
 
 
+def _say(x):
+    return (str(x) if isinstance(x, (Wrong, RuntimeError)) else f"{type(x).__name__}: {x}")[:300]
+
+
+def _repeat(role):
+    """The seconds of each good answer, and what was wrong with the others."""
+    took, bad = [], []
+    for _ in range(TIMES.get(role, 5)):
+        try:
+            took.append(TRIALS[role]())
+        except Exception as x:
+            bad.append(_say(x))
+            if len(bad) == 2 and not took:
+                break  # it does not work: more tries only make the person wait
+    return took, bad
+
+
 def _try(role):
     """What happened with a role, for --json."""
-    told = dict(role=role, ok=False, skipped=False, seconds=None, slow=False, provider="", api="", model="", problem="")
+    told = dict(role=role, ok=False, skipped=False, right=0, times=0, seconds=None, slow=False, provider="", api="", model="", problem="")
     try:
         c = providers.config(role)
         providers.key(role)
-        told |= dict(provider=c["url"], api=c["api"], model=c.get("model") or "built-in")
-        seconds = TRIALS[role]()
-        told |= dict(ok=True, skipped=seconds is None)
-        if seconds is not None:
-            told |= dict(seconds=round(seconds, 2), slow=seconds > SLOW[role])
     except Exception as x:
-        problem = str(x) if isinstance(x, (Wrong, RuntimeError)) else f"{type(x).__name__}: {x}"
-        told["problem"] = problem[:300]
+        return told | dict(problem=_say(x))
+    took, bad = _repeat(role)
+    times = len(took) + len(bad)
+    told |= dict(provider=c["url"], api=c["api"], model=c.get("model") or "built-in", ok=not bad, right=len(took), times=times)
+    if bad:
+        told["problem"] = f"{len(bad)} of {times} times: {bad[0]}" if took else bad[0]
+    if None in took:
+        return told | dict(skipped=True, right=0, times=0)
+    if took:
+        told |= dict(seconds=round(median(took), 2), slow=median(took) > SLOW[role])
     return told
 
 

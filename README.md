@@ -150,7 +150,7 @@ The cases were written by the author of the prompts, so treat them as a check, n
 
 ## Limits
 
-- **Never tested with a real human voice.** Tests use synthetic voices, test pages and clean copies of native programs. Slack, Discord, Spotify and the like were not tested.
+- **Hardly tested by people.** One person used it for a day: of 29 orders, it says that it did 16. The automatic tests use synthetic voices, test pages and clean copies of native programs, and there it does much better.
 - It cannot select text, or copy and paste. The keys it presses are Enter and «go back». It drags only inside one window, and both ends have to be in sight.
 - A context menu is used only if the program tells what it has. On Linux that was checked in Dolphin, Thunar, KWrite, Chromium and LibreOffice. If the program says nothing, Sayhop stops there: a wrong guess in a menu could delete something.
 - Programs read from a picture are slow, and small unlabelled icons can be missed.
@@ -169,7 +169,7 @@ OpenRouter is only the default. Put your own key in `~/.config/sayhop/openrouter
 It takes the formats Chat Completions, Responses and Messages (Anthropic) for everything except the voice, which needs `/audio/transcriptions`, such as a local Whisper server. Each role can have its own provider: `hear`, `decide`, `extract`, `plan`, `backup`, `vision`, `look`, `search`.
 
 ```bash
-sayhop models    # asks each model something with a known answer: does it work, is it right, how long does it take
+sayhop models    # asks each model five times something with a known answer: does it work, is it right, how long does it take
 ```
 
 A role with another URL never receives the OpenRouter key. An invalid or missing answer counts as "not sure". With a provider that has no live transcription, the words show when you stop talking, not while you talk. With one that has no decisions API, a click on a program that publishes no buttons always goes through the list of what is in the picture, which is slower.

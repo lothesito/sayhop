@@ -77,6 +77,26 @@ class Trial(unittest.TestCase):
         Good.wrong = dict(vision="no sé")
         self.assertIn("no sé", self.bad()[1]["vision"])
 
+    def vision(self, *happens):
+        """What is told of a role when these things happen, one after another."""
+        with mock.patch.dict(trial.TRIALS, vision=mock.Mock(side_effect=happens)):
+            code, out = self.run_it("--json")
+        return code, next(r for r in json.loads(out)["roles"] if r["role"] == "vision")
+
+    def test_a_model_that_is_right_only_sometimes_is_not_ready(self):
+        """A new agent got «ready» with a model that read badly six times out of ten: it was asked only once."""
+        code, told = self.vision(0.1, 0.1, trial.Wrong("it read «Salir»"), 0.1, 0.1)
+        self.assertEqual((code, told["ok"], told["right"], told["times"]), (1, False, 4, 5))
+        self.assertEqual(told["problem"], "1 of 5 times: it read «Salir»")
+
+    def test_one_slow_answer_does_not_make_a_model_slow(self):
+        told = self.vision(9, 0.1, 0.1, 0.1, 0.1)[1]
+        self.assertEqual((told["ok"], told["seconds"], told["slow"]), (True, 0.1, False))
+
+    def test_a_provider_that_does_not_answer_is_not_waited_for_five_times(self):
+        told = self.vision(TimeoutError("timed out"), TimeoutError("timed out"), 0.1, 0.1, 0.1)[1]
+        self.assertEqual((told["times"], told["problem"]), (2, "TimeoutError: timed out"))
+
     def test_words_that_were_not_heard(self):
         self.heard = dict(text="", seconds=9, live=False, error="HTTP 404")
         self.assertIn("HTTP 404", self.bad()[1]["hear"])
