@@ -249,6 +249,41 @@ class Planner(Case):
         self.assertTrue(self.do("guárdalo").startswith("pregunta:"))
 
 
+class Enter(Case):
+    """The key that sends in a chat without a button."""
+
+    def chat(self, name="Mensaje para Rosa", **script):
+        plans = [f"escribe [{name}] «Hola»\nenter [{name}] «{name}»\nlisto"]
+        self.window(field(name), picks=[(name, 0.4)], plans=plans, **script)
+
+    def keys(self):
+        return [call.kwargs["teclas"] for call in self.worker.hands.call_args_list if call.kwargs["op"] == "tecla"]
+
+    def test_it_sends_what_the_person_asked_to_send(self):
+        self.chat(asked_for=True)
+        self.do("mándale un hola a Rosa")
+        self.assertEqual((self.did[0], self.keys(), self.asks), (("Mensaje para Rosa", "Hola"), [["enter"]], []))
+        self.assertIn("pulsé Enter en «Mensaje para Rosa»", self.order.notes[-1])
+
+    def test_it_asks_when_nobody_asked_to_send(self):
+        self.chat()
+        self.assertEqual((self.do("escribe hola"), self.keys()), (DENIED, []))
+        self.assertEqual(self.asks, ["Enviar lo escrito en «Mensaje para Rosa»"])
+
+    def test_it_is_not_pressed_when_the_person_said_not_to_send(self):
+        self.chat(asked_for=True)
+        self.script.plans.append("listo")
+        self.assertEqual((self.do("escríbele hola pero no lo mandes"), self.keys(), self.asks), (DONE, [], []))
+
+    def test_a_search_needs_no_permission(self):
+        self.chat("Buscar en el correo")
+        self.assertEqual((self.do("muéstrame los de hola"), self.keys(), self.asks), (DONE, [["enter"]], []))
+
+    def test_only_in_a_field(self):
+        self.window(button("Guardar"), picks=[("Guardar", 0.4)], plans=["enter [Guardar] «Guardar»\nlisto", "listo"])
+        self.assertEqual((self.do("guárdalo"), self.keys()), (DONE, []))
+
+
 class Gestures(Case):
     """The right button, and taking something to another place."""
 
@@ -499,6 +534,7 @@ class Plan(unittest.TestCase):
         for line, action in (
             ("clic [2] «+» x3", plan.Action("clic", 2, "+", 3)),
             ("- escribe [1] «pan»", plan.Action("escribe", 1, "pan")),
+            ("enter [4] «Escribe aquí»", plan.Action("enter", 4, "Escribe aquí")),
             ("no está: el botón", plan.Action("no está", text="el botón")),
             ("Clic derecho [2] «a.txt»", plan.Action("clic derecho", 2, "a.txt")),
             ("arrastra [2] «a.txt» a [31] «Fotos»", plan.Action("arrastra", 2, "a.txt", to=(31, "Fotos"))),

@@ -540,6 +540,22 @@ class Answers(unittest.TestCase):
         self.assertFalse(self.steps.wants(Way("web", 0.9)))
         self.assertTrue(self.steps.wants(Way("aqui", 0.9)))
 
+    def test_a_correction_finds_what_was_done(self):
+        """«No, not there»: the order before ended without a question, so nobody else remembers it."""
+        self.run_("mándale el informe a Rosa", ("paso", "abre el correo y escribe el informe a Rosa"), ("listo", ""))
+        self.steps.finished("mándale el informe a Rosa", ("ok", "Listo · 1 paso"))
+        self.assertFalse(self.steps.wants(Way("aqui", 0.9)))  # it does not make the next order slower
+        self.run_("no, por el chat", ("listo", ""))
+        self.assertIn("mándale el informe a Rosa", self.scene.before)
+        self.assertIn("abre el correo y escribe el informe a Rosa", self.scene.before)
+        self.assertIn("Listo · 1 paso", self.scene.before)
+
+    def test_what_happened_long_ago_is_not_corrected(self):
+        self.steps.finished("abre el correo", ("ok", "Abrí el correo"))
+        with mock.patch("sayhop.steps.time.time", lambda t=time.time(): t + 1000):
+            self.run_("no, por el chat", ("listo", ""))
+        self.assertEqual(self.scene.before, "")
+
     def test_the_first_step_is_ready_before_the_person_ends(self):
         self.s.routes.answer = lambda phrase: Way("aqui", 0.9, 0, 0.9)
         self.s.routes.think = self.did.append
@@ -557,6 +573,34 @@ class Answers(unittest.TestCase):
 
     def test_it_does_not_go_on_forever(self):
         self.assertEqual(self.run_("x", *[("espera", "")] * 20)[0], "stop")
+
+
+class ReopenIt(unittest.TestCase):
+    """A program that was open before Sayhop may publish nothing until it is opened again. The person is told once."""
+
+    def setUp(self):
+        self.s = Session.__new__(Session)
+        self.s.advised = set()
+        self.s.routes = SimpleNamespace(called=lambda win: win.name)
+        self.s.worker = SimpleNamespace(
+            page=SimpleNamespace(blind=True, tree=SimpleNamespace(win=Window(1, "chat", "Chat", "t", 1, (9, 9))))
+        )
+        self.page = self.s.worker.page
+        self.old = True
+        p = mock.patch("sayhop.session.here.opened_too_early", lambda win: self.old)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_it_is_said_once_for_each_program(self):
+        state, text, sec = self.s.advise(("ok", "Listo · 1 paso"))
+        self.assertEqual((state, text), ("ok", "Listo · 1 paso. Cierra Chat y ábrelo otra vez: así veo sus botones"))
+        self.assertGreater(sec, 5)
+        self.assertEqual(self.s.advise(("ok", "Listo")), ("ok", "Listo"))
+
+    def test_not_when_opening_it_again_changes_nothing(self):
+        for self.old, self.page.blind, tree in ((False, True, 1), (True, False, 1), (True, True, None)):
+            self.page.tree = tree and self.page.tree
+            self.assertEqual(self.s.advise(("ok", "Listo")), ("ok", "Listo"))
 
 
 class Early(unittest.TestCase):

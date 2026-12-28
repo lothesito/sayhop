@@ -9,7 +9,7 @@ import time
 import providers
 from engine.ledger import Ledger
 from engine.looks import Looks
-from engine.order import DENIED
+from engine.order import ASK, DENIED
 from engine.page import Piece
 from engine.screen import Closed, Screen, Unreadable
 from engine.words import is_stop
@@ -51,6 +51,7 @@ class Session:
         self.spoken = ""  # the words of the person, while a model writes the steps
         self.why = ""  # why the window in front cannot be used
         self.reading = self.shown = None  # milliseconds: to read the window, and until the first words were on screen
+        self.advised = set()  # programs that the person was told to open again
 
     @property
     def page(self):
@@ -223,7 +224,17 @@ class Session:
         if not told or told == NOT_AN_ORDER and not by_key:  # with the microphone open, most talk is not for the computer
             return self.bar.rest()
         self.ear.heard = time.time()
-        self.bar(*told)
+        self.steps.finished(heard.text, told)
+        self.bar(*self.advise(told))
+
+    def advise(self, told):
+        """A program that was open before Sayhop may publish nothing, and then everything in it is slower. It is said once."""
+        page = self.page
+        if not page.tree or not page.blind or page.tree.win.app in self.advised or not here.opened_too_early(page.tree.win):
+            return told
+        self.advised.add(page.tree.win.app)
+        state, text, *_ = told
+        return state, f"{text}. Cierra {self.routes.called(page.tree.win)} y ábrelo otra vez: así veo sus botones", 10
 
     def _listen(self):
         """Shows the words as they are said, until the order ends. Everything else is worked out meanwhile."""
@@ -326,6 +337,8 @@ class Session:
             return "ok" if x.fine else "stop", str(x)
         if order.end == DENIED:
             order.phrase += f" (el agente preguntó: ¿toco «{order.asked}»?)"  # so that «sí, dale» makes sense in the next order
+        elif order.end.startswith(ASK):
+            order.phrase += f" (el agente preguntó: {order.end.removeprefix(ASK)})"
         since = lambda t: round(t * 1000 - heard.ended)
         ms = dict(
             release_to_text=round(heard.ready - heard.ended),

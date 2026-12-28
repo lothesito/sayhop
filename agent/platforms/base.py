@@ -254,6 +254,10 @@ class Platform(ABC):
     def accessibility(self, on: bool | None = None) -> bool:
         """Reads or sets the switch that makes programs publish their elements."""
 
+    def opened_too_early(self, win: Window) -> bool:
+        """The window publishes nothing: would it, if its program was opened again now?"""
+        return False
+
     @abstractmethod
     def actions(self) -> dict[str, Callable[[], str | bool | None]]:
         """What this computer can do by itself. Each action answers what to tell the person, or something false."""

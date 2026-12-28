@@ -2,6 +2,7 @@
 
 import re
 import time
+from dataclasses import replace
 from typing import NamedTuple
 
 from platforms.base import Gone
@@ -66,6 +67,21 @@ class Touch:
         if not fail and SEARCH.search(plain(e.name)) and SEARCH.search(plain(order.phrase)):
             self.hands(op="tecla", teclas=["enter"])
         return fail
+
+    def enter(self, order, step, e):
+        """Presses Enter in a field. In a chat that sends what is written, so it needs the permission of a button that sends. In a search it does not."""
+        sends, key = not SEARCH.search(plain(e.name)), ("enter", e.name, e.owner)
+        if sends and key in order.fired:
+            return DONE
+        as_button = replace(e, name=f"Enviar lo escrito en «{e.name or e.owner}»")
+        if sends and not self._may(order, as_button):
+            order.asked, step.failed = as_button.name, DENIED
+            return DENIED
+        if fail := self._do(order, step, e, dict(op="clic")):
+            return fail
+        self.hands(op="tecla", teclas=["enter"])
+        sends and order.fired.add(key)
+        return None
 
     def menu(self, order, step, e):
         """Its options, with the right button. Seeing them does nothing, so it needs no permission."""

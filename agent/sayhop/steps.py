@@ -26,6 +26,15 @@ class Told(NamedTuple):
     when: float
 
 
+class Finished(NamedTuple):
+    """The last order that ended without telling or asking anything."""
+
+    phrase: str
+    did: str
+    end: str
+    when: float
+
+
 def reading_time(text):
     return min(45, max(8, len(text) / 11))
 
@@ -35,6 +44,8 @@ class Steps:
         self.s = session
         self.first = None  # (scene, step) that was worked out before the person ended
         self.last = None  # Told
+        self.finished_last = None  # Finished
+        self.scene = None
 
     # --- the conversation
     def wants(self, way):
@@ -48,12 +59,20 @@ class Steps:
         return self.last if self.last and time.time() - self.last.when < FORGET else None
 
     def _before(self):
-        last = self._recent()
+        last, order = self._recent(), self.finished_last
+        if order and time.time() - order.when < FORGET and (not last or last.when < order.when):
+            return f"la persona pidió «{order.phrase}», tú hiciste: {order.did or 'nada'}, y terminó así: «{order.end}»"
         return f"la persona dijo «{last.phrase}» y tú {'preguntaste' if last.asked else 'respondiste'} «{last.answer}»" if last else ""
 
     def _tell(self, text, asked=False):
         self.last = Told(self.scene.phrase, text, asked, time.time())
         return "answer", text, reading_time(text)
+
+    def finished(self, phrase, told):
+        """Keeps how an order ended: the next phrase may correct it, «no, not there»."""
+        if told[0] != "answer":
+            did = "; ".join(self.scene.done) if self.scene and self.scene.phrase == phrase else ""
+            self.finished_last = Finished(phrase, did, told[1], time.time())
 
     # --- one thing after another
     def run(self, heard, touched):

@@ -16,7 +16,7 @@ from .plan import Planner
 from .risk import Risk
 from .touch import UNREACHABLE, Touch
 from .tree import ROW
-from .words import BIN, COUNTER, DANGER, STARTS, bare, forbidden, mentions, number_in_words, plain, says_a_number
+from .words import BIN, COUNTER, DANGER, SEARCH, STARTS, bare, forbidden, mentions, number_in_words, plain, says_a_number
 
 # How sure Jev has to be. Below each one, the planner decides.
 FIRST = 0.7  # of the first element
@@ -370,6 +370,10 @@ class Worker:
             return f"[{id}] no es «{name}», es «{meant.name}»"
         if kind == plan.WRITE:
             return "" if e.editable else f"[{id}] no es un campo"
+        if kind == plan.ENTER:
+            if not e.editable:
+                return f"[{id}] no es un campo"
+            return "no lo envié: la persona pidió no hacerlo" if mentions("enviar mandar publicar", forbidden(order.phrase)) else ""
         if e.disabled:
             return f"«{e.name}» está desactivado: falta algo antes"
         if kind != plan.RIGHT and (_is_danger(e) or BIN.search(plain(e.name))) and mentions(e.name, forbidden(order.phrase)):
@@ -380,9 +384,12 @@ class Worker:
         """Returns (how the order ends, did it go as expected)."""
         page, before, wanted = self.page, self.page.now(), action.times
         writes, risky = action.kind == plan.WRITE, action.kind == plan.CLICK and _is_danger(e)
-        said, label = e.said, page.label(e) if writes else ""
+        sends = action.kind == plan.ENTER and not SEARCH.search(plain(e.name))
+        said, label = e.said, page.label(e) if e.editable else ""
         if writes:
             fail = self.touch.write(order, step, e, action.text)
+        elif action.kind == plan.ENTER:
+            fail = self.touch.enter(order, step, e)
         elif action.kind == plan.RIGHT:
             fail = self.touch.menu(order, step, e)
         elif onto:
@@ -397,6 +404,8 @@ class Worker:
         few = not writes and self.touch.times < wanted
         if writes:
             told = f"escribí «{action.text}» en «{label}»"
+        elif action.kind == plan.ENTER:
+            told = f"pulsé Enter en «{label}»"
         elif action.kind == plan.RIGHT:
             told = f"clic derecho en {said}"
         elif onto:
@@ -409,7 +418,7 @@ class Worker:
         action.kind == plan.RIGHT and page.wait_for_menu(before)
         change = page.change(before, self.touch.last)
         order.notes.append(f"{told} → {change}")
-        if risky:
+        if risky or sends:
             return self._after_risk(told, change), True
         if onto and page.opened_menu(before):
             return "", False  # it asks what to do with it, and the plan was made before seeing that

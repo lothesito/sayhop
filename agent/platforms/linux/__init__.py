@@ -105,6 +105,14 @@ class LinuxPlatform(Platform):
             subprocess.run(["busctl", "--user", "set-property", *switch, "b", "true" if on else "false"], capture_output=True)
         return subprocess.run(["busctl", "--user", "get-property", *switch], capture_output=True, text=True).stdout.strip() == "b true"
 
+    def opened_too_early(self, win):
+        """Programs made with Chromium read the switch only when they open. They are known by the file that all of them carry."""
+        try:
+            program = os.readlink(f"/proc/{win.pid}/exe")
+        except OSError:
+            return False
+        return os.path.exists(f"/proc/{win.pid}/root{os.path.dirname(program)}/chrome_100_percent.pak")
+
     def players(self):
         return system.players()
 
