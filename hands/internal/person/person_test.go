@@ -18,7 +18,7 @@ type world struct {
 
 func newWorld() *world {
 	w := &world{at: time.Unix(1000, 0)}
-	w.Person = New(Keys{Talk: talk, Esc: esc}, func(f protocol.Fields) { w.lines = append(w.lines, f) })
+	w.Person = New(Keys{Talk: talk, Stop: esc}, func(f protocol.Fields) { w.lines = append(w.lines, f) })
 	w.Now = func() time.Time { return w.at }
 	return w
 }
@@ -115,5 +115,45 @@ func TestAKeyBetweenTheTwoEscDoesNotCount(t *testing.T) {
 	w.press(esc, 50)
 	if w.lines[2]["alto"] != false {
 		t.Fatal(w.lines)
+	}
+}
+
+func (w *world) told(ev string) []protocol.Fields {
+	var found []protocol.Fields
+	for _, f := range w.lines {
+		if f["ev"] == ev {
+			found = append(found, f)
+		}
+	}
+	return found
+}
+
+func TestACaughtKeyIsNotAnOrder(t *testing.T) {
+	w := newWorld()
+	w.Catch(true)
+	w.press(talk, 100)
+	if c := w.told("captura"); len(c) != 1 || c[0]["codigo"] != talk {
+		t.Fatal("the key was not caught", w.lines)
+	}
+	if len(w.told("hablar")) != 0 {
+		t.Fatal("choosing the talk key opened the microphone")
+	}
+	w.press(talk, 100)
+	if len(w.told("hablar")) != 2 {
+		t.Fatal("only one key is caught")
+	}
+}
+
+func TestShortcutsChangeWhileItRuns(t *testing.T) {
+	w := newWorld()
+	w.Shortcuts(other, talk)
+	w.press(other, 100)
+	if len(w.told("hablar")) != 2 {
+		t.Fatal("the new talk key does nothing")
+	}
+	w.press(talk, 50)
+	w.press(talk, 50)
+	if p := w.told("persona"); len(p) != 2 || p[1]["alto"] != true {
+		t.Fatal("the new stop key does not stop", p)
 	}
 }

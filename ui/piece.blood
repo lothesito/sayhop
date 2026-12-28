@@ -1,5 +1,5 @@
 /// What the person sees: a pointer that hangs from the top of the screen. When Sayhop listens or works it drops as a pill with the words.
-/// Behind the words goes the animation the person chose (look.blood). With the mouse over the pointer, a second button opens the choice (chooser.blood).
+/// Behind the words goes the animation the person chose (look.blood). With the mouse over the pointer, a second button unfolds the panel (dropdown.blood).
 namespace sayhop_ui
 
 const IDLE_W: f32 = 46.0
@@ -9,35 +9,13 @@ const FULL_H: f32 = 62.0
 const PILL_H: f32 = 40.0
 const STOP_ROOM: f32 = 40.0
 
-@derive(Copy, Eq) pub enum Msg { Talk, Stop, Choose, Pick(Look), Close }
-
-pub struct State {
-    kind: str = "idle"
-    text: str = ""
-    until_ns: u64 = 0
-    mic: bool = false
-    look: Look = .Horizon
-    voice: Voice = Voice {}
-    /// A voice that is not real, for the examples of the choice.
-    sample: Voice = Voice {}
-    choosing: bool = false
-    /// How wide the pill is going to be.
-    goal_w: f32 = 0.0
-    /// The mouse is over the pointer.
-    over: bool = false
-    /// The own letter is loaded.
-    own_letter: bool = false
-    clicked: Option<Msg> = .None
-}
-
 fn label(s: State) -> str { if s.text.is_empty() && s.kind == "listen" { "Te escucho" } else { s.text.clone() } }
-fn is_small(s: State) -> bool { !s.choosing && (s.kind == "idle" || s.kind == "") }
+fn is_small(s: State) -> bool { !s.unfolded && (s.kind == "idle" || s.kind == "") }
 fn is_moving(s: State) -> bool { !is_small(s) }
 fn tint(s: State) -> u32 { if s.kind == "ok" { MINT } else if s.kind == "ask" { AMBER } else { WHITE } }
-fn letter(s: State, color: u32, pt: f32) -> ui.Style { ui.Style { color: .Some(hex(color, 1.0)), font: ui.Font { size_pt: pt, face: letter_face(s.own_letter) } } }
 
-pub fn draw(s: State, mut v: ui.View<Msg>) {
-    if s.choosing { chooser(s, mut v) }
+pub fn draw_piece(s: State, mut v: ui.View<Msg>) {
+    if s.unfolded { dropdown(s, mut v) }
     else if s.kind == "" { return }
     else if is_small(s) { rest(s, mut v) }
     else { pill(s, mut v) }
@@ -52,14 +30,14 @@ fn rest(s: State, mut v: ui.View<Msg>) {
         }
         v.on_click(if s.mic { .Stop } else { .Talk })
         if s.over {
-            v.stack("choose", ui.Box { w: .Fixed(IDLE_W), h: .Fixed(OVER_H - IDLE_H), style: part_ }) { mut v =>
+            v.stack("unfold", ui.Box { w: .Fixed(IDLE_W), h: .Fixed(OVER_H - IDLE_H), style: part_ }) { mut v =>
                 v.canvas("sliders", ui.Size { w: IDLE_W, h: OVER_H - IDLE_H }) { mut c, _ => sliders(mut c, 16.5, 10.0) }
             }
-            v.on_click(.Choose)
+            v.on_click(.Unfold)
         }
     }
 }
-/// Two sliders: the usual sign for «how it looks».
+/// Two sliders: the usual sign for «what you can change».
 fn sliders(mut c: ui.canvas.Ctx, x: f32, y: f32) {
     let ink = hex(WHITE, 0.75)
     for i in 0..2 {

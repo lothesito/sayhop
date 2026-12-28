@@ -107,8 +107,14 @@ func (m *mac) point(ctx context.Context, p desktop.Point) error {
 	if !p.Finite() {
 		return errors.New("punto inválido")
 	}
+	// Menus and lists react to the pointer before the click. The first move only tells a program that the
+	// pointer came in; it takes a second one, as from a real hand, to tell it where it is.
+	C.sh_move(C.double(p.X-1), C.double(p.Y))
+	if err := wait(ctx, pressTime); err != nil {
+		return err
+	}
 	C.sh_move(C.double(p.X), C.double(p.Y))
-	return wait(ctx, 2*pressTime) // menus and lists react to the pointer before the click
+	return wait(ctx, pressTime)
 }
 
 func (m *mac) Click(ctx context.Context, p desktop.Point, count int) error {

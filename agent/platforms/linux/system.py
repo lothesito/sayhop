@@ -1,4 +1,5 @@
 """Sound, brightness, music, programs and links on Linux."""
+import json
 import re
 import shutil
 import subprocess
@@ -38,6 +39,13 @@ def programs():
     from gi.repository import Gio
     return [Program(a.get_name(), a.get_generic_name() or a.get_description() or "", (a.get_id() or "").removesuffix(".desktop"), lambda a=a: bool(a.launch([], None)))
             for a in Gio.AppInfo.get_all() if a.should_show()]
+
+
+def microphones():
+    try: sources = json.loads(_run("pactl", "-f", "json", "list", "sources").stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired): return []
+    def name(s): own = s.get("properties", {}); return own.get("device.profile.description") or own.get("node.nick") or s["description"]  # the description starts with the name of the chip
+    return [(s["name"], name(s)[:48]) for s in sources if not s["name"].endswith(".monitor")]
 
 
 def open_url(url): subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)

@@ -1,0 +1,30 @@
+/// The small things that the panel and the window share.
+namespace sayhop_ui
+
+const DIM: u32 = 0xb9b9c2
+
+fn letter(s: State, color: u32, pt: f32) -> ui.Style { ui.Style { color: .Some(hex(color, 1.0)), font: ui.Font { size_pt: pt, face: letter_face(s.own_letter) } } }
+fn title_letter(s: State, pt: f32) -> ui.Style { ui.Style { color: .Some(hex(WHITE, 1.0)), font: ui.Font { size_pt: pt, face: if s.own_title { OWN_TITLE } else { letter_face(s.own_letter) } } } }
+
+/// The name of a group of choices.
+fn section(s: State, mut v: ui.View<Msg>, key: str, name: str) { v.text(key, name, v.style(letter(s, DIM, 12.0))) }
+
+/// A round button with a cross.
+fn cross(mut v: ui.View<Msg>, move m: Msg) {
+    let ground = v.style(ui.Style { bg: .Some(hex(GRAPHITE, 0.9)), hover_bg: .Some(hex(ROSE, 1.0)), corners: .Circle })
+    v.stack("close", ui.Box { w: .Fixed(24.0), h: .Fixed(24.0), style: ground }) { mut v =>
+        v.canvas("cross", ui.Size { w: 24.0, h: 24.0 }) { mut c, _ =>
+            let ink = ui.canvas.StrokeStyle { ink: hex(WHITE, 1.0), width: 1.6, caps: 3 }
+            c.line(ui.canvas.Pt.new(8.5, 8.5), ui.canvas.Pt.new(15.5, 15.5), ink)
+            c.line(ui.canvas.Pt.new(15.5, 8.5), ui.canvas.Pt.new(8.5, 15.5), ink)
+        }
+    }
+    v.on_click(move m)
+}
+
+/// A button with words.
+fn word_button(s: State, mut v: ui.View<Msg>, key: str, words: str, on: bool, w: ui.Sizing, move m: Msg) {
+    let ground = v.style(ui.Style { bg: .Some(hex(if on { WHITE } else { GRAPHITE }, 1.0)), hover_bg: .Some(hex(if on { WHITE } else { 0x4a4a54 }, 1.0)), radius: 10.0, pad: ui.Insets { left: 14.0, right: 14.0, top: 0.0, bottom: 0.0, specified: true } })
+    v.row(key, ui.Box { w, h: .Fixed(32.0), align: .Center, justify: .Center, style: ground }) { mut v => v.text("words", words, v.style(letter(s, if on { NIGHT } else { WHITE }, 13.0))) }
+    v.on_click(move m)
+}

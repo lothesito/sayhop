@@ -1,0 +1,53 @@
+/// What the screens know, and what a person can ask with a click.
+namespace sayhop_ui
+
+@derive(Copy, Eq) pub enum Page { General, Shortcuts, Looks }
+@derive(Copy, Eq) pub enum Shortcut { None, Talk, Stop }
+
+@derive(Copy, Eq) pub enum Msg {
+    Talk, Stop
+    /// The panel under the pointer.
+    Unfold, Fold
+    /// The window.
+    Open, Go(Page), Quit
+    Pick(Look), Catch(Shortcut), Microphone(u64), Mute(u64)
+}
+
+pub struct State {
+    kind: str = "idle"
+    text: str = ""
+    until_ns: u64 = 0
+    mic: bool = false
+    look: Look = .Horizon
+    voice: Voice = Voice {}
+    /// A voice that is not real, for the examples of the animations.
+    sample: Voice = Voice {}
+    facts: Facts = Facts { look: "", talk: "", stop: "", catching: "", note: "", mics: [], mic: 0, mute: 0 }
+    unfolded: bool = false
+    page: Page = .General
+    /// How wide the pill is going to be.
+    goal_w: f32 = 0.0
+    /// The mouse is over the pointer.
+    over: bool = false
+    /// The own letters are loaded.
+    own_letter: bool = false
+    own_title: bool = false
+    clicked: Option<Msg> = .None
+}
+
+/// Does what stays on this screen, and returns the line for the agent. Empty when it does not need to know.
+fn answer(mut s: State, m: Msg) -> str {
+    match m {
+        .Talk => "talk\n",
+        .Stop => "stop\n",
+        .Unfold => { s.unfolded = true; "" },
+        .Fold => { s.unfolded = false; if s.facts.catching != "" { "catch none\n" } else { "" } },
+        .Open => { s.unfolded = false; "open\n" },
+        .Go(page) => { s.page = page; if s.facts.catching != "" { "catch none\n" } else { "" } },
+        .Quit => "quit\n",
+        .Pick(look) => { s.look = look; "look ${look_word(look)}\n" },
+        .Catch(which) => match which { .None => "catch none\n", .Talk => "catch talk\n", .Stop => "catch stop\n" },
+        .Microphone(i) => "mic ${i}\n",
+        .Mute(sec) => "mute ${sec}\n",
+    }
+}

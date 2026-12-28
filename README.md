@@ -30,10 +30,13 @@ A small arrow stays at the top of the screen, in the middle. It never takes the 
 | Give one order | Hold the talk key while you talk. It is the fastest way: there is no silence to wait for |
 | Stop it | Say «para», press any key, or press Esc twice |
 | Fix it | «no, el otro» |
-| Choose the animation | Put the mouse on the arrow and click the sliders that appear under it |
+| Change something | Put the mouse on the arrow and click the sliders that appear under it. A panel unfolds with the shortcuts and the four animations |
+| Open the window | «Abrir Sayhop» in that panel, or start Sayhop again from your programs. It also has the microphone. Closing the window does not turn Sayhop off |
 | Answer a question | Say «sí», or tap the talk key twice. Any other key is a no |
 
-The talk key is **Right Ctrl** on Linux and **Right Command** on macOS.
+The talk key is **Right Ctrl** on Linux and **Right Command** on macOS, and **Esc** twice stops everything. To change one, click it in the panel and press the new key. Letters and numbers are refused: the program under the mouse would get them too.
+
+What you choose stays in `~/.config/sayhop/choices.json`. A variable of the table below wins over it.
 
 It touches whatever window has the focus: a file manager, an editor, a calculator, a spreadsheet, a web page. It also does what belongs to no window:
 
@@ -120,6 +123,7 @@ The cases were written by the author of the prompts, so treat them as a check, n
 - **Never tested with a real human voice.** Tests use synthetic voices, test pages and clean copies of native programs. Slack, Discord, Spotify and the like were not tested.
 - Programs read from a picture are slow, and small unlabelled icons can be missed.
 - Orders by voice were only tested on niri with one screen. sway and Hyprland have not been tested.
+- On macOS the window does not list the microphones: use the one of the system or `SAYHOP_MIC`. Opening Sayhop.app again does not show the window: use the panel or `sayhop start`.
 - macOS is new. Its reading, clicks, keys, menus, focus and piece are tested on a clean macOS 15 machine at GitHub with a sample window. Nobody has given it a spoken order there yet, and real programs were not tried.
 
 ## Providers
@@ -169,7 +173,7 @@ The questions were written while testing Jev, so other models may gain from thei
 | `agent/vivo/oido.mjs` | Streaming hearing and end-of-speech rule |
 | `agent/tests/` | `platform.py` needs no models. `desktop.py` runs spoken orders on niri |
 | `hands/` | Go program that moves the mouse and types. `internal/host` has one file per system |
-| `ui/` | The arrow, its messages and its animations, in Blood. Each animation is one `look_*.blood` |
+| `ui/` | The arrow, the panel and the window, in Blood. Each animation is one `look_*.blood` |
 | `brand/` | Logo, pointer, icon, fonts and the [rules to use them](brand/README.md) |
 
 To support another system, write its folder in `agent/platforms/` and its file in `hands/internal/host/`. Then run `cd agent && python3 -m tests.platform`: it opens a small window, uses the mouse and the keyboard, and checks the effect.

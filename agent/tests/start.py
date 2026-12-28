@@ -22,14 +22,16 @@ def main():
             try: line = lines.get(timeout=.2)
             except queue.Empty: continue
             print("    ", line); ready = line.startswith(READY)
-        time.sleep(1.5); alive = p.poll() is None; children = subprocess.run(["pgrep", "-P", str(p.pid)], capture_output=True, text=True).stdout.split()
+        time.sleep(1.5); count = lambda: subprocess.run(["pgrep", "-P", str(p.pid)], capture_output=True, text=True).stdout.split(); before = count()
+        second = subprocess.run([sys.executable, "-m", "sayhop"], stdin=subprocess.DEVNULL, timeout=15).returncode; time.sleep(1.5); children = count(); alive = p.poll() is None
+        shows = second == 0 and len(children) == (len(before) + 1 if os.environ.get("SAYHOP_TEST") else len(before))  # outside a test the window is already there
         if alive: p.send_signal(signal.SIGTERM)
         try: code = p.wait(8)
         except subprocess.TimeoutExpired: p.kill(); code = "it did not stop"
         time.sleep(.5); left = [c for c in children if subprocess.run(["ps", "-p", c], capture_output=True).returncode == 0]
-    for ok, what in ((ready, "says that it is ready"), (alive, "stays on"), (code == 0, f"stops when asked ({code})"), (children and not left, f"leaves nothing behind (it had {len(children)} helpers, {len(left)} left)")): print("ok  " if ok else "FAIL", what)
+    for ok, what in ((ready, "says that it is ready"), (alive, "stays on"), (shows, "started again, it only shows its window"), (code == 0, f"stops when asked ({code})"), (children and not left, f"leaves nothing behind (it had {len(children)} helpers, {len(left)} left)")): print("ok  " if ok else "FAIL", what)
     while not lines.empty(): print("    ", lines.get())
-    return not (ready and alive and code == 0 and children and not left)
+    return not (ready and alive and shows and code == 0 and children and not left)
 
 
 if __name__ == "__main__": sys.exit(main())

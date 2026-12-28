@@ -1,0 +1,64 @@
+/// The life of the piece: it changes its size with what it says, and never takes the focus.
+namespace sayhop_ui
+
+fn run_piece() -> u8 needs { std.sys.Stdio, std.sys.Env, ui.WindowHost, ui.WaylandHost } {
+    let sh = ui.Window.open_layer(IDLE_W, IDLE_H, "Sayhop", .Dark, .OverlayHud {}, ui.WaylandOptions { top: .Some(0) })
+    if !sh.is_open() { return 2 }
+    defer sh.close()
+    // on macOS only the window has an icon in the Dock
+    let _ = sh.set_dock_icon_visible(false)
+    let scene = ui.Scene.new<Msg>(IDLE_W, IDLE_H)
+    let s = State {}
+    load_letters(mut s, mut sh)
+    let ev = Vec.filled<ui.engine.HostEvent>(32, NO_EVENT)
+    let wake = sh.watch_fd(0)
+    let input = std.bytes.Bytes.new()
+    let size: (f32, f32) = (0.0, 0.0)
+    let shown = true
+    let last = std.perf.now_ns()
+    let shrink: u64 = 0
+    let settle: u64 = 0
+    loop {
+        let wait: u64 = if scene.wants_frame() { 16 } else if is_moving(s) { 16 } else if s.until_ns > 0 || settle > 0 { 100 } else { 1000 }
+        if !sh.poll_inputs_with(wait, mut ev, mut scene, mut s, ui.OutlineText {}, draw_piece, { mut st, move m, move cmds => st.clicked = .Some(m); move cmds }) { break }
+        if s.clicked is .Some(m) {
+            s.clicked = .None
+            let line = answer(mut s, m)
+            // the panel folds under the mouse, and the pointer is no longer there
+            if m is .Fold || m is .Open { scene.input_with(mut s, .Move { x: -1.0, y: -1.0 }, draw_piece, { mut st, move m, move cmds => st.clicked = .Some(m); move cmds }) }
+            if line != "" { std.sys.Stdio.write_out(line) catch { _ => return 0 } }
+            scene.invalidate()
+        }
+        if feed(mut s, mut input) is .Some(new) { if new { scene.invalidate() } } else { break }
+        let now = std.perf.now_ns()
+        if forget(mut s, now) { scene.invalidate() }
+        move_voices(mut s, now - last, s.unfolded)
+        last = now
+        if is_moving(s) { scene.invalidate() }
+        if wake is .Some(k) { let _ = k.rearm() }
+        let show = s.kind != "" || s.unfolded
+        if show != shown { shown = show; sh.set_visible(show); scene.invalidate() }
+        let over = is_small(s) && !scene.hovered().is_none()
+        if over != s.over { s.over = over; scene.invalidate() }
+        let want = size_of(mut s, sh)
+        // the pill gets narrower little by little: the window waits for it
+        let narrower = !is_small(s) && want.1 == size.1 && want.0 < size.0
+        if !narrower { shrink = 0 } else if shrink == 0 { shrink = now + 450000000 }
+        let fresh = show && (want.0 != size.0 || want.1 != size.1) && (!narrower || now > shrink)
+        // the desktop may still answer an older size after the new one: it is said again a moment later
+        let again = settle > 0 && now > settle
+        if fresh || again {
+            settle = if fresh { now + 300000000 } else { 0 }
+            if fresh { size = want }
+            sh.set_logical_size(size.0.to_u32(), size.1.to_u32())
+            centre(mut sh, size.0, size.1)
+            // straight to the scene: on macOS a size event that goes through the queue does not arrive
+            scene.input_with(mut s, .Resize { width: size.0, height: size.1 }, draw_piece, { mut st, move m, move cmds => st.clicked = .Some(m); move cmds })
+            std.sys.Stdio.write_out("size ${size.0.to_u32()} ${size.1.to_u32()}\n") catch { _ => return 0 }
+            scene.invalidate()
+        }
+        let kind = scene.step_host_with(s, mut sh, draw_piece)
+        if !(kind is .Idle) || sh.has_pending_submit() { let _ = sh.present(mut scene, kind, scene.wants_frame()) }
+    }
+    0
+}

@@ -1,9 +1,12 @@
-/// The words that arrive from the agent: one JSON line per change.
+/// What arrives from the agent: one JSON line per change, with new words or with what the person chose.
 namespace sayhop_ui
 
 /// `state`: idle, listen, hear, work, ok, stop, ask, or empty to hide everything; "level" only moves the halo.
 /// `sec`: how long an ok, stop or ask stays before `mic` decides between listen and idle.
-@derive(std.Json) pub struct Line { state: str, text: str, sec: f64, mic: bool, level: f64 }
+@derive(std.Json) pub struct Words { state: str, text: str, sec: f64, mic: bool, level: f64 }
+/// `mics`: names, and `mic` is the chosen one. `catching`: the shortcut that waits for a key. `note`: why the last key does not work.
+@derive(std.Json) pub struct Facts { look: str, talk: str, stop: str, catching: str, note: str, mics: Vec<str>, mic: u64, mute: u64 }
+@derive(std.Json) pub struct Line { words: Option<Words>, facts: Option<Facts> }
 
 /// Long speech keeps its end: what was just said is what matters.
 fn fitted(text: str, most: u64, tail: bool) -> str {
@@ -20,13 +23,50 @@ fn offset(text: str, chars: u64) -> u64 {
     at
 }
 
+/// Reads everything that waits in stdin. Answers whether something changed, or nothing when the agent is gone.
+fn feed(mut s: State, mut input: std.bytes.Bytes) -> Option<bool> needs { std.sys.Stdio } {
+    let before = input.len()
+    let got = std.sys.Stdio.read_in(mut input) catch { _ => 1 }
+    if got == 0 { return .None }
+    if input.len() == before { return .Some(false) }
+    let all = input.to_str() catch { _ => "" }
+    let parts = all.split("\n")
+    let last = parts.len() - 1
+    for i in 0..last { apply(mut s, parts[i], std.perf.now_ns()) }
+    input.clear()
+    input.push_str(parts[last])
+    .Some(true)
+}
+
 fn apply(mut s: State, raw: str, now: u64) {
     let got = std.json.decode<Line>(raw) catch { _ => return }
+    if got.words is .Some(w) { hear(mut s, w, now) }
+    if got.facts is .Some(f) { s.look = look_from(f.look); s.facts = f.clone() }
+}
+
+fn hear(mut s: State, got: Words, now: u64) {
     s.voice.heard = got.level.to_f32()
     if got.state == "level" { return }
     s.kind = got.state.clone()
-    if s.kind == "work" || s.kind == "" { s.choosing = false }  // the agent needs to see and touch what is under the panel
+    if s.kind == "work" || s.kind == "" { s.unfolded = false }  // the agent needs to see and touch what is under the panel
     s.text = fitted(got.text, 64, s.kind == "hear")
     s.mic = got.mic
     s.until_ns = if got.sec > 0.0 { now + (got.sec * 1000000000.0).to_u64() } else { 0 }
+}
+
+/// A message goes away by itself.
+fn forget(mut s: State, now: u64) -> bool {
+    if s.until_ns == 0 || now <= s.until_ns { return false }
+    s.until_ns = 0
+    s.text = ""
+    s.kind = if s.mic { "listen" } else { "idle" }
+    true
+}
+
+/// Moves the voices `dt` seconds.
+fn move_voices(mut s: State, ns: u64, examples: bool) {
+    let sec = ns.to_f64() / 1000000000.0
+    let dt = if sec > 0.1 { 0.1 } else { sec.to_f32() }
+    tick(mut s.voice, s.kind, dt)
+    if examples { s.sample.heard = pretend(s.sample); tick(mut s.sample, "listen", dt) }
 }

@@ -36,7 +36,7 @@ case "${1:-run}" in
   check) check ;;
   run) built || build; cd "$agent"; python -u -m sayhop ;;
   start)
-    if platform_running; then echo "Sayhop ya está encendido."; exit 0; fi
+    if platform_running; then (cd "$agent" && python -m sayhop); echo "Sayhop ya estaba encendido: abrí su ventana."; exit 0; fi
     built || build
     check > /dev/null || { check || true; [ -t 1 ] || platform_notify "Falta algo para encender. Corre: sayhop check"; exit 1; }
     platform_start; sleep 3

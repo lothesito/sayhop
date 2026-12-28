@@ -1,87 +1,12 @@
-/// Reads what to show from stdin and writes to stdout what was clicked (talk, stop), the animation that was chosen (look …) and its size.
+/// The screens of Sayhop. Arguments: the folder of the fonts, and which one: «piece» or «window».
+/// Each reads what to show from stdin and writes to stdout what the person asks for: one word, and sometimes a value.
 namespace sayhop_ui
+
+const NO_EVENT: ui.engine.HostEvent = ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 }
 
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
     provide { ui.WindowHost, ui.WaylandHost } {
-        let sh = ui.Window.open_layer(IDLE_W, IDLE_H, "Sayhop", .Dark, .OverlayHud {}, ui.WaylandOptions { top: .Some(0) })
-        if !sh.is_open() { return 2 }
-        defer sh.close()
-        let scene = ui.Scene.new<Msg>(IDLE_W, IDLE_H)
-        let s = State {}
-        // the arguments: the folder of the fonts and the animation
-        if std.sys.Env.arg(0) is .Some(fonts) { s.own_letter = sh.font(OWN_SANS, "${fonts}/SayhopSans.ttf", 0u8) }
-        if std.sys.Env.arg(1) is .Some(word) { s.look = look_from(word) }
-        let none = ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 }
-        let ev = Vec.filled<ui.engine.HostEvent>(32, none)
-        let wake = sh.watch_fd(0)
-        let input = std.bytes.Bytes.new()
-        let size: (f32, f32) = (0.0, 0.0)
-        let shown = true
-        let last = std.perf.now_ns()
-        let shrink: u64 = 0
-        loop {
-            let wait: u64 = if scene.wants_frame() { 16 } else if is_moving(s) { 16 } else if s.until_ns > 0 { 100 } else { 1000 }
-            if !sh.poll_inputs_with(wait, mut ev, mut scene, mut s, ui.OutlineText {}, draw, { mut st, move m, move cmds => st.clicked = .Some(m); move cmds }) { break }
-            if s.clicked is .Some(m) {
-                s.clicked = .None
-                let line = match m {
-                    .Talk => "talk\n",
-                    .Stop => "stop\n",
-                    .Choose => { s.choosing = true; "" },
-                    .Close => { s.choosing = false; "" },
-                    .Pick(look) => { s.look = look; "look ${look_word(look)}\n" },
-                }
-                if line != "" { std.sys.Stdio.write_out(line) catch { _ => return 0 } }
-                scene.invalidate()
-            }
-            let before = input.len()
-            let got = std.sys.Stdio.read_in(mut input) catch { _ => 1 }
-            if got == 0 { break }
-            if input.len() > before {
-                let all = input.to_str() catch { _ => "" }
-                let parts = all.split("\n")
-                let last = parts.len() - 1
-                for i in 0..last { apply(mut s, parts[i], std.perf.now_ns()) }
-                input.clear()
-                input.push_str(parts[last])
-                scene.invalidate()
-            }
-            if s.until_ns > 0 && std.perf.now_ns() > s.until_ns {
-                s.until_ns = 0
-                s.text = ""
-                s.kind = if s.mic { "listen" } else { "idle" }
-                scene.invalidate()
-            }
-            let now = std.perf.now_ns()
-            let dt = (now - last).to_f64() / 1000000000.0
-            last = now
-            tick(mut s.voice, s.kind, if dt > 0.1 { 0.1 } else { dt.to_f32() })
-            if s.choosing {
-                s.sample.heard = pretend(s.sample)
-                tick(mut s.sample, "listen", if dt > 0.1 { 0.1 } else { dt.to_f32() })
-            }
-            if is_moving(s) { scene.invalidate() }
-            if wake is .Some(k) { let _ = k.rearm() }
-            let show = s.kind != "" || s.choosing
-            if show != shown { shown = show; sh.set_visible(show); scene.invalidate() }
-            let over = is_small(s) && !scene.hovered().is_none()
-            if over != s.over { s.over = over; scene.invalidate() }
-            let want = size_of(mut s, sh)
-            // the pill gets narrower little by little: the window waits for it
-            let narrower = !is_small(s) && want.1 == size.1 && want.0 < size.0
-            if !narrower { shrink = 0 } else if shrink == 0 { shrink = now + 450000000 }
-            if show && (want.0 != size.0 || want.1 != size.1) && (!narrower || now > shrink) {
-                size = want
-                sh.set_logical_size(want.0.to_u32(), want.1.to_u32())
-                centre(mut sh, want.0, want.1)
-                // straight to the scene: on macOS a size event that goes through the queue does not arrive
-                scene.input_with(mut s, .Resize { width: want.0, height: want.1 }, draw, { mut st, move m, move cmds => st.clicked = .Some(m); move cmds })
-                std.sys.Stdio.write_out("size ${want.0.to_u32()} ${want.1.to_u32()}\n") catch { _ => return 0 }
-                scene.invalidate()
-            }
-            let kind = scene.step_host_with(s, mut sh, draw)
-            if !(kind is .Idle) || sh.has_pending_submit() { let _ = sh.present(mut scene, kind, scene.wants_frame()) }
-        }
-        0
+        if std.sys.Env.arg(1) is .Some(what) { if what == "window" { return run_window() } }
+        run_piece()
     }
 }

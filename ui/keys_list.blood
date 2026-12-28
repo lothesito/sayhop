@@ -1,0 +1,30 @@
+/// The shortcuts. A click on a key waits for the new one.
+namespace sayhop_ui
+
+const KEY_ROW: f32 = 40.0
+const KEYS_H: f32 = KEY_ROW * 3.0 + 22.0
+
+fn keys_list(s: State, mut v: ui.View<Msg>) {
+    v.col("keys", ui.Box { w: .Fill, h: .Fixed(KEYS_H) }) { mut v =>
+        key_row(s, mut v, "talk", "Hablar", "mantén o toca", s.facts.talk, 1, .Talk, s.facts.catching == "talk")
+        key_row(s, mut v, "stop", "Parar todo", "dos veces", s.facts.stop, 2, .Stop, s.facts.catching == "stop")
+        key_row(s, mut v, "yes", "Decir que sí", "dos veces", s.facts.talk, 2, .None, false)
+        let help = if s.facts.catching == "" { "Haz clic en una tecla para cambiarla" } else if s.facts.note == "" { "Presiona la tecla nueva" } else { s.facts.note.clone() }
+        v.row("help", ui.Box { w: .Fill, h: .Fixed(22.0), align: .End }) { mut v => v.text("note", help, v.style(letter(s, if s.facts.note == "" { 0x8d8d98 } else { AMBER }, 12.0))) }
+    }
+}
+
+/// «Decir que sí» has no key of its own: it is the talk key, so it cannot be clicked.
+fn key_row(s: State, mut v: ui.View<Msg>, key: str, what: str, how: str, name: str, times: u64, which: Shortcut, waits: bool) {
+    v.row(key, ui.Box { w: .Fill, h: .Fixed(KEY_ROW), align: .Center, gap: 8.0 }) { mut v =>
+        v.text("what", what, v.style(letter(s, WHITE, 13.5)))
+        v.text("how", how, v.style(letter(s, 0x8d8d98, 12.0)))
+        v.row("space", ui.Box { w: .Fill, h: .Hug }) { mut v => () }
+        let mine = !(which is .None)
+        let cap = v.style(ui.Style { bg: .Some(hex(if mine { GRAPHITE } else { NIGHT_HOVER }, 1.0)), hover_bg: .Some(hex(if mine { 0x4a4a54 } else { NIGHT_HOVER }, 1.0)), radius: 8.0, border_w: 1.4, border: .Some(hex(ROSE, if waits { 1.0 } else { 0.0 })), pad: ui.Insets { left: 11.0, right: 11.0, top: 0.0, bottom: 0.0, specified: true } })
+        v.row("cap", ui.Box { w: .Hug, h: .Fixed(28.0), align: .Center, style: cap }) { mut v =>
+            v.text("name", if waits { "Presiona…" } else if times == 2 { "${name}  ×2" } else { name.clone() }, v.style(letter(s, if mine { WHITE } else { DIM }, 12.5)))
+        }
+        if mine { v.on_click(.Catch(if waits { .None } else { which })) }
+    }
+}

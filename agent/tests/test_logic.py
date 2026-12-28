@@ -1,10 +1,19 @@
 """The parts that decide without a screen, a model or a microphone.   python3 -m unittest tests.test_logic"""
+import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 from PIL import Image, ImageDraw
 
 from platforms import here
+from sayhop import choices
+from sayhop.choices import Choices
 from sayhop.live import PIECE, difference, fits, small_change, without_piece
+from sayhop.panel import Panel
 from sayhop.privacy import is_private
 from sayhop.report import report
 from sayhop.routes import address, is_program, is_window, opens_something
@@ -19,6 +28,30 @@ class Report(unittest.TestCase):
     def test_says_what_is_missing(self): self.assertEqual(end("no está: el botón Enviar")[1], "No veo aquí: el botón Enviar")
     def test_asks_with_the_words_of_the_question(self): self.assertEqual(end("pregunta: ¿cuál de los dos?")[1], "¿cuál de los dos?")
     def test_a_failure_says_so(self): self.assertEqual(end("no cambia")[1], "No pude: no cambia")
+
+
+class Panels(unittest.TestCase):
+    """What the person chooses, without a screen: the messages to the screens and to the hands are kept in a list."""
+    def setUp(self):
+        self.file = Path(tempfile.mkdtemp()) / "choices.json"; clean = {k: v for k, v in os.environ.items() if k not in choices.VARIABLES.values()}
+        for p in (mock.patch.object(choices, "FILE", self.file), mock.patch.dict(os.environ, clean, clear=True)): p.start(); self.addCleanup(p.stop)
+        self.sent = []; self.shown = []; self.pressed = []; self.f8 = next(c for c, n in here.shortcut_keys.items() if n == "F8")
+        self.panel = Panel(Choices.load(), SimpleNamespace(enviar=lambda **m: self.sent.append(m)), None, SimpleNamespace(window=None, tell=lambda facts: self.shown.append(facts)), self.pressed.append)
+    def test_a_new_key_is_kept_and_used(self):
+        self.panel("catch talk"); self.panel.caught(self.f8); self.assertEqual(Choices.load().talk, self.f8); self.assertEqual(self.sent[-1], dict(op="atajos", hablar=self.f8, alto=here.stop_key)); self.assertEqual((self.shown[-1]["talk"], self.shown[-1]["catching"]), ("F8", ""))
+    def test_a_key_that_writes_is_refused_and_it_waits_for_another(self):
+        self.panel("catch talk"); self.panel.caught(-7); self.assertEqual(Choices.load().talk, here.talk_key); self.assertTrue(self.shown[-1]["note"]); self.assertEqual(self.sent[-1], dict(op="capturar", si=True))
+    def test_two_shortcuts_never_share_a_key(self): self.panel("catch stop"); self.panel.caught(here.talk_key); self.assertEqual(Choices.load().stop, here.stop_key); self.assertIn("Hablar", self.shown[-1]["note"])
+    def test_a_click_or_the_stop_key_gives_up(self):
+        for code in (here.mouse_buttons[0], here.stop_key): self.panel("catch talk"); self.panel.caught(code); self.assertEqual((self.shown[-1]["catching"], Choices.load().talk), ("", here.talk_key))
+    def test_a_key_that_nobody_waits_for_does_nothing(self): self.panel.caught(self.f8); self.assertEqual((self.sent, self.shown), ([], []))
+    def test_the_rest_goes_to_the_microphone(self): self.panel("talk"); self.panel("stop"); self.assertEqual(self.pressed, ["talk", "stop"])
+    def test_a_broken_file_is_not_a_problem(self):
+        for text in ("", "[]", "{", json.dumps(dict(look="other", talk="a", stop=None, mute=-1, microphone=3)), json.dumps(dict(talk=self.f8, stop=self.f8))): self.file.write_text(text); self.assertEqual(Choices.load(), Choices())
+    def test_the_environment_wins(self):
+        self.panel("mute 60")
+        with mock.patch.dict(os.environ, SAYHOP_MUTE="30", SAYHOP_MIC="other"): self.assertEqual((Choices.load().mute, Choices.load().microphone), (30, "other"))
+        self.assertEqual(Choices.load().mute, 60)
 
 
 class Address(unittest.TestCase):

@@ -15,7 +15,10 @@ def _compositor():
 class LinuxPlatform(Platform):
     name = "linux"
     talk_key = 97  # evdev code
-    talk_key_name = "Ctrl derecho"
+    stop_key = 1
+    shortcut_keys = {97: "Ctrl derecho", 100: "Alt derecho", 126: "Super derecho", 127: "Menú", 58: "Bloq Mayús", 70: "Bloq Despl", 119: "Pausa", 110: "Insert", 1: "Esc",
+                     275: "Mouse atrás", 276: "Mouse adelante", **{58 + n: f"F{n}" for n in range(1, 11)}, 87: "F11", 88: "F12", **{170 + n: f"F{n}" for n in range(13, 25)}}
+    mouse_buttons = (272, 273, 274)
     back_keys = ["alt", "left"]
     private_apps = ("1password", "bitwarden", "keepass", "seahorse", "secrets", "kwallet", "polkit",
                     "kitty", "foot", "alacritty", "ghostty", "wezterm", "konsole", "terminal", "ptyxis")
@@ -32,4 +35,5 @@ class LinuxPlatform(Platform):
     def open_url(self, url): system.open_url(url)
     def recorder(self, hands, microphone=""):
         return ["parec", "--raw", "--format=s16le", "--rate=24000", "--channels=1", "--latency-msec=20", "--client-name=sayhop", *(["--device=" + microphone] if microphone else [])]
+    def microphones(self): return system.microphones()
     def checks(self, hands): return checks.run(self.desktop)

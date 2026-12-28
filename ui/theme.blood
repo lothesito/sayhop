@@ -14,6 +14,8 @@ const AMBER: u32 = 0xffd27a
 const LETTER_PT: f32 = 13.5
 /// Mona Sans, when its file is there. Without it, the sans of the system.
 const OWN_SANS: u8 = 16
+/// Funnel Display, for the name and the titles.
+const OWN_TITLE: u8 = 17
 
 fn letter_face(own: bool) -> u8 { if own { OWN_SANS } else { ui.FACE_MEDIUM } }
 
@@ -29,3 +31,10 @@ fn mix(a: u32, b: u32, t: f32) -> ui.Color { ui.Color.from_rgb(part(a, b, t, 16)
 fn blend(a: ui.Color, b: ui.Color, t: f32) -> ui.Color { ui.Color { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: a.a + (b.a - a.a) * t } }
 /// The colour of the sunset at `t`, from the tip of the pointer (0) to its tail (1).
 fn sunset(t: f32) -> ui.Color { if t < 0.5 { mix(APRICOT, ROSE, t * 2.0) } else { mix(ROSE, LILAC, t * 2.0 - 1.0) } }
+
+fn load_letters(mut s: State, mut sh: ui.Window) needs { ui.WindowHost, std.sys.Env } {
+    if std.sys.Env.arg(0) is .Some(fonts) {
+        s.own_letter = sh.font(OWN_SANS, "${fonts}/SayhopSans.ttf", 0u8)
+        s.own_title = sh.font(OWN_TITLE, "${fonts}/FunnelDisplay.ttf", 0u8)
+    }
+}
