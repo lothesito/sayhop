@@ -113,6 +113,9 @@ def main(names):
                 while good is False and time.time() - t < 2: time.sleep(.2); good = check(w)  # a window takes a moment to close
                 bad += good is False; good is False and print("     windows:", [(x["app_id"], x["title"]) for x in niri("windows") if x["id"] not in start], [t.strip()[:120] for t in texts(w).split(" | ") if len(t.strip()) > 14][:6]); print("LOOK" if good is None else "GOOD" if good else "BAD ", n, "|", f, flush=True)
             time.sleep(1.8); action("close-window", "--id", str(w["id"])); time.sleep(.3); os.killpg(p.pid, signal.SIGKILL); p.wait(5)  # it may be asking to save the test file
+            for x in niri("windows"):  # what the agent opened: a program that allows one copy would not open a window for the next case
+                if x["id"] not in start: action("close-window", "--id", str(x["id"]))
+            time.sleep(.8)
     finally:
         if app: app.send_signal(signal.SIGTERM); app.wait(8)
         for x in niri("windows"):
