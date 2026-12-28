@@ -1,5 +1,5 @@
 // The microphone stays open and each phrase is one order. The voice is told from the noise here: silence never leaves the computer.
-import { PAUSE } from './ending.mjs';
+import { BREATH, PAUSE } from './ending.mjs';
 import { MS, SILENCE, record } from './microphone.mjs';
 import { Room } from './room.mjs';
 
@@ -138,6 +138,7 @@ export class Open {
         voice = words.voiced = true;
         voiced += MS;
       }
+      words.breathe(voice && ending.quiet >= BREATH);
       const pause = voice && ending.quiet >= PAUSE;
       if (pause) {
         voice = false;

@@ -1,6 +1,6 @@
 // One order while the talk key is down: releasing it ends the order, so there is no silence to wait for.
 import { MS, SILENCE, VOICE, record } from './microphone.mjs';
-import { PAUSE } from './ending.mjs';
+import { BREATH, PAUSE } from './ending.mjs';
 
 const TAP = 300; // milliseconds: a shorter press is a tap, and its sound never leaves the computer
 const TAIL = 120; // the last syllable is still on its way when the key goes up
@@ -59,6 +59,7 @@ export class Hold {
       this.quiet = 0;
       this.voice = words.voiced = true;
     } else this.quiet += MS;
+    words.breathe(this.voice && this.quiet >= BREATH);
     const pause = this.voice && this.quiet >= PAUSE && !this.released;
     if (pause) {
       this.voice = false;

@@ -30,7 +30,7 @@ class Ear {
   take(order) {
     if (order.conf) this.start(order.conf);
     if (order.graba) this.conf.graba = order.graba;
-    if (order.seguro && order.seguro === this.words.text && !this.transcriber.waiting) this.ending.settle(order.seguro);
+    if (order.seguro) this.words.settle(order.seguro, this.transcriber.waiting > 0);
     if (order.corta) this.open?.endNow();
     if (order.abierto === false) this.shut();
     if (order.abierto && !this.open) this.stayOpen();

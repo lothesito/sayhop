@@ -55,7 +55,7 @@ async function listen(t, mic, ...texts) {
 const names = (told) => told.map((m) => m.e);
 
 test('the key: releasing it ends the order', async (t) => {
-  const { tell, until } = await listen(t, microphone([600, true], [300, false], [500, true]), 'Abre la', 'caja.');
+  const { tell, until } = await listen(t, microphone([600, true], [700, false], [500, true]), 'Abre la', 'caja.');
   tell({ mic: true });
   await until('texto');
   await new Promise((done) => setTimeout(done, 600));
@@ -88,6 +88,17 @@ test('open: silence ends each order, sooner when it is clear', async (t) => {
   assert.ok(slow > 1200 && final.t - final.fin_voz < 800, `${slow} and ${final.t - final.fin_voz}`);
   tell({ abierto: false });
   assert.deepEqual(names(await until('cerrado')), ['cerrado']);
+});
+
+test('open: a breath does not cut the phrase in two', async (t) => {
+  const { tell, until } = await listen(
+    t,
+    microphone([400, false], [600, true], [300, false], [600, true]),
+    'Cierra Discord y abre GIMP.',
+    'cut',
+  );
+  tell({ abierto: true });
+  assert.equal((await until('final')).at(-1).texto, 'Cierra Discord y abre GIMP.');
 });
 
 test('open: typing does not hold the order', async (t) => {
@@ -170,6 +181,60 @@ test('live: words that may change, then the text', async (t) => {
   await sockets[0].says({ message_type: 'committed_transcript', text: ' Abre Google. ' });
   await sockets[0].says({ message_type: 'committed_transcript', text: 'nobody asked' });
   assert.deepEqual([told, it.waiting, sockets[0].sent[0].commit], [['oye: Abre', 'texto: Abre Google.'], 0, true]);
+});
+
+test('live: when the person takes breath, the words so far are worth thinking about, and the sound is not cut', async (t) => {
+  const { it, words, told, sockets } = live(t);
+  await it.connect();
+  words.voiced = true;
+  await sockets[0].says({ message_type: 'partial_transcript', text: 'Cierra' });
+  words.breathe(true);
+  await sockets[0].says({ message_type: 'partial_transcript', text: 'Cierra Discord' }); // it arrives a little later than the voice
+  words.breathe(true);
+  words.breathe(false);
+  await sockets[0].says({ message_type: 'partial_transcript', text: 'Cierra Discord y abre' });
+  assert.deepEqual(told, ['oye: Cierra', 'texto: Cierra', 'oye: Cierra Discord', 'texto: Cierra Discord', 'oye: Cierra Discord y abre']);
+  assert.deepEqual([it.waiting, words.soon, words.text], [0, 'Cierra Discord y abre', '']);
+});
+
+test('live: the same words with another dot are not thought again; other words are', async (t) => {
+  const { it, words, told, sockets } = live(t);
+  await it.connect();
+  for (const [guess, text] of [
+    ['Abre Google', 'Abre Google.'],
+    ['y busca bueno', 'y busca vuelos.'],
+  ]) {
+    words.voiced = true;
+    await sockets[0].says({ message_type: 'partial_transcript', text: guess });
+    words.breathe(true);
+    it.send(Buffer.alloc(960), true);
+    await sockets[0].says({ message_type: 'committed_transcript', text });
+    words.breathe(false);
+  }
+  assert.deepEqual(
+    told.filter((line) => line.startsWith('texto')),
+    ['texto: Abre Google', 'texto: Abre Google y busca bueno', 'texto: Abre Google y busca vuelos.'],
+  );
+});
+
+test('live: a guess may stop in the middle of a word, so nothing is clear until its text arrives', async (t) => {
+  const { it, words, sockets } = live(t);
+  await it.connect();
+  const say = async (guess, text) => {
+    words.voiced = true;
+    await sockets[0].says({ message_type: 'partial_transcript', text: guess });
+    words.breathe(true);
+    words.settle(words.soon, true);
+    const early = words.ending.clear;
+    it.send(Buffer.alloc(960), true);
+    await sockets[0].says({ message_type: 'committed_transcript', text });
+    words.breathe(false);
+    return [early, words.ending.clear, words.text];
+  };
+  assert.deepEqual(await say('Abre G', 'Abre GIMP.'), [false, false, 'Abre GIMP.']);
+  words.start();
+  assert.deepEqual(await say('Abre Google', 'Abre Google.'), [false, true, 'Abre Google']); // what was thought is still good
+  assert.deepEqual(await say('y busca', 'y busca vuelos.'), [false, false, 'Abre Google y busca vuelos.']); // and the person may go on
 });
 
 test('live: the same words again are not shown again', async (t) => {

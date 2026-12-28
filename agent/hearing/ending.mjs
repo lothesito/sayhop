@@ -8,11 +8,13 @@ export const CLEAR = 600,
 /** The same in doubt, from the last new word: when the transcription already heard more and found nothing new, and while it says nothing. */
 const STALE = 1500,
   MUTE = 3000;
-/** A shorter silence than those: the person takes breath, and the text until here is wanted. */
-export const PAUSE = 180;
+/** Shorter silences than those. BREATH: the words so far are worth thinking about. PAUSE: the sound until here is a whole part, to be written once and for all.
+ * With 180 for both, half of the wrong words came from the cut: «y abre GIMP» was sent as «y-» and «Abreguín». From 400 to 900 it hears the same. */
+export const BREATH = 180,
+  PAUSE = 400;
 const FILLER = /^(eh|ah|oh|em|mm+|hm+|este|aja|si|ya)$/,
   NUMBER = /^(\d.*|un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)$/;
-const words = (text) =>
+export const words = (text) =>
   (text || '')
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
