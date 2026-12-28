@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,6 +15,7 @@ from agente_arq import Arq
 from platforms import here
 from platforms.base import Space, Window
 from sayhop import arrange, choices, director
+from sayhop.ahead import Ahead
 from sayhop.choices import Choices
 from sayhop.judge import IDLE, Lines
 from sayhop.live import PIECE, difference, fits, small_change, without_piece
@@ -21,7 +23,7 @@ from sayhop.panel import Panel
 from sayhop.privacy import is_private
 from sayhop.report import report
 from sayhop.routes import Routes, Way, address, is_program, is_window, opens_something
-from sayhop.session import addition, in_one_line
+from sayhop.session import Session, addition, in_one_line
 from sayhop.steps import Steps
 
 
@@ -47,6 +49,17 @@ class Clear(unittest.TestCase):
         self.assertFalse(self.settled("cerrar", .9, lacks=True))
 
 
+class SameQuestion(unittest.TestCase):
+    """The ear, the background and the order ask where a phrase goes at the same moment."""
+    def test_it_is_asked_once_and_everybody_gets_the_answer(self):
+        class Slow(threading.Thread):  # between being made and being started there is time for somebody else to come
+            def start(self): time.sleep(.01); super().start()
+        for _ in range(5):
+            r = Routes.__new__(Routes); r.lock = threading.Lock(); r.later = {}; asked = []; got = []; r.route = lambda phrase: asked.append(phrase) or Way("web", 1); meet = threading.Barrier(6)
+            with mock.patch("sayhop.routes.threading.Thread", Slow): T = [threading.Thread(target=lambda: (meet.wait(), got.append(r.answer("abre x").to))) for _ in range(6)]; [t.start() for t in T]; [t.join(5) for t in T]
+            self.assertEqual((asked, got), (["abre x"], ["web"] * 6))
+
+
 class Connections(unittest.TestCase):
     def setUp(self):
         self.made = []; self.dead = set()
@@ -67,7 +80,7 @@ class Answers(unittest.TestCase):
     def setUp(self):
         self.file = Path(tempfile.mkdtemp()) / "about.txt"; self.said = []; self.did = []; now = Window(1, "a", "a", "t", 1, (9, 9)); self.told = 1
         s = self.s = SimpleNamespace(pre=None, spoken=None, texto="x", arbol=1, desktop=SimpleNamespace(focused=lambda: now, windows=lambda: [now]), routes=SimpleNamespace(called=lambda w: w.name, answer=lambda text: Way("aqui")), judge=SimpleNamespace(told=lambda phrase, fact: self.told, reset=lambda: None),
-            bar=lambda *a: None, _paga=print, _read=lambda: None, _wait_window=lambda *a: True, _one=lambda way, text, *a: self.did.append(text) or ("ok", "Listo"), point=lambda n: self.did.append(n) or True); self.steps = Steps(s)
+            bar=lambda *a: None, _paga=print, read_now=lambda: None, ahead=SimpleNamespace(ready=lambda: True, stop=lambda: None), _wait_window=lambda *a: True, _one=lambda way, text, *a: self.did.append(text) or ("ok", "Listo"), point=lambda n: self.did.append(n) or True); self.steps = Steps(s)
         def says(scene, paid): self.scene = scene; return self.said.pop(0)
         for p in (mock.patch("sayhop.steps.director.following", says), mock.patch("sayhop.steps.memory._file", lambda: self.file), mock.patch("sayhop.steps.SETTLE", 0), mock.patch("sayhop.steps.LOADING", 0), mock.patch("sayhop.steps.web.available", lambda: True), mock.patch("sayhop.steps.web.search", lambda text, paid: f"dato de {text}")): p.start(); self.addCleanup(p.stop)
     def run_(self, phrase, *said): self.said = list(said); return self.steps.run(phrase, {}, 0, lambda: False)
@@ -80,7 +93,31 @@ class Answers(unittest.TestCase):
     def test_the_next_phrase_answers_its_question(self):
         self.assertFalse(self.steps.wants(Way("web", .9))); self.run_("revisa mi calendario", ("pregunta", "¿Dónde lo tienes?")); self.assertTrue(self.steps.wants(Way("web", .9))); self.run_("en x.com", ("responde", "Nada")); self.assertIn("¿Dónde lo tienes?", self.scene.before)
         self.assertFalse(self.steps.wants(Way("web", .9))); self.assertTrue(self.steps.wants(Way("aqui", .9)))
+    def test_the_first_step_is_ready_before_the_person_ends(self):
+        self.s.routes.answer = lambda phrase: Way("aqui", .9, 0, .9); self.s.routes.think = self.did.append; asked = lambda: len(self.said)
+        self.said = [("paso", "abre x")]; self.steps.prepare("revisa x"); self.assertEqual((asked(), self.did), (0, ["abre x"])); self.run_("revisa x", ("responde", "Nada")); self.assertEqual(asked(), 0)
+        self.said = [("paso", "abre x")]; self.steps.prepare("revisa x"); self.s.texto = "y"; self.run_("revisa x", ("responde", "otra cosa"), ("responde", "Nada")); self.assertEqual(asked(), 1)  # the window changed: it thinks again
     def test_it_does_not_go_on_forever(self): self.assertEqual(self.run_("x", *[("espera", "")] * 20)[0], "stop")
+
+
+class Early(unittest.TestCase):
+    """What is worked out while the person talks. The window here takes as long as the test wants."""
+    def setUp(self):
+        self.read, self.think = threading.Event(), threading.Event(); self.did = []; self.ahead = Ahead(lambda: (self.did.append("read"), self.read.wait(5)), lambda words: (self.did.append(words), self.think.wait(5))); self.addCleanup(self.free)
+    def free(self): self.read.set(); self.think.set(); self.ahead.stop()
+    def test_nothing_is_read_without_a_reason(self): self.ahead.start(); self.assertFalse(self.ahead.working); self.assertEqual(self.did, [])
+    def test_only_the_latest_words_are_worked_out(self):
+        self.ahead.start(); [self.ahead.go(w) for w in ("abre", "abre la", "abre la caja")]; self.assertFalse(self.ahead.ready(.05)); self.read.set(); self.think.set(); self.assertTrue(self.ahead.ready(5)); self.assertEqual(self.did, ["read", "abre la caja"])
+    def test_who_waits_goes_on_when_the_person_says_stop(self):
+        self.ahead.start(); self.ahead.go("abre"); threading.Timer(.05, self.ahead.cancel).start(); self.assertFalse(self.ahead.ready(5))
+    def test_nothing_runs_after_it_stops(self):
+        self.ahead.start(); self.ahead.go("abre"); self.read.set(); self.think.set(); self.ahead.ready(5); self.ahead.stop(); self.ahead.go("cierra"); self.assertFalse(self.ahead.working); self.assertNotIn("cierra", self.did)
+    def test_a_failure_does_not_leave_anybody_waiting(self):
+        with mock.patch("threading.excepthook", lambda *_: None): a = Ahead(lambda: None, lambda words: 1 / 0); a.start(); a.go("abre"); self.assertFalse(a.ready(5))
+    def test_the_words_are_shown_while_the_window_is_still_being_read(self):
+        s = Session.__new__(Session); told = []; s.bar = lambda *a: told.append(a); s.ahead = self.ahead; s.shown = None; self.ahead.start()
+        L = [dict(e="empieza", t=1), dict(e="oye", texto="abre", t=2), dict(e="oye", texto="abre la caja", t=3), dict(e="texto", texto="abre la caja", t=4), dict(e="final", texto="abre la caja", t=5)]; s._oye = lambda: L.pop(0)
+        self.assertEqual(s._listen()["e"], "final"); self.assertEqual(told, [("hear", "abre"), ("hear", "abre la caja"), ("hear", "abre la caja")]); self.assertFalse(self.read.is_set()); self.assertEqual(self.did, ["read"])
 
 
 def memory_of(file): return file.read_text() if file.exists() else ""

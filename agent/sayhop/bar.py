@@ -1,12 +1,11 @@
 """The piece under the top bar of the desktop (../ui). It is a help: without it the agent still works. What it says, the window says too."""
 import time
 
-from platforms import here
-
 from .settings import TEST
 from .ui import Ui
 
 LISTENING = ("listen", "hear")
+SMALL = 60  # wide: bigger than the pointer alone, smaller than any words
 
 
 class Bar(Ui):
@@ -36,6 +35,8 @@ class Bar(Ui):
         self.send(**self._words("")); time.sleep(.09)
         try: return what()
         finally: self.send(**self._words(*self.last))
-    def picture(self, screen):
-        """The window without the piece, for the picture reader."""
-        return self.away(screen.picture) if here.desktop.bar_in_pictures else screen.picture()
+    def aside(self):
+        """Gets small, and stays so until it has something else to say."""
+        self.send(**self._words("aside")); t = time.time()
+        while self.size[0] > SMALL and time.time() - t < .4: time.sleep(.01)
+        time.sleep(.04)  # what is on screen is one frame behind

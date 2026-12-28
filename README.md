@@ -53,7 +53,9 @@ It works on the whole desktop, not on one program:
 
 The first time you ask for something of yours, such as your calendar, it asks where you have it and remembers it in `~/.config/sayhop/about.txt`. You can write there too, one fact per line: «mi calendario está en calendar.google.com», «para el correo uso Thunderbird». It never asks for passwords: if a page wants you to sign in, it says so and leaves that to you.
 
-It does not touch what is outside the windows: the bar, its menus and the notifications.
+It does not touch what is outside the windows: the bar, its menus and the notifications. And there are things of a mouse and a keyboard that it cannot do yet: see Limits.
+
+**The mouse moves like a hand**: it speeds up, slows down and bends a little, so you see where it goes. In an open menu it goes down inside the menu, without crossing the one next to it. Move your own mouse and it starts from there.
 
 **It does what you say without asking.** «Haz la transferencia» presses the transfer button. It asks only when a button sends, pays or deletes something that you did not say, and before it closes a terminal or a password manager.
 
@@ -75,7 +77,7 @@ More commands: `sayhop check` says what is missing, `sayhop log` shows the last 
 
 ### Privacy
 
-- With the microphone open, everything it hears goes to the `hear` provider. Phrases that are not orders are ignored, but they are sent. With the microphone closed, nothing is heard, read or sent.
+- With the microphone open, everything it hears goes to the `hear` provider. As soon as there are words, the window is read, even if the phrase turns out not to be an order. Phrases that are not orders are ignored, but they are sent. With the microphone closed, nothing is heard, read or sent.
 - Each order sends your providers: your voice, the text of the focused window, and small crops of unnamed icons and rows. This includes private text on that window.
 - **When a program does not publish its buttons, a picture of its window goes to the `look` provider.** The names of your open apps and installed programs also go out.
 - A question may go to a search engine through the `search` provider: only the words to look for, which the planner writes. `about.txt` goes with every question and every order that crosses programs.
@@ -95,6 +97,10 @@ voice audio -> Scribe v3 Live -> Jev 1.16 -> hands -> click or typing
 3. **Decision.** Jev picks one element, or a reason not to act. The element type sets the tool: a field means typing, anything else means a click.
 4. **Safety.** Jev rates the risk of every button while you speak. For a risky button, a second question checks if you asked for exactly that. If you did, it acts. If not, it asks.
 5. **Doubt.** When Jev is unsure, a planner (DeepSeek V4.1 Flash) takes over. Claude Haiku 5.5 joins if it takes more than 2.5 s.
+
+**The words show while you say them**, and the window is read meanwhile, in the background. An order for another program does not wait for a window that is slow to read. With the microphone open, nothing is read until there are words, so a noise costs nothing.
+
+When it reads a window from its picture, the words would cover part of it: the piece shows them while you talk, and then folds into the small arrow until it has something to say.
 
 With the talk key there is no silence to wait for: releasing the key ends the order. With the microphone open, the order ends 0.6 s after you stop if it is already clear, or 1.3 s if it is not. It is clear when Jev is sure of the button, of the place it goes to, or that it is a question.
 
@@ -140,6 +146,7 @@ The cases were written by the author of the prompts, so treat them as a check, n
 ## Limits
 
 - **Never tested with a real human voice.** Tests use synthetic voices, test pages and clean copies of native programs. Slack, Discord, Spotify and the like were not tested.
+- It cannot right-click, drag, select text, or copy and paste. The keys it presses are Enter and «go back».
 - Programs read from a picture are slow, and small unlabelled icons can be missed.
 - Orders by voice were only tested on niri with one screen. sway and Hyprland have not been tested, and Hyprland 0.57 is configured in Lua: its commands may have changed too.
 - In a small window, the entries of a menu that sticks out of it may not be read.

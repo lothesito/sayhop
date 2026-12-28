@@ -55,6 +55,8 @@ CASES = dict(kcalc=(["kcalc"], {}, [("siete más ocho, dale igual", lambda w: "1
     calendar=(["kclock"], {}, [("¿puedes revisar mi calendario?", lambda w: said("?") and tell_calendar()), ("¿qué tengo mañana?", lambda w: said("rosa", "11") and not said("contador"))]),
     where=(["kwrite", F + "/notas.txt"], {}, [("¿dónde está el botón de deshacer?", lambda w: said("deshacer"))]),
     search=(["kclock"], {}, [("¿cuál es la última versión de Blender?", lambda w: said("blender") and any(c.isdigit() for c in LAST[0]))]),
+    # a window that never stays still and publishes nothing: the words and the next program do not wait for it
+    busy=([sys.executable, A + "/tests/sample_busy.py", "Chat"], dict(AT_SPI_BUS_ADDRESS="unix:path=/nonexistent", GTK_A11Y="none"), [("Necesito que revises, este, el reloj.", lambda w: focus_app() == "org.kde.kclock" and len(LAST[0]) > 5)]),
     thunar=(["thunar", F], {}, [("abre la carpeta Fotos", lambda w: title(w).startswith("Fotos"))]),
     calc=(["soffice", f"-env:UserInstallation=file://{TMP}/lo", "--norestore", "--nologo", "--calc"], {}, [("pon la letra en negrita", None), ("abre el menú insertar", None)]),
     desk=(["kclock"], {}, [("baja el volumen", lambda w: volume() < VOL - .05), ("sube el volumen", lambda w: volume() > VOL - .015), ("ve al espacio de trabajo de abajo", moved), ("cierra este programa", lambda w: not mine("org.kde.kclock"))]),

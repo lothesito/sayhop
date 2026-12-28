@@ -60,10 +60,10 @@ def difference(a, b, w, h):
 class Live(Arbol):
     full = False  # it publishes something besides its bars
     parent = None  # the window that opened this one
-    def __init__(self, win, screen, picture, clean):
-        """`picture` takes the window; `clean` too, without our own piece over it."""
-        super().__init__(win.title, 1.0); self.win, self.screen, self.picture, self.clean = win, screen, picture, clean
-        self.lazy = self.popup = False; self.seen = self.base = self.touched = self.tree = self.unseen = None; self.spots = []; self.parts = {}; self.born = time.time(); self.spent = 0
+    def __init__(self, win, screen, picture, aside):
+        """`picture` takes the window, with our own piece in black. `aside` makes that piece small, and says whether it could."""
+        super().__init__(win.title, 1.0); self.win, self.screen, self.picture, self.aside = win, screen, picture, aside
+        self.lazy = self.popup = self.covered = False; self.seen = self.base = self.touched = self.tree = self.unseen = None; self.spots = []; self.parts = {}; self.born = time.time(); self.spent = 0
 
     # --- the tree
     def _page(self, o, n=0):
@@ -153,12 +153,15 @@ class Live(Arbol):
     def forget_field(self, e): self.spots = [s for s in self.spots if s[:2] != ("campo", e.nombre)]
     def _look(self, popup=False):
         """Waits until the picture is still and reads it: all of it, or the menu or dialog that just appeared. Returns the picture it read."""
-        a = self.picture(); t = time.time()
+        self.covered = not self.aside(); a = self.picture(); t = time.time()
         while time.time() - t < 1.2:
             time.sleep(.05); b = self.picture(); still = self._moved(a, b)[0] < .0002; a = b  # a text cursor blinks
             if still: break
         if (here.desktop.focused() or self.win).id != self.win.id: raise Moved  # what appeared is a window, with its own buttons to read
-        self.spots, cost = eyes.look(self.clean(), self.screen.w, self.screen.h, self._moved(a, self.base)[1] if popup else None, self.parts); self.spent += cost; return a
+        self.spots, cost = eyes.look(a, self.screen.w, self.screen.h, self._moved(a, self.base)[1] if popup else None, self.parts); self.spent += cost; return a
+    def look_again(self):
+        """Something is missing, and our own piece was over the window while the person talked."""
+        self.seen = self._look(self.popup)
     def _changed(self, z, b):
         k, j = 480 / self.screen.w, 300 / self.screen.h; q = z.crop((int(b[0] * k), int(b[1] * j), int((b[0] + b[2]) * k) + 1, int((b[1] + b[3]) * j) + 1)); return sum(q.histogram()[1:]) > .25 * q.width * q.height
 

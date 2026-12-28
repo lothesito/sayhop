@@ -39,7 +39,7 @@ fn run_piece() -> u8 needs { std.sys.Stdio, std.sys.Env, ui.WindowHost, ui.Wayla
         let show = s.kind != "" || s.unfolded
         // it goes away by drawing nothing: a hidden Wayland layer comes back under the windows
         if show != shown { shown = show; scene.invalidate() }
-        let over = is_small(s) && !scene.hovered().is_none()
+        let over = s.kind != "aside" && is_small(s) && !scene.hovered().is_none()
         if over != s.over { s.over = over; scene.invalidate() }
         let want = size_of(mut s, sh)
         // the pill gets narrower little by little: the window waits for it

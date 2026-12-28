@@ -18,6 +18,7 @@ MANY = .5  # certainty needed to split an order in steps
 STEPS = 8  # of an order that crosses programs
 SETTLE = .4  # seconds before looking at what a step left
 ASK_FOR = 20  # seconds waiting for an answer
+PATIENCE = .6  # seconds that a clear order for another place waits for a window that is slow to read
 
 os.environ.setdefault("NUBE", "deepseek/deepseek-v4.1-flash-1214")  # the planner
 os.environ.setdefault("ESFUERZO", "low")

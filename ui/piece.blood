@@ -10,8 +10,9 @@ const PILL_H: f32 = 40.0
 const STOP_ROOM: f32 = 40.0
 
 fn label(s: State) -> str { if s.text.is_empty() && s.kind == "listen" { "Te escucho" } else { s.text.clone() } }
-fn is_small(s: State) -> bool { !s.unfolded && (s.kind == "idle" || s.kind == "") }
-fn is_moving(s: State) -> bool { !is_small(s) }
+/// «aside»: it works, but the agent reads the window from its picture, and the words would cover part of it.
+fn is_small(s: State) -> bool { !s.unfolded && (s.kind == "idle" || s.kind == "aside" || s.kind == "") }
+fn is_moving(s: State) -> bool { !is_small(s) || s.kind == "aside" }
 fn tint(s: State) -> u32 { if s.kind == "ok" { MINT } else if s.kind == "ask" { AMBER } else { WHITE } }
 
 pub fn draw_piece(s: State, mut v: ui.View<Msg>) {
@@ -23,13 +24,13 @@ pub fn draw_piece(s: State, mut v: ui.View<Msg>) {
 }
 
 fn rest(s: State, mut v: ui.View<Msg>) {
-    let ground = v.style(ui.Style { bg: .Some(hex(NIGHT, 0.96)), radius: 13.0 })
+    let ground = v.style(ui.Style { bg: .Some(hex(NIGHT, 0.96)), radius: 13.0, clip_children: true })
     v.col("root", ui.Box { w: .Fill, h: .Fill, align: .Center, style: ground }) { mut v =>
         let part_ = v.style(ui.Style { hover_bg: .Some(hex(NIGHT_HOVER, 1.0)), radius: 13.0 })
         v.stack("talk", ui.Box { w: .Fixed(IDLE_W), h: .Fixed(IDLE_H), style: part_ }) { mut v =>
-            v.canvas("mark", ui.Size { w: IDLE_W, h: IDLE_H }) { mut c, _ => pointer(mut c, 16.2, 6.9, 0.94) }
+            v.canvas("mark", ui.Size { w: IDLE_W, h: IDLE_H }) { mut c, _ => if s.kind == "aside" { paint_look(mut c, s.look, s.voice, IDLE_W, IDLE_H, (IDLE_W - mark_width(s.look)) / 2.0) } else { pointer(mut c, 16.2, 6.9, 0.94) } }
         }
-        v.on_click(if s.mic { .Stop } else { .Talk })
+        v.on_click(if s.mic || s.kind == "aside" { .Stop } else { .Talk })
         if s.over {
             v.stack("unfold", ui.Box { w: .Fixed(IDLE_W), h: .Fixed(OVER_H - IDLE_H), style: part_ }) { mut v =>
                 v.canvas("sliders", ui.Size { w: IDLE_W, h: OVER_H - IDLE_H }) { mut c, _ => sliders(mut c, 16.5, 10.0) }

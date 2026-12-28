@@ -1,7 +1,7 @@
 /// What arrives from the agent: one JSON line per change, with new words or with what the person chose.
 namespace sayhop_ui
 
-/// `state`: idle, listen, hear, work, ok, stop, ask, answer, or empty to hide everything; "level" only moves the halo.
+/// `state`: idle, listen, hear, work, aside (works, but small), ok, stop, ask, answer, or empty to hide everything; "level" only moves the halo.
 /// `sec`: how long an ok, stop, ask or answer stays before `mic` decides between listen and idle.
 @derive(std.Json) pub struct Words { state: str, text: str, sec: f64, mic: bool, level: f64 }
 /// `mics`: names, and `mic` is the chosen one. `catching`: the shortcut that waits for a key. `note`: why the last key does not work.
@@ -48,7 +48,8 @@ fn hear(mut s: State, got: Words, now: u64) {
     s.voice.heard = got.level.to_f32()
     if got.state == "level" { return }
     s.kind = got.state.clone()
-    if s.kind == "work" || s.kind == "" { s.unfolded = false }  // the agent needs to see and touch what is under the panel
+    if s.kind == "work" || s.kind == "aside" || s.kind == "" { s.unfolded = false }  // the agent needs to see and touch what is under the panel
+    if s.kind == "listen" { s.goal_w = 0.0 }
     s.text = fitted(got.text, if s.kind == "answer" { 700 } else { 64 }, s.kind == "hear")
     s.mic = got.mic
     s.until_ns = if got.sec > 0.0 { now + (got.sec * 1000000000.0).to_u64() } else { 0 }

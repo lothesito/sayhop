@@ -39,7 +39,7 @@ def opens_something(route): return route == "web" or is_window(route) or is_prog
 
 class Routes:
     def __init__(self, judge):
-        self.judge = judge; self.desktop = here.desktop; self.later = {}; self.arrange = Arrange()
+        self.judge = judge; self.desktop = here.desktop; self.later = {}; self.lock = threading.Lock(); self.arrange = Arrange()
         self.actions = {"cerrar_aviso": self._close_dialog, **here.actions()}
         self.programs = self._programs(); self.known = {p.app.lower(): p for p in self.programs}
 
@@ -65,8 +65,9 @@ class Routes:
 
     def think(self, phrase):
         """Starts to work out the route of a phrase in the background: the person may still be talking."""
-        if not phrase or phrase in self.later: return self.later.get(phrase)
-        box = {}; job = threading.Thread(target=lambda: box.update(r=self.route(phrase)), daemon=True); self.later[phrase] = (job, box); job.start(); return job, box
+        with self.lock:
+            if phrase not in self.later: box = {}; job = threading.Thread(target=lambda: box.update(r=self.route(phrase)), daemon=True); job.start(); self.later[phrase] = job, box
+            return self.later[phrase]
     def answer(self, phrase, wait=4): job, box = self.think(phrase); job.join(wait); return box.get("r", Way())
     def reset(self): self.later = {}
     def settled(self, phrase):

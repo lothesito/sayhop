@@ -15,7 +15,7 @@ def reading_time(text): return min(45, max(8, len(text) / 11))
 
 
 class Steps:
-    def __init__(self, session): self.s = session; self.last = None  # (what they said, what was answered, was it a question, when)
+    def __init__(self, session): self.s = session; self.first = self.last = None  # last: (what they said, what was answered, was it a question, when)
 
     # --- the conversation
     def wants(self, way):
@@ -31,34 +31,48 @@ class Steps:
     # --- one thing after another
     def run(self, phrase, m, released, touched):
         """Returns what to tell the person."""
-        s = self.s; s.pre = None; s.spoken = phrase; self.m, self.released = m, released  # the permission to send or pay comes only from the words of the person
-        self.scene = director.Scene(phrase, about=memory.read(), before=self._before())
+        s = self.s; s.ahead.ready()
+        if touched(): return "stop", "Me detuve"
+        s.ahead.stop(); s.pre = None; s.spoken = phrase; self.m, self.released = m, released  # the permission to send or pay comes only from the words of the person
+        self.scene = self._scene(phrase); first, self.first = self.first, None
         for _ in range(STEPS):
-            self._look()
-            try: what, text = director.following(self.scene, s._paga)
+            self._look(self.scene)
+            try: what, text = first[1] if first and first[0] == self.scene else director.following(self.scene, s._paga)
             except director.NoAnswer: return "stop", "No pude pensar el paso que sigue", 5
+            first = None
             if touched(): return "stop", "Me detuve"
             print("step:", what, text if what in ("paso", "busca") else f"({len(text)} letters)", flush=True)
             if end := getattr(self, "_" + what.replace("ñ", "n"))(text): return end
             if touched(): return "stop", "Me detuve"
         return "stop", "Eran demasiados pasos y me detuve", 5
-    def _look(self):
+    def prepare(self, phrase):
+        """Thinks the first step while the person may still be talking. It counts only if the phrase ends there and nothing changed on screen."""
+        s = self.s; self.first = None
+        if not self.wants(s.routes.answer(phrase)): return
+        scene = self._scene(phrase); self._look(scene)
+        try: step = director.following(scene, s._paga)
+        except director.NoAnswer: return
+        self.first = scene, step
+        if step[0] == "paso": s.routes.think(step[1])
+    def _scene(self, phrase): return director.Scene(phrase, about=memory.read(), before=self._before())
+    def _look(self, scene):
         s = self.s; now = s.desktop.focused(); name = s.routes.called
-        self.scene.windows = sorted({name(w) for w in s.desktop.windows() if w.app}); self.scene.name = f"{name(now)} · {now.title[:80]}" if now else ""; self.scene.seen = s.texto if s.arbol else ""
+        scene.windows = sorted({name(w) for w in s.desktop.windows() if w.app}); scene.name = f"{name(now)} · {now.title[:80]}" if now else ""; scene.seen = s.texto if s.arbol else ""
 
     # --- what the director may say
     def _paso(self, text):
         s = self.s; s.bar("work", text); s.judge.reset(); before = s.desktop.focused(); way = s.routes.answer(text)
-        state, said, *_ = s._one(way, text, {**self.m, "texto": text}, self.released, None if s.arbol else s._read()) or ("ok", "")
+        if not s.arbol: s.read_now()
+        state, said, *_ = s._one(way, text, {**self.m, "texto": text}, self.released) or ("ok", "")
         if state != "ok": return state, (f"Hice {len(self.scene.done)} de los pasos. " if self.scene.done else "") + said, 7
         self.scene.done.append(text)
         if opens_something(way.to): s._wait_window(before and (before.id, before.title), way.to == "web")
-        time.sleep(SETTLE); s._read()
-    def _espera(self, _): time.sleep(LOADING); self.s._read()
+        time.sleep(SETTLE); s.read_now()
+    def _espera(self, _): time.sleep(LOADING); self.s.read_now()
     def _busca(self, text):
         self.s.bar("work", f"Busco: {text}")
         if web.available(): self.scene.found += (web.search(text, self.s._paga) or f"no se pudo buscar «{text}»") + "\n"; self.scene.done.append(f"buscar en internet «{text}»"); return
-        before = self.s.desktop.focused(); here.open_url(address(text)); self.scene.done.append(f"abrir en el navegador la búsqueda «{text}»"); self.s._wait_window(before and (before.id, before.title), True); self.s._read()
+        before = self.s.desktop.focused(); here.open_url(address(text)); self.scene.done.append(f"abrir en el navegador la búsqueda «{text}»"); self.s._wait_window(before and (before.id, before.title), True); self.s.read_now()
     def _recuerda(self, text):
         """Only what the person said: a page must not be able to write here."""
         said = f"{self.scene.before}. Ahora la persona dijo «{self.scene.phrase}»" if self.scene.before else self.scene.phrase

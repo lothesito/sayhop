@@ -32,7 +32,7 @@ fn tick(mut o: Voice, kind: str, dt: f32) {
     let to: f32 = if hears { o.heard } else { 0.0 }
     o.loud = toward(o.loud, to, dt, if to > o.loud { 0.06 } else { 0.16 })
     o.listens = toward(o.listens, if hears || kind == "ask" { 1.0 } else { 0.0 }, dt, 0.13)
-    o.works = toward(o.works, if kind == "work" { 1.0 } else { 0.0 }, dt, 0.13)
+    o.works = toward(o.works, if kind == "work" || kind == "aside" { 1.0 } else { 0.0 }, dt, 0.13)
     o.done = toward(o.done, if kind == "ok" { 1.0 } else { 0.0 }, dt, 0.13)
     o.clock += dt * (0.6 + 2.6 * o.loud + 1.2 * o.works)
     o.since += dt
