@@ -12,7 +12,9 @@ import (
 	"context"
 	"errors"
 	"image"
+	"iter"
 	"math"
+	"time"
 )
 
 // Point is a position in desktop logical coordinates.
@@ -119,8 +121,9 @@ type Input interface {
 	Move(ctx context.Context, p Point) error
 	// Click moves to p and clicks count times (1 or 2).
 	Click(ctx context.Context, p Point, b Button, count int) error
-	// Drag presses the left button at from, moves to to, and releases.
-	Drag(ctx context.Context, from, to Point) error
+	// Drag presses the left button at from, goes through each point when it comes, and releases it at the last one. It waits before moving and
+	// before releasing.
+	Drag(ctx context.Context, from Point, way iter.Seq[Point], before, after time.Duration) error
 	// Scroll moves to p and scrolls by wheel steps: positive dy scrolls down, positive dx right.
 	Scroll(ctx context.Context, p Point, dx, dy int) error
 	// Keys presses a chord, e.g. ["ctrl","shift","t"], releasing in reverse order. Key names:

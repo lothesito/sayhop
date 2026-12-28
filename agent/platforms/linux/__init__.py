@@ -94,6 +94,11 @@ class LinuxPlatform(Platform):
 
         return atspi.frame_by_title(title)
 
+    def popups(self):
+        from . import atspi
+
+        return atspi.Popups()
+
     def accessibility(self, on=None):
         switch = ["org.a11y.Bus", "/org/a11y/bus", "org.a11y.Status", "IsEnabled"]
         if on is not None:

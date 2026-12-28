@@ -8,12 +8,14 @@ import (
 	"sync"
 )
 
-// Order is what the agent asks for. Op is one of: ventana, soltar, permiso, clic, mover, texto, tecla, scroll, parar, simular, atajos, capturar.
+// Order is what the agent asks for. Op is one of: ventana, soltar, permiso, clic, arrastrar, mover, texto, tecla, scroll, parar, simular, atajos, capturar.
 type Order struct {
 	Op      string
 	ID, N   int
 	X, Y    float64
 	Dy      int
+	Boton   string    // clic: «derecho»; empty is the left one
+	Hasta   []float64 // arrastrar: x and y where the button is let go
 	Menu    []float64 // left and right sides of the open menu that the target is in
 	Ventana []float64 // x, y, width and height of the window, when the pointer gives the focus to what it crosses: it does not leave it
 	Salta   bool      // go straight there, without a path

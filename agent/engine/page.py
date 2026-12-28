@@ -7,15 +7,17 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, NamedTuple
 
 from PIL import ImageDraw
+from platforms import here
 
 from . import changes
 from .changes import NOTHING, PIECE
 from .live import Live
 from .screen import Closed, Moved, Unreadable
-from .tree import FIELD, ROW
+from .tree import FIELD, MENU, ROW
 from .words import CLOSES, LOADING, plain
 
 FORGET = 60  # seconds that «not that one» makes sense
+LATE = 1.2  # seconds that a busy program, or a computer that saves battery, may take to answer
 _camera = ThreadPoolExecutor(1)
 
 
@@ -35,6 +37,7 @@ class Key(NamedTuple):
 class Shot(NamedTuple):
     text: str
     image: Any
+    menus: set  # the names of the entries of menus: many programs always show some
 
 
 class Piece(NamedTuple):
@@ -55,6 +58,7 @@ class Page:
         self.tree = None  # without a window that can be read there is none
         self.text, self.els, self.image = "", {}, None
         self.at = (0, 0)  # the last place that was touched
+        self.popups = here.popups()
         self._known = set()  # ids of the windows that were open before
         self._used = None, 0  # id of the last window, and when
 
@@ -75,6 +79,8 @@ class Page:
 
     def used(self):
         self._used = self.tree.win.id, time.time()
+        if not self.popups.open():
+            self.popups.stop()
 
     def left(self):
         """The person went to another window, or long ago stopped asking for things in this one."""
@@ -89,7 +95,7 @@ class Page:
         return w
 
     def _live(self, w):
-        return Live(w, self.screen, self.picture, self.piece.aside, self.paid)
+        return Live(w, self.screen, self.picture, self.piece.aside, self.paid, self.popups)
 
     def follow(self):
         """An action may open a dialog, which is another window. Only a new window or one of the same program is followed: never the one that was behind.
@@ -174,8 +180,30 @@ class Page:
             before = now
         self._look(self.picture())
 
+    def wait_for_menu(self, before):
+        """The one of a right click. What it was on is marked at once, so a change is not enough."""
+        return self._wait_until(lambda: self.opened_menu(before))
+
+    def _wait_until(self, happened):
+        """Reads the window until then, or for as long as it makes sense."""
+        began = time.time()
+        while not (there := happened()) and time.time() - began < LATE and not self.hands.person.is_set():
+            time.sleep(0.05)
+            self.read(picture=False)
+        there and self.settle()
+        return there
+
     def look_at_change(self):
         return self.tree.look_at_change() and bool(self.read())
+
+    def expect_menu(self):
+        """A right click, a drop or an entry that opens another menu."""
+        self.tree.pointer = self.at, self.image
+        self.popups.start(self.tree.root())
+
+    def opened_menu(self, before):
+        """Is there a menu that was not there before?"""
+        return bool(self._menus() - before.menus)
 
     def look_under_piece(self):
         return self.tree.look_under_piece() and bool(self.read())
@@ -226,12 +254,15 @@ class Page:
         i = next(i for i, line in enumerate(lines) if f"[{e.id}]" in line)
         return lines[i - 1][:40] if i else ""
 
+    def _menus(self):
+        return {e.name for e in self.els.values() if e.role == MENU}
+
     def title(self):
         return next((line[2:60] for line in self.text.split("\n") if line.startswith("# ")), "")
 
     # --- what changed
     def now(self):
-        return Shot(self.text, self.image)
+        return Shot(self.text, self.image, self._menus())
 
     def change(self, before, last):
         """In words, what changed since `before`. `last` is what was touched, as it was."""
@@ -251,4 +282,8 @@ class Page:
                 return "quedó desmarcado" if last.checked else "quedó marcado"
         else:
             told = NOTHING
-        return "cambió algo pequeño en la ventana: el clic funcionó" if self.tree.answered(before.image, self.image, *self.at) else told
+        if self.tree.answered(before.image, self.image, *self.at):
+            return "cambió algo pequeño en la ventana: el clic funcionó"
+        if told == NOTHING and self._wait_until(lambda: self.text != before.text):  # before anybody touches it again
+            return changes.in_text(before.text, self.text)
+        return told

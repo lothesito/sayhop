@@ -27,8 +27,9 @@ from platforms.linux.system import volume
 from tests import voices
 
 TMP = tempfile.mkdtemp(prefix="sayhop-desk-")
-F = TMP + "/prueba"
-[os.makedirs(F + "/" + d) for d in ("Facturas", "Fotos")]
+F, MOVES = TMP + "/prueba", TMP + "/mudanza"  # in the second one the files change places
+[os.makedirs(f + "/" + d) for f in (F, MOVES) for d in ("Facturas", "Fotos")]
+open(MOVES + "/informe.txt", "w").write("Ventas de mayo\n")
 open(F + "/notas.txt", "w").write("Lista de prueba\n")
 PIC = os.environ.get("PICS")
 OPEN = os.environ.get("OPEN")
@@ -118,6 +119,21 @@ CASES = dict(
         ],
     ),
     dolphin=(["dolphin", "--new-window", F], {}, [("abre la carpeta Facturas", lambda w: title(w).startswith("Facturas"))]),
+    right=(
+        ["dolphin", "--new-window", F],
+        {},
+        [("haz clic derecho en la carpeta Facturas y dale a propiedades", lambda w: mine("org.kde.dolphin") == 2)],
+    ),
+    drag=(
+        ["dolphin", "--new-window", MOVES],
+        {},
+        [
+            (
+                "arrastra informe a la carpeta Fotos",
+                lambda w: os.listdir(MOVES + "/Fotos") == ["informe.txt"] and not os.path.exists(MOVES + "/informe.txt"),
+            )
+        ],
+    ),
     dialog=(
         ["kwrite", F + "/notas.txt"],
         {},

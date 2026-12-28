@@ -207,11 +207,8 @@ func (e *Input) Click(ctx context.Context, p desktop.Point, b desktop.Button, co
 }
 
 // Drag presses at from, glides to to, and releases.
-func (e *Input) Drag(ctx context.Context, from, to desktop.Point) error {
+func (e *Input) Drag(ctx context.Context, from desktop.Point, way iter.Seq[desktop.Point], before, after time.Duration) error {
 	return e.run(ctx, func() error {
-		if _, _, _, _, _, err := e.pointerFor(to); err != nil {
-			return err
-		}
 		ptr, err := e.moveTo(ctx, from)
 		if err != nil {
 			return err
@@ -219,13 +216,19 @@ func (e *Input) Drag(ctx context.Context, from, to desktop.Point) error {
 		if err := e.button(ptr, btnLeft, true); err != nil {
 			return err
 		}
-		// Small pause so toolkits register a press before motion (drag thresholds).
-		_ = sleepContext(ctx, 40*time.Millisecond)
-		end, err := e.moveTo(ctx, to)
-		if err != nil {
-			return err // run releases the button
+		_ = sleepContext(ctx, before)
+		for p := range way {
+			at, err := e.warp(p)
+			if errors.Is(err, errPointOffscreen) {
+				continue // a path may cross a gap between two screens
+			}
+			if err != nil {
+				return err // run releases the button
+			}
+			ptr = at
 		}
-		return e.button(end, btnLeft, false)
+		_ = sleepContext(ctx, after)
+		return e.button(ptr, btnLeft, false)
 	})
 }
 

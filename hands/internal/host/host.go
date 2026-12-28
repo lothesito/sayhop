@@ -10,13 +10,19 @@ import (
 	"sayhop/hands/internal/desktop"
 )
 
+// Programs start to drag only if the button is down before the pointer moves, and what is under it needs a moment to say that it takes it.
+const (
+	holdBefore = 60 * time.Millisecond
+	holdAfter  = 150 * time.Millisecond
+)
+
 // NoWindow is the focus when no window has it.
 const NoWindow = -1
 
 type Host interface {
 	// Focused is the identifier of the window that has the focus, the same one that the agent uses.
 	Focused() (int, error)
-	Click(ctx context.Context, p desktop.Point, count int) error
+	Click(ctx context.Context, p desktop.Point, b desktop.Button, count int) error
 	// Clicked tells if the last Click was delivered, even if something interrupted what came after.
 	Clicked() bool
 	Keys(ctx context.Context, keys []string) error
@@ -28,6 +34,8 @@ type Host interface {
 	Pointer(ctx context.Context) (desktop.Point, bool)
 	// Move takes the pointer through each point, when it comes. Clicking and scrolling go to their place by themselves: this is the way there.
 	Move(ctx context.Context, way iter.Seq[desktop.Point]) error
+	// Drag presses the left button at from, goes through each point when it comes, and lets go at the last one. The button never stays down.
+	Drag(ctx context.Context, from desktop.Point, way iter.Seq[desktop.Point]) error
 	Scroll(ctx context.Context, p desktop.Point, lines int) error
 	// ReleaseAll lets go of every key and button.
 	ReleaseAll() error

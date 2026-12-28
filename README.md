@@ -43,6 +43,7 @@ It works on the whole desktop, not on one program:
 
 - **inside the window that has the focus**: a file manager, an editor, a calculator, a spreadsheet, a web page;
 - **on any open window, also those behind**: close it, make it wider, narrower, half of the screen or full screen, move it, make it float, send it to another workspace: «cierra Spotify», «manda la calculadora al espacio dos»;
+- click with the right button and pick from its menu, or drag something to another place of the same window: «clic derecho en la foto y dale a propiedades», «arrastra informe a la carpeta Fotos»;
 - open a program, change window, go to a workspace by its number, show all windows;
 - volume, mute, brightness, music, a picture of the screen, lock the computer;
 - open a website, scroll, go back, press Enter.
@@ -146,7 +147,8 @@ The cases were written by the author of the prompts, so treat them as a check, n
 ## Limits
 
 - **Never tested with a real human voice.** Tests use synthetic voices, test pages and clean copies of native programs. Slack, Discord, Spotify and the like were not tested.
-- It cannot right-click, drag, select text, or copy and paste. The keys it presses are Enter and «go back».
+- It cannot select text, or copy and paste. The keys it presses are Enter and «go back». It drags only inside one window, and both ends have to be in sight.
+- A context menu is used only if the program tells what it has. On Linux that was checked in Dolphin, Thunar, KWrite, Chromium and LibreOffice. If the program says nothing, Sayhop stops there: a wrong guess in a menu could delete something.
 - Programs read from a picture are slow, and small unlabelled icons can be missed.
 - Orders by voice were only tested on niri with one screen. sway and Hyprland have not been tested, and Hyprland 0.57 is configured in Lua: its commands may have changed too.
 - In a small window, the entries of a menu that sticks out of it may not be read.

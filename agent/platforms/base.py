@@ -126,6 +126,30 @@ class Frame:
     lazy: bool = False  # builds its tree only after somebody asks
 
 
+class Popup(Node):
+    """A menu that is not in the tree of the window. `size` and `rows`, the (top, height) of its entries, are in points. Its children have a box
+    once somebody finds out its `corner`, from the one of the window."""
+
+    __slots__ = ()
+    size: tuple[float, float]
+    rows: list[tuple[float, float]]
+    corner: tuple[float, float] | None
+    beside: tuple[float, float, float, float] | None  # the box of the entry that opened it, if it is a submenu
+
+
+class Popups:
+    """The menus that a program opens and leaves out of the tree of its window. This is for the systems where that does not happen."""
+
+    def start(self, node: Node) -> None:
+        """Listens to the program of this node from now on. A right click or a drop is about to happen."""
+
+    def open(self) -> list[Popup]:
+        """The ones that are on screen now, from the first to the last."""
+        return []
+
+    def stop(self) -> None: ...
+
+
 class Desktop(ABC):
     """Windows, monitors and pictures."""
 
@@ -222,6 +246,10 @@ class Platform(ABC):
 
     @abstractmethod
     def frame_by_title(self, title: str) -> Frame: ...
+
+    def popups(self) -> Popups:
+        return Popups()
+
     @abstractmethod
     def accessibility(self, on: bool | None = None) -> bool:
         """Reads or sets the switch that makes programs publish their elements."""

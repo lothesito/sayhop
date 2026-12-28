@@ -27,9 +27,12 @@ class Hands(hands.Hands):
         s = self.screen
         m["x"] += s.x
         m["y"] += s.y
+        if "hasta" in m:
+            m["hasta"] = [m["hasta"][0] + s.x, m["hasta"][1] + s.y]
         if "menu" in m:
             m["menu"] = [side + s.x for side in m["menu"]]
         if here.desktop.focus_follows_pointer:
             m["ventana"] = [s.x, s.y, s.w, s.h]
         x, y, w, h = self.bar.box(s)
-        return self.bar.away(go) if x <= m["x"] <= x + w and y <= m["y"] <= y + h else go()
+        under = any(x <= at <= x + w and y <= down <= y + h for at, down in ((m["x"], m["y"]), m.get("hasta", (m["x"], m["y"]))))
+        return self.bar.away(go) if under else go()

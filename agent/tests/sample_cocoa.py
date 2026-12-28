@@ -6,6 +6,23 @@ import AppKit as K
 import objc
 
 
+class Piece(K.NSButton):
+    """It can be dragged to the box, and it notices the right button."""
+
+    def mouseDown_(self, event):
+        self.moves = 0
+
+    def mouseDragged_(self, event):
+        self.moves += 1
+
+    def mouseUp_(self, event):
+        if self.moves > 5 and K.NSPointInRect(event.locationInWindow(), self.box.frame()):
+            self.count.setStringValue_("Ficha en Caja")
+
+    def rightMouseDown_(self, event):
+        self.count.setStringValue_("Clic derecho")
+
+
 class Sample(K.NSObject):
     def applicationDidFinishLaunching_(self, _):
         self.n = 0
@@ -30,6 +47,12 @@ class Sample(K.NSObject):
         self.win.contentView().addSubview_(off)
         for v, y in ((self.count, 220), (button, 170), (check, 120)):
             v.setFrame_(((20, y), (200, 30)))
+            self.win.contentView().addSubview_(v)
+        piece = Piece.buttonWithTitle_target_action_("Ficha", None, None)
+        piece.box = K.NSButton.buttonWithTitle_target_action_("Caja", None, None)
+        piece.count = self.count
+        for v, x in ((piece, 20), (piece.box, 280)):
+            v.setFrame_(((x, 270), (100, 30)))
             self.win.contentView().addSubview_(v)
         for v in (entry, color):
             self.win.contentView().addSubview_(v)

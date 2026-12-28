@@ -10,6 +10,7 @@ from typing import NamedTuple
 import providers
 
 from . import models
+from .gesture import Gesture
 from .words import bare
 
 FRESH = 1.5  # seconds that what was read while the person talked is still good
@@ -175,6 +176,7 @@ class Guess(NamedTuple):
     text: str
     choice: Choice
     dictated: Dictated
+    gesture: Gesture
     when: float
 
 
@@ -189,7 +191,8 @@ class Chooser:
     def prepare(self, order, page):
         """With the words heard so far. It is good only if the phrase ends there and the window is still the same."""
         dictated = Dictated(order.phrase, page.els, self.ledger)
-        self.guess = Guess(bare(order.phrase), page.text, self._ask(order, page.text, []), dictated, time.time())
+        gesture = Gesture(order, self.ledger)
+        self.guess = Guess(bare(order.phrase), page.text, self._ask(order, page.text, []), dictated, gesture, time.time())
 
     def is_fresh(self, phrase):
         g = self.guess
@@ -207,6 +210,10 @@ class Chooser:
     def dictated(self, order, page):
         guess = self._guessed(order, page)
         return guess.dictated if guess else Dictated(order.phrase, page.els, self.ledger)
+
+    def gesture(self, order, page):
+        guess = self._guessed(order, page)
+        return guess.gesture if guess else Gesture(order, self.ledger)
 
     def _ask(self, order, text, done):
         body = question(text, order.phrase, order.before, done, order.earlier)

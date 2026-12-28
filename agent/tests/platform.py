@@ -65,7 +65,7 @@ class Test:
         self.screen = self.screen or Screen()
         w = self.screen.take()
         self.hands(op="ventana", id=w.id)
-        self.tree = Reader(w, self.screen, None, None, None)
+        self.tree = Reader(w, self.screen, None, None, None, here.popups())
 
     def find(self, name):
         return next((e for e in self.tree.read()[1].values() if e.name == name), None)
@@ -125,6 +125,14 @@ class Test:
         self.check("double click", self.shows("Cuenta: 3"))
         self.click("Acepto")
         self.check("the check box is marked", wait(lambda: self.find("Acepto").checked, 2))
+
+    def gestures(self):
+        """The right button, and a drag from one control to another."""
+        self.click("Ficha" if MAC else "Contar", boton="derecho")
+        self.check("right click", self.shows("Clic derecho"))
+        x, y, w, h = self.tree.bring(self.find("Caja"))
+        r = self.click("Ficha", op="arrastrar", hasta=[self.screen.x + x + w / 2, self.screen.y + y + h / 2])
+        self.check("drags one thing to another", self.shows("Ficha en Caja"), str(r))
 
     def travel(self):
         """The pointer goes like a hand. Another program, which does not know where we left it, has to find it there."""
@@ -460,6 +468,7 @@ class Test:
                 self.reading,
                 self.picture,
                 self.mouse,
+                self.gestures,
                 self.typing,
                 *((self.menus, self.person) if MAC else ()),
                 self.focus,
