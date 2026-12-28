@@ -202,6 +202,8 @@ The questions were written while testing Jev, so other models may gain from thei
 | `ui/` | The arrow, the panel and the window, in Blood. Each animation is one `look_*.blood` |
 | `brand/` | Logo, pointer, icon, fonts and the [rules to use them](brand/README.md) |
 
+The style is the one of `ruff`, `prettier` and `gofmt`, and CI checks it.
+
 ### Another system, or another desktop
 
 Each part only knows the ones to its right:
