@@ -3,9 +3,8 @@
 import threading
 import time
 from dataclasses import dataclass, field, replace
-from urllib.parse import urlsplit
 
-from engine.privacy import is_private
+from engine.privacy import is_hidden, is_private
 from engine.words import bare
 from platforms import here
 
@@ -17,7 +16,7 @@ from .settings import MANY, SURE
 WAIT = 4  # seconds for an answer
 PLAYS = "suena_"  # and the name of the program that plays
 CLEAR = 0.9  # which program it is, without a second question
-TABS = 8  # of the same site, for the model to choose
+TABS = 80  # open pages, for the model to choose
 GROUP = 90  # Jev takes a limited number of options per question, so the programs go in groups
 
 
@@ -50,15 +49,6 @@ def asks_more(way):
     return way.to == "web" and max(way.more, way.many, way.know) >= MANY
 
 
-def same_site(tab, url):
-    """Is that tab of the site of the address? One that nobody visited since the browser opened only has a title."""
-    host = lambda url: urlsplit(url).netloc.removeprefix("www.")
-    if tab.url:
-        return host(tab.url) == host(url)
-    names = [name for name in host(url).split(".")[:-1] if len(name) > 3]
-    return any(name in bare(tab.title).split() for name in names)
-
-
 class Thought:
     """What is worked out about a phrase in the background: where it goes and, in case it is a website, its address. Both at once: the second costs almost nothing, and asking it later would be one more wait."""
 
@@ -71,7 +61,7 @@ class Thought:
 
     def _open_tab(self, phrase, tab):
         way = self._answer(self._way, WAIT)
-        return way and way.to == "web" and (url := self.site()) and tab(phrase, url, way)
+        return way and way.to == "web" and tab(phrase, way)
 
     def _is_whole(self, phrase, whole):
         way = self._answer(self._way, WAIT)
@@ -110,17 +100,20 @@ class Thought:
         return self._answer(self._site, wait)
 
     def tab(self, wait=WAIT):
-        """The page of that site that is already open and is the one that the person wants."""
+        """The page that is already open and is the one that the person wants."""
         return self._tab and self._answer(self._tab, wait)
 
 
 class Routes:
+    pages = None  # the ones that are open, once this order has read them
+
     def __init__(self, judge, recent=lambda: ""):
         self.judge = judge
         self.recent = recent  # what the person said and what was done just before
         self.browsers = here.browsers()
         self.desktop = here.desktop
         self.later, self.latest = {}, None
+        self.reading = threading.Lock()
         self.lock = threading.Lock()
         self.arrange = Arrange()
         self.actions = {"cerrar_aviso": self._close_dialog, **here.actions()}
@@ -138,6 +131,11 @@ class Routes:
         """How a person calls a window: a program may say «kwrite» of itself and be the text editor for everybody else."""
         p = self.known.get(w.app.lower())
         return w.name if not p else f"{p.name} ({p.about[:60]})" if p.about else p.name
+
+    def _in_front(self, w):
+        """What the person has before their eyes, as far as its title says it."""
+        shows = w.title and not is_private(w.app + w.name) and not is_hidden(w.title)
+        return Q.in_front(self.called(w), w.title) if shows else self.called(w)
 
     def _names(self):
         """What can be opened by its name. A program brings its window when it is already open, so a window only goes by itself when no program owns it."""
@@ -191,12 +189,19 @@ class Routes:
         now = self.desktop.focused()
         return next((b for b in self.browsers if now and b.owns(now)), None)
 
-    def _tab(self, phrase, url, way):
-        """The tab to go to, if that site is already open. Only the ones of that site are shown to a model."""
+    def _tab(self, phrase, way):
+        """The tab to go to, if what the person asks for is already open."""
         browser = self._browser(way)
         named = way.about.get("navegador", ("ninguno", 0))[0] != "ninguno"
-        open_ones = [t for t in here.tabs([browser] if browser and named else self.browsers) if same_site(t, url)][:TABS]
-        return self.judge.tab(phrase, url, open_ones) if open_ones else None
+        open_ones = self._tabs([browser] if browser and named else self.browsers)
+        return self.judge.tab(phrase, open_ones) if open_ones else None
+
+    def _tabs(self, browsers):
+        """The pages that are open. They are read once for each order, and not each time that the person adds a word."""
+        with self.reading:
+            if self.pages is None:
+                self.pages = here.tabs([b for b in self.browsers if not is_private(b.app + b.name)]) if self.browsers else []
+        return [t for t in self.pages if t.browser in browsers][:TABS]
 
     def think(self, phrase):
         """Starts to work out the route of a phrase in the background: the person may still be talking."""
@@ -221,7 +226,7 @@ class Routes:
         return site.write(phrase, self.judge.ledger.paid) or (name := self.judge.site(phrase)) and site.address(name)
 
     def reset(self):
-        self.later = {}
+        self.later, self.pages = {}, None
 
     def settled(self, phrase):
         """Is it already clear that it is a question, or that the order goes somewhere else, and that nothing is missing?"""
@@ -242,7 +247,7 @@ class Routes:
             answers = self.judge.ask(
                 asked,
                 frase=phrase,
-                ventana_actual=self.called(now) if now and now.app else "ninguna",
+                ventana_actual=self._in_front(now) if now and now.app else "ninguna",
                 programas=", ".join(p.name for p in self.programs),
             )
             route = answers["ruta"]["choice"]
@@ -278,10 +283,12 @@ class Routes:
         if len(finalists) == 1 and finalists[0][0] >= CLEAR:
             return finalists[0][1], 1
         v, k = self._final(phrase, [k for _, k in finalists])
-        return ("web", 1) if k == "ninguno" else (k, int(v >= 0.35))  # with two calculators either one will do
+        return ("web", 1) if k == "ninguno" or k[0] == "t" else (k, int(v >= 0.35))  # with two calculators either one will do
 
     def _final(self, phrase, keys):
-        """Certainties from different groups do not compare: two calculators in one group share the votes. The best of each group meet in one question."""
+        """Certainties from different groups do not compare: two calculators in one group share the votes. The best of each group meet in one question,
+        with the pages that are open: «abre Signos» is the page of SigNoz and not the program Signal."""
+        pages = {f"t{i}": Q.tab(t.title) for i, t in enumerate(self._tabs(self.browsers)[: GROUP - len(keys)])}
 
         def what(k):
             if is_window(k):
@@ -290,7 +297,7 @@ class Routes:
             return p.name + (f": {p.about[:90]}" if p.about else "")
 
         a = self.judge.ask(
-            dict(cual=dict(type="choice", instructions=Q.WHICH_FINAL, criteria={**{k: what(k) for k in keys}, "ninguno": Q.NONE})),
+            dict(cual=dict(type="choice", instructions=Q.WHICH_FINAL, criteria={**{k: what(k) for k in keys}, **pages, "ninguno": Q.NONE})),
             frase=phrase,
         )["cual"]
         return a["probabilities"].get(a["choice"], 0), a["choice"]
@@ -309,10 +316,10 @@ class Routes:
             return self._open(self.programs[int(route[1:])])
         if route == "web":
             thought = self.think(phrase)
+            if (tab := thought.tab()) and tab.show():
+                return "Pasé a la pestaña " + (f"de {site.called(tab.url)}" if tab.url else "que ya tenías abierta")
             if not (url := thought.site()):
                 return None
-            if (tab := thought.tab()) and tab.show():
-                return f"Pasé a la pestaña de {site.called(url)}"
             here.open_url(url, self._browser(way))
             return f"Abrí {site.called(url)}"
         if route.startswith(PLAYS):

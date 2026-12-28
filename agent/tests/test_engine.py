@@ -12,7 +12,7 @@ from engine.live import fits
 from engine.looks import Looks
 from engine.order import DENIED, DONE, IGNORED, STOPPED, Order
 from engine.page import Piece
-from engine.privacy import is_private
+from engine.privacy import is_hidden, is_private
 from engine.screen import Screen
 from engine.touch import addition, in_one_line
 from engine.tree import BUTTON
@@ -600,6 +600,16 @@ class Private(unittest.TestCase):
     def test_terminals_and_password_managers(self):
         for app in (*here.private_apps, "com.1Password.app"):
             self.assertTrue(is_private(app), app)
+
+    def test_private_browsing(self):
+        for title in (
+            "Mi banco — Mozilla Firefox (Navegación privada)",
+            "My bank - Chromium (Incognito)",
+            "Mi banco - Google Chrome (Incógnito)",
+        ):
+            self.assertTrue(is_hidden(title), title)
+        for title in ("Recibidos - Gmail — Mozilla Firefox", "", None):
+            self.assertFalse(is_hidden(title), title)
 
     def test_the_rest(self):
         for app in ("org.kde.kcalc", "firefox", "com.apple.TextEdit", "", None):

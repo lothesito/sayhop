@@ -14,6 +14,7 @@ from unittest import mock
 
 import providers
 from engine import hands as engine_hands
+from engine import privacy
 from engine.order import Order, Step
 from platforms import here
 from platforms.base import Desktop, Output, Program, Space, Tab, Window
@@ -23,9 +24,10 @@ from sayhop.bar import Bar
 from sayhop.choices import Choices
 from sayhop.ear import Ear, Heard
 from sayhop.hands import Hands
+from sayhop.judge import Judge
 from sayhop.panel import Panel
 from sayhop.report import report
-from sayhop.routes import Routes, Thought, Way, is_program, is_window, opens_something, same_site
+from sayhop.routes import Routes, Thought, Way, is_program, is_window, opens_something
 from sayhop.session import Session
 from sayhop.site import address
 from sayhop.steps import Steps
@@ -281,6 +283,7 @@ class Votes(unittest.TestCase):
         r = self.routes = Routes.__new__(Routes)
         r.programs = [Program("Firefox", "", "firefox", None), Program("Spotify", "", "spotify", None)]
         r.known, r.browsers = {p.app: p for p in r.programs}, []
+        r.reading = threading.Lock()
         r.arrange = SimpleNamespace(does={}, routes=dict, questions=lambda *a: {})
         r.actions = {}
         self.open = [
@@ -341,6 +344,26 @@ class Votes(unittest.TestCase):
         self.route("programa", dict(p1=0.95))
         self.assertEqual(self.state["programas"], "Firefox, Spotify")
 
+    def test_jev_knows_what_the_person_has_in_front(self):
+        self.open[0] = Window(1, "firefox", "Firefox", "Recibidos (12) - Gmail", 3, (9, 9))
+        self.route("aqui")
+        self.assertEqual(self.state["ventana_actual"], "Firefox, con «Recibidos (12) - Gmail»")
+
+    def test_nobody_is_told_what_a_private_window_shows(self):
+        for app, title in (("keepassxc", "Mi banco"), ("firefox", "Mi banco — Mozilla Firefox (Navegación privada)")):
+            self.open[0] = Window(1, app, "Chat", title, 3, (9, 9))
+            self.route("aqui")
+            self.assertNotIn("banco", self.state["ventana_actual"])
+
+    def test_when_no_program_is_clear_it_may_be_a_page_that_is_open(self):
+        self.routes.browsers = self.routes.programs[:1]
+        page = Tab(self.routes.browsers[0], "SigNoz | Services", "https://signoz.example.com", None)
+        with mock.patch.object(here, "tabs", lambda browsers: [page]):
+            self.assertEqual(self.route("programa", dict(p1=0.6, ninguno=0.4), dict(t0=0.9, p1=0.1)), Way("web", 0.9))
+            self.assertIn("SigNoz", self.asked[1]["cual"]["criteria"]["t0"])
+            self.assertEqual(self.route("programa", dict(p1=0.95, ninguno=0.05)).to, "p1")
+            self.assertEqual(len(self.asked), 1)  # nobody needed to know what is open
+
     def test_talk_that_is_not_an_order_stays_here(self):
         self.assertEqual(self.route("nada").to, "aqui")
 
@@ -354,11 +377,11 @@ class Browsers(unittest.TestCase):
         self.programs = [Program(n, "", n.lower(), None, visit=visit(n)) for n in ("Firefox", "Chromium")]
         self.front = Window(1, "chat", "Chat", "", 1, (9, 9))
         r = self.routes = Routes.__new__(Routes)
-        r.lock, r.later, r.latest, r.recent = threading.Lock(), {}, None, lambda: ""
+        r.lock, r.reading, r.later, r.latest, r.recent = threading.Lock(), threading.Lock(), {}, None, lambda: ""
         r.arrange, r.actions, r.browsers = SimpleNamespace(handles=lambda route: False), {}, self.programs
         r.desktop = SimpleNamespace(focused=lambda: self.front)
         r.site = lambda phrase: "https://web.whatsapp.com"
-        r.judge = SimpleNamespace(tab=lambda phrase, url, tabs: tabs[0], whole=lambda *a: False)
+        r.judge = SimpleNamespace(tab=lambda phrase, tabs: next((t for t in tabs if "WhatsApp" in t.title), None), whole=lambda *a: False)
         self.tabs, self.named = [], "ninguno"
         r.route = lambda phrase: Way("web", 0.9, about=dict(navegador=(self.named, 0.9)))
         open_url = lambda url, browser=None: self.did.append((browser and browser.name, url))
@@ -392,6 +415,34 @@ class Browsers(unittest.TestCase):
         self.assertEqual(self.go(), ["(3) WhatsApp"])
         self.assertEqual(self.said, "Pasé a la pestaña de web.whatsapp.com")
 
+    def test_the_address_may_be_wrong_when_the_ear_wrote_another_name(self):
+        self.tabs = [self.tab(0, "WhatsApp")]
+        for wrong in ("https://www.guasap.com", None):
+            self.did.clear()
+            self.routes.later, self.routes.site = {}, lambda phrase: wrong
+            self.assertEqual(self.go(), ["WhatsApp"])
+
+    def test_the_tabs_of_a_blocked_browser_are_told_to_nobody(self):
+        self.tabs = [self.tab(0, "WhatsApp")]
+        with mock.patch.object(privacy, "EXTRA", ("firefox",)):
+            self.assertEqual(self.go(), [(None, "https://web.whatsapp.com")])
+
+    def test_only_an_order_for_a_website_looks_at_the_tabs(self):
+        self.routes.judge.tab = mock.Mock()
+        self.tabs, self.routes.route = [self.tab(0, "WhatsApp")], lambda phrase: Way("aqui", 0.9)
+        self.assertFalse(self.routes.think("dale play").tab())
+        self.routes.judge.tab.assert_not_called()
+
+    def test_the_tabs_are_read_once_for_each_order(self):
+        read = mock.Mock(return_value=[self.tab(0, "WhatsApp")])
+        with mock.patch.object(here, "tabs", read):
+            for words in ("abre", "abre wasap", "abre wasap ya"):  # it thinks again with each new word
+                self.routes.think(words).tab()
+            self.assertEqual(read.call_count, 1)
+            self.routes.reset()
+            self.routes.think("abre wasap").tab()
+            self.assertEqual(read.call_count, 2)
+
     def test_not_in_another_browser_than_the_named_one(self):
         self.tabs, self.named = [self.tab(0, "WhatsApp", "https://web.whatsapp.com/")], "n1"
         self.assertEqual(self.go(), [("Chromium", "https://web.whatsapp.com")])
@@ -405,13 +456,16 @@ class Browsers(unittest.TestCase):
         self.tabs = [self.tab(0, "WhatsApp", "https://web.whatsapp.com/")._replace(show=lambda: False)]
         self.assertEqual(self.go(), [(None, "https://web.whatsapp.com")])
 
-    def test_only_the_tabs_of_that_site_are_shown_to_a_model(self):
-        same = lambda title, url="", site="https://web.whatsapp.com": same_site(self.tab(0, title, url), site)
-        self.assertTrue(same("x", "https://web.whatsapp.com/a?b"))
-        self.assertTrue(same("(3) WhatsApp"))  # not loaded since the browser opened: it only has a title
-        self.assertFalse(same("Descarga WhatsApp", "https://blog.com/whatsapp"))
-        self.assertFalse(same("Mi banco"))
-        self.assertTrue(same("Inicio", "https://www.youtube.com/", "https://youtube.com/results?search_query=pan"))
+    def test_a_model_sees_the_titles_and_not_the_addresses(self):
+        judge, asked = Judge(None), []
+        answer = dict(pestana=dict(choice="t1", probabilities=dict(t1=0.8, ninguna=0.2)))
+        judge.ask = lambda questions, **state: asked.append((questions, state)) or answer
+        tabs = [self.tab(0, "Noticias", "https://noticias.pe/?clave=1"), self.tab(0, "SigNoz | Services")]
+        self.assertEqual(judge.tab("abre signos", tabs), tabs[1])
+        self.assertIn("SigNoz | Services", str(asked))
+        self.assertNotIn("noticias.pe", str(asked))
+        answer["pestana"]["probabilities"]["t1"] = 0.4  # a wrong page is worse than a new one
+        self.assertIsNone(judge.tab("abre signos", tabs))
 
 
 class Music(unittest.TestCase):

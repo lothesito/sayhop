@@ -247,6 +247,7 @@ class Platform(ABC):
     mouse_buttons: tuple[int, ...] = ()  # the ones that always mean a click
     back_keys: list[str] = []  # previous page in a browser
     private_apps: tuple[str, ...] = ()  # they show passwords or run what you type
+    private_titles = ("private browsing", "navegación privada", "navegação privativa", "incognito", "incógnito", "anônima", "inprivate")
     lacks: dict[str, str] = {}  # what this system cannot do → why. tests/contract.py fails when something is missing and is not here
     desktop: Desktop
 

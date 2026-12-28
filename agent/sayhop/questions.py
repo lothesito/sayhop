@@ -1,5 +1,7 @@
 """The questions that the product asks Jev. The wording was measured (agent/intencion): change it only with a new measurement."""
 
+TITLE = 80  # letters of the title of a page or window that a model sees
+
 
 def _yes_no(ask, yes, no):
     return dict(type="noul", instructions=ask, criteria={"true": yes, "false": no})
@@ -52,8 +54,8 @@ FOLLOWS = _yes_no(
     "Sí: corrige, rechaza, cambia o continúa lo anterior, o señala algo que solo se sabe por lo anterior: «no, en el otro», «ábrelo desde ahí», «no quería eso», «y ahora mándalo».",
     "No: es un pedido nuevo que se entiende solo, aunque sea en el mismo programa, o no es un pedido.",
 )
-TAB = "La persona pide abrir un sitio web, y ya tiene abiertas estas pestañas de ese sitio en su navegador. ¿A cuál hay que pasar para cumplir lo que pide?"
-NEW_TAB = "Ninguna: pide una pestaña o ventana nueva, u otra búsqueda, página, video, producto o cuenta que no está en estas pestañas."
+TAB = "La persona pide abrir un sitio web, y ya tiene abiertas estas pestañas en su navegador. ¿Con cuál queda hecho todo lo que pide, solo con pasar a ella? La frase viene de un transcriptor que escribe los nombres como le suenan: compara cómo suenan."
+NEW_TAB = "Con ninguna: pide buscar algo que no se ve en estas pestañas, aunque el sitio ya esté abierto, o pide otro sitio, la portada de un buscador, una pestaña nueva, u otra página, video, producto o cuenta."
 SITE = dict(type="extract_text", instructions="Nombre o dirección del sitio web que la persona quiere abrir. Nulo si no lo dijo.")
 
 HEARD = " La frase viene de un transcriptor que se equivoca y escribe los nombres como le suenan."
@@ -123,6 +125,14 @@ def space(number, names):
 
 def player(name):
     return f"Poner música en «{name}» sin decir cuál, o reanudar la que estaba: «pon algo», «dale play». No sirve si nombra una canción, un artista o una lista."
+
+
+def tab(title):
+    return f"Pasar a la pestaña «{title[:TITLE]}», que ya está abierta en el navegador."
+
+
+def in_front(name, title):
+    return f"{name}, con «{title[:TITLE]}»"
 
 
 def window(name):

@@ -130,7 +130,8 @@ class LinuxPlatform(Platform):
 
         found = []
         for w in self.desktop.windows() if self.desktop else []:
-            if browser := next((b for b in browsers if b.owns(w)), None):
+            private = any(p in w.title.lower() for p in self.private_titles)
+            if not private and (browser := next((b for b in browsers if b.owns(w)), None)):
                 found += atspi.tabs(browser, w, self.desktop.focus)
         return found
 

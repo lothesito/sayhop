@@ -7,7 +7,7 @@ from . import questions as Q
 from .settings import ALLOWED, SAID
 from .site import spoken
 
-OPENS, REPLACES, WHOLE = 0.5, 0.7, 0.5  # how sure it has to be
+OPENS, REPLACES, WHOLE, SAME_PAGE = 0.5, 0.7, 0.5, 0.5  # how sure it has to be
 
 
 class Judge:
@@ -53,12 +53,14 @@ class Judge:
         """How likely it is that the phrase needs what happened before to make sense."""
         return self._sure("sigue", Q.FOLLOWS, frase=phrase, antes=before)
 
-    def tab(self, phrase, url, tabs):
-        """The one of those tabs of the same site that the person wants, or None when it is better to open the address."""
-        options = {f"t{i}": f"«{t.title[:80]}» {t.url[:120]}".strip() for i, t in enumerate(tabs)}
+    def tab(self, phrase, tabs):
+        """The one of those tabs that the person wants, or None when it is better to open an address. Only with the titles it found the page 51 times of 51.
+        With the address that another model wrote, 44: for a name that the ear wrote wrong, that address is wrong too."""
+        options = {f"t{i}": Q.tab(t.title) for i, t in enumerate(tabs)}
         asked = dict(type="choice", instructions=Q.TAB, criteria={**options, "ninguna": Q.NEW_TAB})
-        chosen = self.ask(dict(pestana=asked), frase=phrase, direccion=spoken(url))["pestana"]["choice"]
-        return None if chosen == "ninguna" else tabs[int(chosen[1:])]
+        answer = self.ask(dict(pestana=asked), frase=phrase)["pestana"]
+        chosen, sure = answer["choice"], answer["probabilities"].get(answer["choice"], 0)
+        return None if chosen == "ninguna" or sure < SAME_PAGE else tabs[int(chosen[1:])]
 
     def told(self, phrase, fact):
         return self._sure("dijo", Q.TOLD, frase=phrase, dato=fact) >= SAID
