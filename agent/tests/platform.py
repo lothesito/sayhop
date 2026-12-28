@@ -68,6 +68,12 @@ class Test:
     def mouse(self):
         r = self.click("Contar"); self.check("one click", self.shows("Cuenta: 1"), str(r)); self.click("Contar", n=2); self.check("double click", self.shows("Cuenta: 3"))
         self.click("Acepto"); self.check("the check box is marked", wait(lambda: self.find("Acepto").marcado, 2))
+    def travel(self):
+        """The pointer goes like a hand. Another program, which does not know where we left it, has to find it there."""
+        near, far = (self.screen.x + 30, self.screen.y + 60), (self.screen.x + self.screen.w - 40, self.screen.y + self.screen.h - 40); go = lambda hands, to, **m: hands(op="mover", x=to[0], y=to[1], **m)
+        go(self.hands, near); r = go(self.hands, far); print(f"     from corner to corner: {r['ms']:.0f} ms"); self.check("it takes a moment to go far", r["ok"] and 150 < r["ms"] < 700, str(r))
+        other = Manos(HANDS, ciego=True); other(op="ventana", id=self.screen.win.id); r = go(other, near); other.p.stdin.close(); other.p.wait(5); at = r.get("desde") or (0, 0)
+        self.check("finds where the pointer is", abs(at[0] - far[0]) < 1.5 and abs(at[1] - far[1]) < 1.5, f"{r} instead of {far}"); r = go(self.hands, far, salta=True); self.check("or goes at once", r["ms"] < 150, str(r))
     def typing(self):
         text = "Peña, ¿qué tal? 100 % ñandú 🙂"; field = lambda: self.find("Nombre").valor; r = self.click("Nombre", op="texto", s=text, limpiar=True); self.check("writes any symbol", wait(lambda: field() == text, 2), f"{field()!r} {r}")
         self.click("Nombre", op="texto", s="otro", limpiar=True); self.check("replaces the text", wait(lambda: field() == "otro", 2), repr(field())); self.click("Nombre", op="texto", s=" más", fin=True); self.check("adds at the end", wait(lambda: field() == "otro más", 2), repr(field()))
@@ -153,7 +159,7 @@ class Test:
     def run(self, folder=None, *only):
         try:
             self.first = self.open("Sayhop sample"); time.sleep(.5); self.enter()
-            steps = (self.reading, self.picture, self.mouse, self.typing, *((self.menus, self.person) if MAC else ()), self.focus, self.arrange, self.piece, self.microphone, self.system)
+            steps = (self.reading, self.picture, self.mouse, self.typing, *((self.menus, self.person) if MAC else ()), self.focus, self.arrange, self.piece, self.microphone, self.system, self.travel)  # travel starts other hands, and Wayland lets only one program write
             for step in [s for s in steps if not only or s.__name__ in only]:
                 try: step(*([folder] if step in (self.picture, self.menus, self.piece) else []))
                 except Exception as x: self.check(step.__name__, False, f"{type(x).__name__}: {x}")

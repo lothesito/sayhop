@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"sayhop/hands/internal/desktop"
+	"sayhop/hands/internal/glide"
 	"sayhop/hands/internal/host"
 	"sayhop/hands/internal/person"
 	"sayhop/hands/internal/protocol"
@@ -90,6 +91,15 @@ func (r *Runner) watch(ctx context.Context, cancel context.CancelCauseFunc) func
 func (r *Runner) perform(ctx context.Context, o protocol.Order, f protocol.Fields) error {
 	p := desktop.Point{X: o.X, Y: o.Y}
 	switch o.Op {
+	case "clic", "mover", "scroll", "texto":
+		if o.Aqui {
+			break
+		}
+		if err := r.travel(ctx, p, o, f); err != nil {
+			return err
+		}
+	}
+	switch o.Op {
 	case "clic":
 		return r.Host.Click(ctx, p, max(1, o.N))
 	case "texto":
@@ -97,11 +107,29 @@ func (r *Runner) perform(ctx context.Context, o protocol.Order, f protocol.Field
 	case "tecla":
 		return r.Host.Keys(ctx, o.Teclas)
 	case "mover":
-		return r.Host.Move(ctx, p)
+		return nil // it is there
 	case "scroll":
 		return r.Host.Scroll(ctx, p, o.Dy)
 	}
 	return fmt.Errorf("orden desconocida %q", o.Op)
+}
+
+// travel takes the pointer to the target as a hand would. A person can follow it and stop it before the click.
+func (r *Runner) travel(ctx context.Context, to desktop.Point, o protocol.Order, f protocol.Fields) error {
+	from, known := r.Host.Pointer(ctx)
+	if known {
+		f["desde"] = []float64{from.X, from.Y}
+	}
+	if !known || o.Salta {
+		from = to
+	}
+	if w := o.Ventana; len(w) == 4 {
+		from.X, from.Y = min(max(from.X, w[0]+1), w[0]+w[2]-1), min(max(from.Y, w[1]+1), w[1]+w[3]-1)
+	}
+	if err := r.Host.Move(ctx, glide.To(from, to, o.Menu).Steps(ctx)); err != nil {
+		return err
+	}
+	return context.Cause(ctx)
 }
 
 func (r *Runner) write(ctx context.Context, p desktop.Point, o protocol.Order, f protocol.Fields) error {

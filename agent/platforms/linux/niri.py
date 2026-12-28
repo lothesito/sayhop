@@ -1,6 +1,10 @@
 """niri. It tells sizes and order, but not positions: niri_place works them out."""
+import functools
 import json
+import os
+import re
 import time
+from pathlib import Path
 
 from ..base import Output, Space, Window
 from . import niri_place, pictures
@@ -16,7 +20,18 @@ def action(*a): return tell("niri", "msg", "action", *a)
 def _seconds(stamp): return (stamp or {}).get("secs", 0) + (stamp or {}).get("nanos", 0) / 1e9
 
 
+def _settings(path):
+    """The lines of the settings that count, also those of the files that they include."""
+    try: lines = [l.strip() for l in path.read_text().splitlines()]
+    except OSError: return
+    for l in lines:
+        if m := re.match(r'include\s+(?:optional=\S+\s+)?"([^"]+)"', l): yield from _settings(path.parent / Path(m[1]).expanduser())
+        else: yield l
+
+
 class Niri(Compositor):
+    @functools.cached_property
+    def focus_follows_pointer(self): return any(l.startswith("focus-follows-mouse") for l in _settings(Path(os.environ.get("NIRI_CONFIG") or "~/.config/niri/config.kdl").expanduser()))
     def _window(self, w):
         app = w["app_id"] or ""
         return Window(w["id"], app, short(app), w["title"] or "", w["pid"], tuple(w["layout"]["window_size"]), w["id"], _seconds(w.get("focus_timestamp")), w)

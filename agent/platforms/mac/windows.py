@@ -22,6 +22,7 @@ def _listed():
 
 class MacDesktop(Desktop):
     bar_in_pictures = False  # each window is photographed alone, whatever is over it
+    focus_follows_pointer = False
 
     def _window(self, w, depth=0):
         pid, b = w["kCGWindowOwnerPID"], w["kCGWindowBounds"]; app = AppKit.NSRunningApplication.runningApplicationWithProcessIdentifier_(pid); name = w.get("kCGWindowOwnerName") or ""

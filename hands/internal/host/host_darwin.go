@@ -14,6 +14,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"iter"
 	"os"
 	"runtime"
 	"time"
@@ -119,7 +120,21 @@ func (m *mac) point(ctx context.Context, p desktop.Point) error {
 	return wait(ctx, pressTime)
 }
 
-func (m *mac) Move(ctx context.Context, p desktop.Point) error { return m.point(ctx, p) }
+func (m *mac) Pointer(context.Context) (desktop.Point, bool) {
+	var x, y C.double
+	ok := C.sh_pointer(&x, &y)
+	return desktop.Point{X: float64(x), Y: float64(y)}, bool(ok)
+}
+
+func (m *mac) Move(_ context.Context, way iter.Seq[desktop.Point]) error {
+	for p := range way {
+		if !p.Finite() {
+			return errors.New("punto inválido")
+		}
+		C.sh_move(C.double(p.X), C.double(p.Y))
+	}
+	return nil
+}
 
 func (m *mac) Click(ctx context.Context, p desktop.Point, count int) error {
 	m.clicked = false

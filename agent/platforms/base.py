@@ -97,6 +97,7 @@ class Frame:
 class Desktop(ABC):
     """Windows, monitors and pictures."""
     bar_in_pictures = True  # our own piece shows in the pictures of a window
+    focus_follows_pointer = True  # crossing another window with the pointer may give it the focus
     lacks: dict[str, str] = {}  # the same as Platform.lacks, for this desktop
 
     @abstractmethod

@@ -2,6 +2,8 @@ package action
 
 import (
 	"context"
+	"iter"
+	"math"
 	"reflect"
 	"testing"
 	"time"
@@ -17,6 +19,9 @@ type fake struct {
 	focus   int
 	clicked bool
 	onClick func(ctx context.Context)
+	pointer *desktop.Point
+	way     []desktop.Point
+	onMove  func()
 }
 
 func (h *fake) note(s string) error   { h.did = append(h.did, s); return nil }
@@ -28,12 +33,25 @@ func (h *fake) Click(ctx context.Context, _ desktop.Point, n int) error {
 	}
 	return h.note([]string{"", "click", "double click"}[n])
 }
-func (h *fake) Clicked() bool                                    { return h.clicked }
-func (h *fake) Keys(_ context.Context, k []string) error         { return h.note(k[0]) }
-func (h *fake) SelectAll(context.Context) error                  { return h.note("select all") }
-func (h *fake) GoToEnd(context.Context) error                    { return h.note("end") }
-func (h *fake) Type(_ context.Context, s string) (bool, error)   { return true, h.note("«" + s + "»") }
-func (h *fake) Move(context.Context, desktop.Point) error        { return h.note("move") }
+func (h *fake) Clicked() bool                                  { return h.clicked }
+func (h *fake) Keys(_ context.Context, k []string) error       { return h.note(k[0]) }
+func (h *fake) SelectAll(context.Context) error                { return h.note("select all") }
+func (h *fake) GoToEnd(context.Context) error                  { return h.note("end") }
+func (h *fake) Type(_ context.Context, s string) (bool, error) { return true, h.note("«" + s + "»") }
+func (h *fake) Pointer(context.Context) (desktop.Point, bool) {
+	if h.pointer == nil {
+		return desktop.Point{}, false
+	}
+	return *h.pointer, true
+}
+func (h *fake) Move(_ context.Context, way iter.Seq[desktop.Point]) error {
+	for p := range way {
+		if h.way = append(h.way, p); h.onMove != nil {
+			h.onMove()
+		}
+	}
+	return h.note("move")
+}
 func (h *fake) Scroll(context.Context, desktop.Point, int) error { return h.note("scroll") }
 func (h *fake) ReleaseAll() error                                { return h.note("release") }
 func (h *fake) Close()                                           {}
@@ -49,11 +67,11 @@ func TestOrders(t *testing.T) {
 		o    protocol.Order
 		want []string
 	}{
-		"click":          {protocol.Order{Op: "clic"}, []string{"click"}},
+		"click":          {protocol.Order{Op: "clic"}, []string{"move", "click"}},
 		"point":          {protocol.Order{Op: "mover"}, []string{"move"}},
-		"double click":   {protocol.Order{Op: "clic", N: 2}, []string{"double click"}},
-		"replace text":   {protocol.Order{Op: "texto", S: "hola", Limpiar: true}, []string{"click", "select all", "«hola»"}},
-		"add at the end": {protocol.Order{Op: "texto", S: "hola", Fin: true}, []string{"click", "end", "«hola»"}},
+		"double click":   {protocol.Order{Op: "clic", N: 2}, []string{"move", "double click"}},
+		"replace text":   {protocol.Order{Op: "texto", S: "hola", Limpiar: true}, []string{"move", "click", "select all", "«hola»"}},
+		"add at the end": {protocol.Order{Op: "texto", S: "hola", Fin: true}, []string{"move", "click", "end", "«hola»"}},
 		"at the cursor":  {protocol.Order{Op: "texto", S: "hola", Aqui: true}, []string{"«hola»"}},
 		"key":            {protocol.Order{Op: "tecla", Teclas: []string{"enter"}}, []string{"enter"}},
 		"unknown order":  {protocol.Order{Op: "volar"}, []string{"release"}},
@@ -65,6 +83,35 @@ func TestOrders(t *testing.T) {
 				t.Fatal(h.did, f)
 			}
 		})
+	}
+}
+
+func TestThePointerTravels(t *testing.T) {
+	from := desktop.Point{X: 500, Y: 500}
+	for name, c := range map[string]struct {
+		o     protocol.Order
+		first desktop.Point
+		many  bool
+	}{
+		"from where it is":     {protocol.Order{Op: "clic", X: 100, Y: 100}, from, true},
+		"straight there":       {protocol.Order{Op: "clic", X: 100, Y: 100, Salta: true}, desktop.Point{X: 100, Y: 100}, false},
+		"only over its window": {protocol.Order{Op: "clic", X: 100, Y: 100, Ventana: []float64{0, 0, 300, 200}}, desktop.Point{X: 299, Y: 199}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := &fake{focus: 7, pointer: &from}
+			runner(h).Do(c.o)
+			if math.Hypot(h.way[0].X-c.first.X, h.way[0].Y-c.first.Y) > 1 || h.way[len(h.way)-1] != (desktop.Point{X: 100, Y: 100}) || len(h.way) > 10 != c.many {
+				t.Fatal(len(h.way), h.way[0], h.way[len(h.way)-1])
+			}
+		})
+	}
+}
+
+func TestNoClickWhenTheWindowChangesOnTheWay(t *testing.T) {
+	h := &fake{focus: 7, pointer: &desktop.Point{X: 900}}
+	h.onMove = func() { h.focus = 9 }
+	if f := runner(h).Do(protocol.Order{Op: "clic"}); f["ok"] != false || h.clicked {
+		t.Fatal(h.did, f)
 	}
 }
 
