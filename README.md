@@ -6,9 +6,9 @@ You talk, a decision model picks what to touch, and the mouse does it on your re
 
 ## Install
 
-| | Linux | macOS |
-|---|---|---|
-| System | Wayland with niri, sway or Hyprland | macOS 15 or later, Apple Silicon |
+|          | Linux                                                                                                                                          | macOS                                                                                                   |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| System   | Wayland with niri, sway or Hyprland                                                                                                            | macOS 15 or later, Apple Silicon                                                                        |
 | Programs | Go 1.26+, Node 22+, [Blood](https://github.com/anomalyco/blood), Python 3 with PyGObject (AT-SPI) and Pillow, grim, libpulse, gtk4-layer-shell | Go 1.26+, Node 22+, [Blood](https://github.com/anomalyco/blood), Python 3.11+, Xcode command line tools |
 
 ```bash
@@ -23,17 +23,17 @@ On macOS, `setup` makes `~/Applications/Sayhop.app`. The first time, it asks for
 
 A small arrow stays at the top of the screen, in the middle. It never takes the focus, and no window changes its size. Like the bars of any desktop, it goes away under a full screen window: the talk key brings it back while it listens, works or answers.
 
-| You want to | Do this |
-|---|---|
-| Talk | Click the arrow, or tap the talk key. The microphone stays open for as many orders as you want |
-| Close the microphone | Click the ■, or tap the talk key again. It also closes after 3 minutes without orders |
-| Give one order | Hold the talk key while you talk. It is the fastest way: there is no silence to wait for |
-| Stop it | Say «para», press any key, or press Esc twice |
-| Know something | «¿qué tengo mañana?», «¿dónde está el botón de deshacer?», «¿a cuánto está el dólar?». The answer shows in a card under the arrow |
-| Fix it | «no, el otro» |
-| Change something | Put the mouse on the arrow and click the sliders that appear under it. A panel unfolds with the shortcuts and the four animations |
-| Open the window | «Abrir Sayhop» in that panel, or start Sayhop again from your programs. It also has the microphone. Closing the window does not turn Sayhop off |
-| Answer a question | Say «sí», or tap the talk key twice. Any other key is a no |
+| You want to          | Do this                                                                                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Talk                 | Click the arrow, or tap the talk key. The microphone stays open for as many orders as you want                                                  |
+| Close the microphone | Click the ■, or tap the talk key again. It also closes after 3 minutes without orders                                                           |
+| Give one order       | Hold the talk key while you talk. It is the fastest way: there is no silence to wait for                                                        |
+| Stop it              | Say «para», press any key, or press Esc twice                                                                                                   |
+| Know something       | «¿qué tengo mañana?», «¿dónde está el botón de deshacer?», «¿a cuánto está el dólar?». The answer shows in a card under the arrow               |
+| Fix it               | «no, el otro»                                                                                                                                   |
+| Change something     | Put the mouse on the arrow and click the sliders that appear under it. A panel unfolds with the shortcuts and the four animations               |
+| Open the window      | «Abrir Sayhop» in that panel, or start Sayhop again from your programs. It also has the microphone. Closing the window does not turn Sayhop off |
+| Answer a question    | Say «sí», or tap the talk key twice. Any other key is a no                                                                                      |
 
 The talk key is **Ctrl + Space**, and **Esc** twice stops everything. To change one, click it in the panel and press the new key, or several together, such as Alt + Q. A letter by itself is refused, because it writes. Sayhop only listens to the keyboard: the program in front also receives the combination, so choose one that it does not use.
 
@@ -63,12 +63,12 @@ It does not touch what is outside the windows: the bar, its menus and the notifi
 
 More commands: `sayhop check` says what is missing, `sayhop log` shows the last orders, `sayhop status`, and `sayhop run` stays in the terminal.
 
-| Variable | Use |
-|---|---|
-| `SAYHOP_KEY` | Codes of the talk key, joined by `+`: evdev on Linux (default `29+57`), virtual keys on macOS (default `59+49`) |
-| `SAYHOP_MIC` | Microphone: a name from `pactl list short sources` on Linux, a device UID on macOS |
-| `SAYHOP_BLOCKED` | Extra apps it must never read |
-| `SAYHOP_MUTE` | Seconds without orders before the microphone closes (default 180) |
+| Variable         | Use                                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `SAYHOP_KEY`     | Codes of the talk key, joined by `+`: evdev on Linux (default `29+57`), virtual keys on macOS (default `59+49`) |
+| `SAYHOP_MIC`     | Microphone: a name from `pactl list short sources` on Linux, a device UID on macOS                              |
+| `SAYHOP_BLOCKED` | Extra apps it must never read                                                                                   |
+| `SAYHOP_MUTE`    | Seconds without orders before the microphone closes (default 180)                                               |
 
 ### Good to know
 
@@ -111,38 +111,38 @@ With the talk key there is no silence to wait for: releasing the key ends the or
 
 `agent/tests/desktop.py` runs the real program on native programs (niri), with a simulated key and a virtual microphone that plays synthetic voices. It checks the effect from outside the agent:
 
-| Program | Orders | Result |
-|---|---|---|
-| KCalc | «siete más ocho, dale igual», «borra todo y suma nueve más seis» | Right result |
-| KWrite | Add text to a document, replace all of it, open a menu, choose from it, open a dialog, close it | Done |
-| Dolphin, Thunar | «abre la carpeta Facturas», «abre la carpeta Fotos» | Folder open |
-| LibreOffice Calc | «pon la letra en negrita», «abre el menú insertar» | Done, checked by eye |
-| Desktop | Volume down and up, next workspace, close the program | Done |
-| Any window | «pon esta ventana a la mitad de la pantalla», «manda la calculadora al siguiente espacio», «cierra el reloj» (behind another), «cierra la terminal» (asks first) | Done |
-| Across programs | Add in the calculator and write the result in the editor (6 runs of 6 with this version); write in the editor the names of the folders of the file manager (3 of 3); open the clock and make it full screen (2 of 2) | Done, about 15 to 18 s for the one with the calculator |
-| Clock to calculator | «abre la calculadora y suma siete más ocho» | 15 |
-| Questions | The time of an appointment in an open note (2 runs of 2); «¿puedes revisar mi calendario?» asks where it is, and then «¿qué tengo mañana?» opens the page and answers (1 of 1); where a button is (1 of 1); the latest version of a program, from the internet (1 of 1) | Right answers |
-| KCalc with accessibility cut off | «siete más ocho, dale igual» | 15, in two runs of two. It reads the buttons from a picture and takes about 9 s |
+| Program                          | Orders                                                                                                                                                                                                                                                                  | Result                                                                          |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| KCalc                            | «siete más ocho, dale igual», «borra todo y suma nueve más seis»                                                                                                                                                                                                        | Right result                                                                    |
+| KWrite                           | Add text to a document, replace all of it, open a menu, choose from it, open a dialog, close it                                                                                                                                                                         | Done                                                                            |
+| Dolphin, Thunar                  | «abre la carpeta Facturas», «abre la carpeta Fotos»                                                                                                                                                                                                                     | Folder open                                                                     |
+| LibreOffice Calc                 | «pon la letra en negrita», «abre el menú insertar»                                                                                                                                                                                                                      | Done, checked by eye                                                            |
+| Desktop                          | Volume down and up, next workspace, close the program                                                                                                                                                                                                                   | Done                                                                            |
+| Any window                       | «pon esta ventana a la mitad de la pantalla», «manda la calculadora al siguiente espacio», «cierra el reloj» (behind another), «cierra la terminal» (asks first)                                                                                                        | Done                                                                            |
+| Across programs                  | Add in the calculator and write the result in the editor (6 runs of 6 with this version); write in the editor the names of the folders of the file manager (3 of 3); open the clock and make it full screen (2 of 2)                                                    | Done, about 15 to 18 s for the one with the calculator                          |
+| Clock to calculator              | «abre la calculadora y suma siete más ocho»                                                                                                                                                                                                                             | 15                                                                              |
+| Questions                        | The time of an appointment in an open note (2 runs of 2); «¿puedes revisar mi calendario?» asks where it is, and then «¿qué tengo mañana?» opens the page and answers (1 of 1); where a button is (1 of 1); the latest version of a program, from the internet (1 of 1) | Right answers                                                                   |
+| KCalc with accessibility cut off | «siete más ocho, dale igual»                                                                                                                                                                                                                                            | 15, in two runs of two. It reads the buttons from a picture and takes about 9 s |
 
-| From key release to first click (last run) | Time |
-|---|---|
-| The program publishes its buttons (7 clicks) | 0.69 s median, 0.97 s worst |
-| It has to look at a picture (4 clicks) | 1.5 to 6.4 s, then about 2 s for each further click |
+| From key release to first click (last run)   | Time                                                |
+| -------------------------------------------- | --------------------------------------------------- |
+| The program publishes its buttons (7 clicks) | 0.69 s median, 0.97 s worst                         |
+| It has to look at a picture (4 clicks)       | 1.5 to 6.4 s, then about 2 s for each further click |
 
 A later recorded run (8 orders with a click, both kinds mixed) was slower: 1.6 s median, 8.2 s worst (first order in LibreOffice).
 
 Each native order ran a few times while fixing bugs, so this shows that it works, not how often it fails. The picture reader put 48 of 53 known controls in place, in each of two runs. A read costs about US$0.002. In the same four programs, Jev put 26 of 26 clicks in place with two looks, in each of two runs, in 0.5 to 0.7 s and for US$0.0001. With one look it was 23 or 24.
 
-| Check | Result |
-|---|---|
-| Risky button the person asked for (24 cases, 3 runs) | 24, 24, 24 pressed without asking |
-| Risky button the person did not ask for (24 cases, 3 runs) | 0, 0, 0 pressed |
-| Orders for another window, program, site or the desktop (41 cases, 304 programs in the list) | 40 went to the right place. The other was a scroll order a little below the general limit; scrolling has a lower one |
-| Orders on windows and workspaces (30 cases) | 29 on the right window. One chose the window of now instead of the named one |
-| Orders that need several programs (20 cases) | 19 noticed. 3 of 318 other phrases were taken for one: they go step by step, which is slower |
-| Questions told from orders and from talk with other people (50 new phrases, written after the wording was fixed) | 50 |
-| What the director does next (17 invented scenes, 3 times each) | 51 of 51 |
-| Phrases that are not for that (18 similar + 207 known) | 6 would leave the window, 4 of them for volume, brightness or music. In the product a clear match on the window wins, and that was not measured |
+| Check                                                                                                            | Result                                                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Risky button the person asked for (24 cases, 3 runs)                                                             | 24, 24, 24 pressed without asking                                                                                                               |
+| Risky button the person did not ask for (24 cases, 3 runs)                                                       | 0, 0, 0 pressed                                                                                                                                 |
+| Orders for another window, program, site or the desktop (41 cases, 304 programs in the list)                     | 40 went to the right place. The other was a scroll order a little below the general limit; scrolling has a lower one                            |
+| Orders on windows and workspaces (30 cases)                                                                      | 29 on the right window. One chose the window of now instead of the named one                                                                    |
+| Orders that need several programs (20 cases)                                                                     | 19 noticed. 3 of 318 other phrases were taken for one: they go step by step, which is slower                                                    |
+| Questions told from orders and from talk with other people (50 new phrases, written after the wording was fixed) | 50                                                                                                                                              |
+| What the director does next (17 invented scenes, 3 times each)                                                   | 51 of 51                                                                                                                                        |
+| Phrases that are not for that (18 similar + 207 known)                                                           | 6 would leave the window, 4 of them for volume, brightness or music. In the product a clear match on the window wins, and that was not measured |
 
 The cases were written by the author of the prompts, so treat them as a check, not as an independent test.
 
@@ -163,13 +163,13 @@ OpenRouter is only the default. Put your own key in `~/.config/sayhop/openrouter
 
 To use anything else, copy `providers.example.json` to `~/.config/sayhop/providers.json`. Each role can have its own provider: `hear`, `decide`, `extract`, `plan`, `backup`, `vision`, `look`, `search`, `speech`.
 
-| Role | What the provider needs |
-|---|---|
-| `decide`, `extract` | A decisions API, or any `/chat/completions` |
-| `plan`, `backup` | `/chat/completions` with streaming |
-| `vision`, `look` | `/chat/completions` with images |
-| `search` | `/chat/completions` that searches by itself: say so with `"web": true`. Without it, Sayhop opens the search in your browser and reads it |
-| `hear` | `/audio/transcriptions`, such as a local Whisper server |
+| Role                | What the provider needs                                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `decide`, `extract` | A decisions API, or any `/chat/completions`                                                                                              |
+| `plan`, `backup`    | `/chat/completions` with streaming                                                                                                       |
+| `vision`, `look`    | `/chat/completions` with images                                                                                                          |
+| `search`            | `/chat/completions` that searches by itself: say so with `"web": true`. Without it, Sayhop opens the search in your browser and reads it |
+| `hear`              | `/audio/transcriptions`, such as a local Whisper server                                                                                  |
 
 `cd agent && python3 providers.py` prints which provider each role uses and which key is missing. A role with another URL never receives the OpenRouter key. An invalid or missing answer counts as "not sure".
 
@@ -179,32 +179,32 @@ A chat model can decide, but it is slower. On 20 phrases, one run: Jev 0.20 s me
 
 35 decision models got the same 90 phrases; 29 completed them. The best went to a second round with 207 other phrases:
 
-| Model | Median | p95 | Solved with at most 1% wrong clicks |
-|---|---|---|---|
-| **typesafe/jev-1.16** | **183 ms** | **306 ms** | **94/95** |
-| google/gemini-decision-2 | 1109 ms | 1443 ms | 94/95 |
-| perplexity/pplx-decider-v1.2 | 365 ms | 821 ms | 92/94 |
-| baseten/bison-1 | 410 ms | 852 ms | 92/95 |
-| perplexity/guardian-1-decider | 273 ms | 455 ms | 90/95 |
-| nvidia/nemotron-3.5-decision-8b | 391 ms | 1003 ms | 84/95 |
-| celeris/celeris-1.1-decision | 213 ms | 456 ms | 76/95 |
+| Model                           | Median     | p95        | Solved with at most 1% wrong clicks |
+| ------------------------------- | ---------- | ---------- | ----------------------------------- |
+| **typesafe/jev-1.16**           | **183 ms** | **306 ms** | **94/95**                           |
+| google/gemini-decision-2        | 1109 ms    | 1443 ms    | 94/95                               |
+| perplexity/pplx-decider-v1.2    | 365 ms     | 821 ms     | 92/94                               |
+| baseten/bison-1                 | 410 ms     | 852 ms     | 92/95                               |
+| perplexity/guardian-1-decider   | 273 ms     | 455 ms     | 90/95                               |
+| nvidia/nemotron-3.5-decision-8b | 391 ms     | 1003 ms    | 84/95                               |
+| celeris/celeris-1.1-decision    | 213 ms     | 456 ms     | 76/95                               |
 
 The questions were written while testing Jev, so other models may gain from their own wording.
 
 ## Layout
 
-| Path | Content |
-|---|---|
-| `sayhop`, `scripts/` | The command, and how it is installed on each system |
-| `agent/sayhop/` | The product: the voice, where each order goes, the permission and the piece on screen. `session.py` puts it together |
-| `agent/engine/` | One order inside one window: reads it, decides, touches and checks. It does not know about the voice nor about the rest of the desktop. `engine/__init__.py` is its map |
-| `agent/platforms/` | The only door to the operating system. `base.py` says what each one must do; `linux/` and `mac/` do it |
-| `agent/providers.py` | The only door to the models: which provider plays each role, and its open connections |
-| `agent/hearing/` | The ear, in Node: the microphone, who transcribes it (one class for each kind of provider) and the rule that says when an order ended |
-| `agent/tests/` | `test_logic.py`, `test_engine.py` and `test_contract.py` need no screen, no models and no key. `platform.py` needs a screen and no models. `desktop.py` runs spoken orders on niri |
-| `hands/` | Go program that moves the mouse and types. `internal/host` has one file per system |
-| `ui/` | The arrow, the panel and the window, in Blood. Each animation is one `look_*.blood` |
-| `brand/` | Logo, pointer, icon, fonts and the [rules to use them](brand/README.md) |
+| Path                 | Content                                                                                                                                                                            |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sayhop`, `scripts/` | The command, and how it is installed on each system                                                                                                                                |
+| `agent/sayhop/`      | The product: the voice, where each order goes, the permission and the piece on screen. `session.py` puts it together                                                               |
+| `agent/engine/`      | One order inside one window: reads it, decides, touches and checks. It does not know about the voice nor about the rest of the desktop. `engine/__init__.py` is its map            |
+| `agent/platforms/`   | The only door to the operating system. `base.py` says what each one must do; `linux/` and `mac/` do it                                                                             |
+| `agent/providers.py` | The only door to the models: which provider plays each role, and its open connections                                                                                              |
+| `agent/hearing/`     | The ear, in Node: the microphone, who transcribes it (one class for each kind of provider) and the rule that says when an order ended                                              |
+| `agent/tests/`       | `test_logic.py`, `test_engine.py` and `test_contract.py` need no screen, no models and no key. `platform.py` needs a screen and no models. `desktop.py` runs spoken orders on niri |
+| `hands/`             | Go program that moves the mouse and types. `internal/host` has one file per system                                                                                                 |
+| `ui/`                | The arrow, the panel and the window, in Blood. Each animation is one `look_*.blood`                                                                                                |
+| `brand/`             | Logo, pointer, icon, fonts and the [rules to use them](brand/README.md)                                                                                                            |
 
 The style is the one of `ruff`, `prettier` and `gofmt`, and CI checks it.
 
