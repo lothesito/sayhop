@@ -4,13 +4,17 @@
 
 You talk, a decision model picks what to touch, and the mouse does it on your real desktop. For macOS and Linux (Wayland), in English and in Spanish.
 
+**It is young.** One person uses it, on Linux. On macOS it is built and tested by machines, but nobody has given it a spoken order yet: if you try it there, [tell us](https://github.com/lothesito/sayhop/issues) how it went. [Limits](#limits) says what it cannot do.
+
 ## Install
+
+You need a key of [OpenRouter](https://openrouter.ai/keys), or [any other provider](#providers). The models run there, not on your computer, and you pay for what you use.
 
 ### With your coding agent
 
-It installs what is missing, connects the models that you have, and checks each step. Paste this in Claude Code, Codex, Cursor or any other, in the folder of this repository:
+It installs what is missing, connects the models that you have, and checks each step. Paste this in Claude Code, Codex, Cursor or any other:
 
-> Set up Sayhop on this computer. Follow AGENTS.md from the first step to the last, tell me what you are going to install before you do it, and stop only for what a person has to do.
+> Clone https://github.com/lothesito/sayhop and set up Sayhop on this computer. Follow its AGENTS.md from the first step to the last, tell me what you are going to install before you do it, and stop only for what a person has to do.
 
 You do three things yourself: type your password if the system asks for it, paste your key in your own terminal, and allow three permissions on macOS.
 
@@ -22,6 +26,7 @@ You do three things yourself: type your password if the system asks for it, past
 | Tools | Xcode command line tools, Go 1.26+, Node 22+, Python 3.11+, [Blood](https://github.com/anomalyco/blood) | Go 1.26+, Node 22+, [Blood](https://github.com/anomalyco/blood), Python 3.11+ with PyGObject (AT-SPI) and Pillow, grim, libpulse, gtk4-layer-shell |
 
 ```bash
+git clone https://github.com/lothesito/sayhop && cd sayhop    # keep this folder: Sayhop runs from it
 ./sayhop setup    # lists what is missing and how to get it. Then it builds, asks for your OpenRouter key (hidden) and adds Sayhop to your programs
 sayhop start      # turn it on
 sayhop stop       # turn it off
@@ -142,15 +147,15 @@ The same tests in both languages, with invented people, windows and programs. Ma
 | **By voice, in a niri desktop made for the test**: 55 orders to native programs and web pages, once each | 55 done | 52 done |
 | Half of them ended in | 5.0 s | 4.7 s |
 | The slowest one | 21 s | 39 s |
-| **The questions to the models**: 323, three times each | 938 of 969 right | 937 of 969 right |
-| **Send or delete**: does it ask when it has to, and only then? 63 orders, ten times each | 627 of 630 right | 628 of 630 right |
+| **The questions to the models**: 344, three times each | 996 of 1032 right | 998 of 1032 right |
+| **Send or delete**: does it ask when it has to, and only then? 84 orders, ten times each | 840 of 840 right | 840 of 840 right |
 | Time to know where an order goes, half of them | 0.38 s | 0.34 s |
 
 The time by voice goes from the end of the first words to the result. Opening a website takes about 1.6 s, a message in a chat 3 to 7 s, and an order that crosses two programs 11 to 21 s.
 
 The three that went wrong in Spanish: the ear wrote «mola» for «hola» in two messages, and they were sent like that. And in a calculator that publishes no buttons, which is also the slowest one, it got the right sum but said that it had stopped.
 
-Of the five wrong answers about sending, two asked without need. The other three sent what the person wanted to send herself: «put in Rosa's chat that I am on my way, I will press send».
+**About sending, do not read 840 of 840 as never.** In other runs of the same orders, about 4 of each 1000 went wrong. Half of them only asked without need. The rest went ahead when they had to ask, such as «delete Thomas's chat» with the chat of Rosa in front.
 
 The voices are synthetic and clear. With them the ear got 15 of 16 phrases right in each language. When it writes a word wrong, an order may fail or ask: «Sen Rosa Medina, hello», which was «Send Rosa Medina a hello», is sent about half of the times, and asks in the others.
 
@@ -249,7 +254,13 @@ So a feature written in `sayhop/` or in `engine/` works on every system without 
 
 `python3 -m unittest tests.unit.test_language tests.unit.test_cases` says what is missing. The questions to the models are in Spanish for every language: with the same phrases in English and in Spanish, the results are alike.
 
+## Help, problems and changes
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to report what failed and how to change the code. For a problem of security, [SECURITY.md](SECURITY.md) has a private way.
+
 ## Licences
+
+Sayhop is free under the [MIT licence](LICENSE).
 
 `hands/` contains code from [fazai](https://github.com/nathabonfim59/fazai), MIT: see `hands/LICENSE.fazai`.
 The fonts [Funnel Display](https://github.com/Dicotype/Funnel) and [Mona Sans](https://github.com/github/mona-sans) use the SIL Open Font License: see `brand/fonts/`. `SayhopSans.ttf` is one weight cut from Mona Sans. Its name differs because that licence reserves the name "Mona".

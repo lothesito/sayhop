@@ -30,7 +30,7 @@ tools() {
 built() { [ -x "$agent/sayhop-hands" ] && [ -x "$agent/sayhop-ui" ]; }
 build() {
   tools || exit 1
-  (cd "$here/hands" && go build -o "$agent/sayhop-hands" ./cmd/sayhop-hands)
+  (cd "$here/hands" && go build -buildvcs=false -o "$agent/sayhop-hands" ./cmd/sayhop-hands)
   (cd "$here/ui" && "$blood" pkg fetch && "$blood" build sayhop_ui.main -o "$agent/sayhop-ui" --release)
 }
 check() { (cd "$agent" && python -m sayhop.check); }
