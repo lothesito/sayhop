@@ -1,6 +1,8 @@
 // A voice or a noise. Usage: node --test tests/room.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { peakOf } from '../hearing/microphone.mjs';
 import { Room } from '../hearing/room.mjs';
 
 /** Frames of 20 ms, as [how many, peak]. */
@@ -56,4 +58,64 @@ test('a long voice is not taken for the noise of the room', () => {
     [3, 100],
   ];
   assert.ok(talk(room, ...Array(20).fill(word).flat()).filter(Boolean).length > 400);
+});
+
+/** The longest silence that the room hears inside a voice, in frames. */
+function gap(file) {
+  const sound = readFileSync(new URL(`voices/${file}.pcm`, import.meta.url));
+  const heard = [];
+  const room = new Room();
+  peaks([50, 20]).forEach((peak) => room.starts(peak));
+  room.begin();
+  for (let i = 0; i + 960 <= sound.length; i += 960) heard.push(room.goesOn(peakOf(sound.subarray(i, i + 960))));
+  const inside = heard.slice(heard.indexOf(true), heard.lastIndexOf(true)).map((voice) => (voice ? ' ' : '-'));
+  return Math.max(
+    ...inside
+      .join('')
+      .split(' ')
+      .map((silence) => silence.length),
+  );
+}
+test('a vowel that lasts a second is not a fan: what comes after it is still heard', () => {
+  assert.ok(gap('edc49be92e49937b810ff9807160680e') < 20);
+});
+test('after a second of loud voice, a softer word is still a voice', () => {
+  const room = talking();
+  talk(
+    room,
+    ...Array(12)
+      .fill([
+        [3, 24000],
+        [2, 9500],
+      ])
+      .flat(),
+    [8, 40],
+  );
+  assert.ok(talk(room, [15, 6000]).includes(true));
+});
+test('a fan that is not quite steady is known in a second', () => {
+  const room = talking();
+  const heard = talk(
+    room,
+    ...Array(30)
+      .fill([
+        [3, 4300],
+        [2, 2500],
+      ])
+      .flat(),
+  );
+  assert.ok(!heard.slice(60).includes(true));
+});
+test('a fan that blows in gusts is not a voice either', () => {
+  const room = talking();
+  const heard = talk(
+    room,
+    ...Array(40)
+      .fill([
+        [4, 3500],
+        [2, 1700],
+      ])
+      .flat(),
+  );
+  assert.ok(!heard.slice(110).includes(true));
 });
