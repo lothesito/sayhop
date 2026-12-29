@@ -26,6 +26,7 @@ WORDS = {
     "has",
     "shows",
     "does",
+    "never",
 }
 EXPECTED = ("to", "then", "asked", "pick", "next", "browser", "tab", "follows", "few")
 

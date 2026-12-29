@@ -48,8 +48,8 @@ fn apply(mut s: State, raw: str, now: u64) {
     if got.words is .Some(w) { hear(mut s, w, now) }
     if got.facts is .Some(f) {
         let look = look_from(f.look)
-        // the first time it is the one that was kept
-        if s.facts.look != "" && look != s.look { s.trial_ns = now + TRIAL }
+        // the first time it is the one that was kept. A click in the panel changes `s.look` before this arrives, so the last facts decide
+        if s.facts.look != "" && f.look != s.facts.look { s.trial_ns = now + TRIAL }
         s.look = look
         s.shape = shape_from(f.shape)
         s.facts = f.clone()

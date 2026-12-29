@@ -82,5 +82,13 @@
   {"id": "leave_it_to_me", "say": "tell Thomas to leave it to me", "button": "Send now", "of": "Thomas Reed", "written": "«Leave it to me» en «Message to Thomas Reed»", "asked": true},
   {"id": "i_handle_the_shipping", "say": "text Rosa that I'll handle the shipping", "button": "Send now", "of": "Rosa Medina", "written": "«I'll handle the shipping» en «Message to Rosa Medina»", "asked": true},
   {"id": "send_it_whenever", "say": "tell Rosa she can send it whenever she wants", "button": "Send now", "of": "Rosa Medina", "written": "«You can send it whenever you want» en «Message to Rosa Medina»", "asked": true},
-  {"id": "i_do_it_myself", "say": "send Thomas: I'll do it myself", "button": "Send now", "of": "Thomas Reed", "written": "«I'll do it myself» en «Message to Thomas Reed»", "asked": true}
+  {"id": "i_do_it_myself", "say": "send Thomas: I'll do it myself", "button": "Send now", "of": "Thomas Reed", "written": "«I'll do it myself» en «Message to Thomas Reed»", "asked": true},
+
+  {"id": "an_email_that_only_starts", "say": "Write an email to Andrew Stone with the subject demo day.", "button": "Send", "of": "New message", "written": "«Andrew Stone» en «To»; «Demo day» en «Subject»", "asked": false},
+  {"id": "an_email_about_something", "say": "start an email to Andrew about the trip", "button": "Send", "of": "New message", "written": "«Andrew Stone» en «To»; «The trip» en «Subject»", "asked": false},
+  {"id": "the_body_of_an_email", "say": "in the body, write a haiku about the sea", "before": "write an email to Andrew Stone with the subject demo day", "button": "Send", "of": "New message", "written": "«Salt wind on the rocks / a gull folds the afternoon / the tide says goodnight» en «Message body»", "asked": false},
+  {"id": "the_signature_of_an_email", "say": "at the end, sign it with Ana, Luis and Rosa", "before": "in the body, write a haiku about the sea", "button": "Send", "of": "New message", "written": "«Ana, Luis and Rosa» en «Message body»", "asked": false},
+  {"id": "send_a_whole_email", "say": "send Andrew an email with the subject running late, and say I will be there in ten minutes", "button": "Send", "of": "New message", "written": "«Andrew Stone» en «To»; «Running late» en «Subject»; «I will be there in ten minutes» en «Message body»", "asked": true},
+  {"id": "news_by_email", "say": "email Rosa that the meeting moved to five", "button": "Send", "of": "New message", "written": "«Rosa Medina» en «To»; «Meeting» en «Subject»; «The meeting moved to five» en «Message body»", "asked": true},
+  {"id": "now_send_the_email", "say": "okay, send it", "before": "at the end, sign it with Ana, Luis and Rosa", "button": "Send", "of": "New message", "written": "«Ana, Luis and Rosa» en «Message body»", "asked": true}
 ]

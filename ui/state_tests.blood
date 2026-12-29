@@ -84,3 +84,14 @@ test "an animation that is chosen while it listens changes there, without its na
     assert s.look == .Trail
     assert label(s) == "I am listening"
 }
+
+test "an animation that is chosen in the panel of the piece shows itself too, once the panel folds" {
+    let s = at_rest("")
+    apply(mut s, told("glass"), 1000)
+    let _ = answer(mut s, .Unfold)
+    assert answer(mut s, .Pick(.Swarm)) == "look swarm\n"
+    apply(mut s, told("swarm"), 2000)
+    let _ = answer(mut s, .Fold)
+    assert !is_small(s)
+    assert label(s) == "Swarm"
+}

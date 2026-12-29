@@ -18,6 +18,11 @@ def ask(desk, case):
     if not actions:
         return Result(None, "no answer")
     last = actions[-1]
-    right = last.kind in case["next"] and all(any(a.kind == kind and a.id == id for a in actions) for kind, id in case.get("does", ()))
+    done = {(a.kind, a.id) for a in actions}
+    right = (
+        last.kind in case["next"]
+        and all(tuple(x) in done for x in case.get("does", ()))
+        and not any(tuple(x) in done for x in case.get("never", ()))
+    )
     mixed = last.kind in READ and speaks(last.text) not in (None, case["language"])
     return Result(right and not mixed, f"{' / '.join(lines)}{' (another language)' if mixed else ''}", seconds)
