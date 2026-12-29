@@ -28,7 +28,7 @@ from sayhop.judge import Judge
 from sayhop.panel import Panel
 from sayhop.report import report
 from sayhop.routes import Routes, Thought, Way, is_program, is_window, opens_something
-from sayhop.session import Session
+from sayhop.session import Closed, Session
 from sayhop.site import address
 from sayhop.steps import Steps
 
@@ -296,9 +296,10 @@ class Votes(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def route(self, route, *which):
-        """`which`: what Jev says each time that it is asked for the program."""
+    def route(self, route, *which, serves=None):
+        """`which`: what Jev says each time that it is asked for the program. `serves`: and which of the open windows is enough."""
         which = iter(which)
+        serves = serves or dict(ninguna=1)
         route = {route: 0.9} if isinstance(route, str) else route
         self.asked = []
 
@@ -306,7 +307,8 @@ class Votes(unittest.TestCase):
             self.asked.append(questions)
             self.state = state
             named = lambda: (lambda votes: dict(choice=max(votes, key=votes.get), probabilities=votes))(next(which, dict(ninguno=1)))
-            other = lambda k: dict(choice=max(route, key=route.get), probabilities=route) if k == "ruta" else dict(noul=0)
+            votes = dict(ruta=route, abierta=serves() if callable(serves) and "abierta" in questions else serves)
+            other = lambda k: dict(choice=max(votes[k], key=votes[k].get), probabilities=votes[k]) if k in votes else dict(noul=0)
             return {k: named() if k.startswith("cual") else other(k) for k in questions}
 
         self.routes.judge = SimpleNamespace(ask=ask)
@@ -324,6 +326,52 @@ class Votes(unittest.TestCase):
     def asked_for(self, route):
         self.route(route)
         return self.asked[0]["cual0"]["criteria"]
+
+    def test_a_window_that_is_open_and_serves_goes_before_what_is_installed(self):
+        """«Send Rosa a message», with a chat open behind: that chat, and not another one that nobody is using."""
+        self.assertEqual(self.route("programa", dict(p0=0.95), serves=dict(p1=0.8, ninguna=0.2)), Way("p1", 0.9))
+        self.assertEqual(self.route("programa", dict(p0=0.95), serves=dict(v3=0.8, ninguna=0.2)), Way("v3", 0.9))
+        self.assertEqual(len(self.asked), 1)
+
+    def test_a_doubt_asks_again_for_the_open_window_without_the_list_of_programs(self):
+        """With a hundred names in sight, one that sounds like «message» wins."""
+        serves = iter([dict(ninguna=0.7, p1=0.3), dict(p1=0.95, ninguna=0.05)])
+        self.assertEqual(self.route("programa", dict(p0=0.5, ninguno=0.5), dict(p0=0.9), serves=lambda: next(serves)).to, "p1")
+        self.assertEqual(len(self.asked), 2)
+        self.assertNotIn("programas", self.state)
+
+    def test_an_open_window_that_may_not_serve_is_not_chosen(self):
+        self.assertEqual(self.route("programa", dict(p0=0.95), serves=dict(p1=0.4, v3=0.3, ninguna=0.3)).to, "p0")
+        self.assertEqual(self.route("programa", dict(p0=0.95), serves=dict(ninguna=0.6, p1=0.4)).to, "p0")
+
+    def test_an_open_window_does_not_change_an_order_for_here(self):
+        self.assertEqual(self.route("aqui", serves=dict(p1=1)).to, "aqui")
+
+    def test_the_windows_that_may_serve_are_the_other_ones_and_only_by_name(self):
+        self.open.append(Window(4, "keepassxc", "KeePassXC", "", 1, (9, 9)))
+        self.open[1] = Window(2, "spotify", "Spotify", "Soda Stereo - De música ligera", 2, (9, 9))
+        self.route("programa")
+        offered = self.asked[0]["abierta"]["criteria"]
+        self.assertEqual(set(offered), {"p1", "v3", "ninguna"})
+        self.assertNotIn("Soda", str(offered))
+
+    def test_a_browser_is_not_offered_because_it_serves_for_everything(self):
+        """Its pages have their own question: the chat may be in one of them."""
+        self.routes.browsers = self.routes.programs[:1]
+        self.open.append(Window(4, "firefox", "Firefox", "", 1, (9, 9)))
+        self.route("programa")
+        self.assertEqual(set(self.asked[0]["abierta"]["criteria"]), {"p1", "v3", "ninguna"})
+
+    def test_another_window_of_the_program_in_front_is_not_offered(self):
+        """The one in front already is that program: what it can do is something to do here."""
+        self.open[0] = Window(5, "spotify", "Spotify", "", 4, (9, 9))
+        self.route("programa")
+        self.assertEqual(set(self.asked[0]["abierta"]["criteria"]), {"v3", "ninguna"})
+
+    def test_with_one_window_nobody_asks_which_of_the_others_serves(self):
+        del self.open[1:]
+        self.assertEqual(self.route("programa", dict(p1=0.95)).to, "p1")
+        self.assertNotIn("abierta", self.asked[0])
 
     def test_what_is_not_installed_is_a_website_and_never_another_window(self):
         self.assertEqual(self.route("programa", dict(ninguno=0.97, p0=0.03)), Way("web", 0.9))
@@ -366,6 +414,10 @@ class Votes(unittest.TestCase):
 
     def test_talk_that_is_not_an_order_stays_here(self):
         self.assertEqual(self.route("nada").to, "aqui")
+
+    def test_a_message_for_the_chat_in_front_stays_here(self):
+        self.assertEqual(self.route("mensaje", dict(p1=0.95)).to, "aqui")
+        self.assertIn("mensaje", self.asked[0]["ruta"]["criteria"])
 
 
 class Browsers(unittest.TestCase):
@@ -498,6 +550,24 @@ class NoWindow(unittest.TestCase):
     def test_a_guess_never_does_anything_else(self):
         self.assertFalse(self.leaves(None, "cerrar", 0.4))
         self.assertFalse(self.leaves(None, "aqui", 0.9))
+
+
+class GoingOn(unittest.TestCase):
+    """«Send Rosa a message», with the chat behind another window: it goes there, and then it does the rest."""
+
+    def test_the_permission_is_judged_with_the_words_of_the_person(self):
+        """The note about what is done was read as if nothing were left to ask for: it asked again before sending, 21 times of 27."""
+        s = Session.__new__(Session)
+        s.bar, s.hands, s.routes, s.worker = mock.Mock(), mock.Mock(), mock.Mock(), mock.Mock()
+        s.hands.halted.is_set.return_value = False
+        s.routes.answer.return_value = Way("aqui", 0.9)
+        s.wait_window, s.read_now, s.why, s.spoken = lambda *a: True, lambda: None, "", ""
+        s._leaves = lambda way: False
+        s.worker.do.side_effect = Closed("the window is gone")
+        s._go_on(Way("v1", 0.9, 0.9), "mándale un hola a Rosa", None, None, "Cambié de ventana")
+        phrase, spoken = s.worker.do.call_args.args
+        self.assertIn("ya está hecho", phrase)
+        self.assertEqual(spoken, "mándale un hola a Rosa")
 
 
 class FullScreen(unittest.TestCase):

@@ -16,6 +16,7 @@ from .settings import MANY, SURE
 WAIT = 4  # seconds for an answer
 PLAYS = "suena_"  # and the name of the program that plays
 CLEAR = 0.9  # which program it is, without a second question
+SERVES = 0.5  # an open window is enough for the order
 TABS = 80  # open pages, for the model to choose
 GROUP = 90  # Jev takes a limited number of options per question, so the programs go in groups
 
@@ -159,6 +160,7 @@ class Routes:
         others = list(others.values())
         options = {
             "aqui": Q.HERE,
+            "mensaje": Q.MESSAGE,  # it is also something to do here, but told apart nobody confuses it with opening a chat
             "nada": Q.NOTHING,
             **Q.BUILT_IN,
             **offered,
@@ -171,9 +173,21 @@ class Routes:
             mas=Q.MORE,
             varios=Q.MANY,
             saber=Q.KNOW,
+            **self._which_open(now, others),
             **self._which_browser(),
             **self.arrange.questions(now, others, self.called),
         )
+
+    def _which_open(self, now, others):
+        """Which of the other open windows serves. Among a hundred programs the name decides: a message went to «SMS» with a chat open just behind.
+        A browser serves for everything, so it is not offered: its pages have their own question."""
+        found = {}
+        for w in others:
+            owner = next((i for i, p in enumerate(self.programs) if p.owns(w)), None)
+            same = now and owner is not None and self.programs[owner].owns(now)
+            if not (same or is_private(w.app + w.name) or any(b.owns(w) for b in self.browsers)):
+                found.setdefault(f"v{w.id}" if owner is None else f"p{owner}", Q.window(self.called(w)))
+        return dict(abierta=dict(type="choice", instructions=Q.SERVES, criteria={**found, "ninguna": Q.NOT_OPEN})) if found else {}
 
     def _which_browser(self):
         if len(self.browsers) < 2:
@@ -253,12 +267,12 @@ class Routes:
             route = answers["ruta"]["choice"]
             votes = answers["ruta"]["probabilities"]
             sure = votes.get(route, 0)
-            if route == "nada":
+            if route in ("nada", "mensaje"):
                 route = "aqui"
             named = 1
             if route in ("web", "programa"):  # there is something to open either way, so the two do not compete
                 if sure < SURE or route == "programa":
-                    route, named = self._program(phrase, answers)
+                    route, named = self._program(phrase, answers, {k: v for k, v in asked.items() if k == "abierta"})
                 sure = named * (votes.get("web", 0) + votes.get("programa", 0))
             about = {
                 k: (answers[k]["choice"], answers[k]["probabilities"].get(answers[k]["choice"], 0))
@@ -274,18 +288,24 @@ class Routes:
             print("route:", type(x).__name__, str(x)[:120], flush=True)
             return Way()
 
-    def _program(self, phrase, answers):
+    def _serves(self, answers):
+        a = answers.get("abierta")
+        return a and a["choice"] != "ninguna" and a["probabilities"].get(a["choice"], 0) >= SERVES and a["choice"]
+
+    def _program(self, phrase, answers, asked):
         """Which program or window, and whether it is clear (1 or 0). What is not here may have a website."""
+        if serves := self._serves(answers):
+            return serves, 1
         votes = [(v, k) for q, a in answers.items() if q.startswith("cual") for k, v in a["probabilities"].items() if k != "ninguno"]
         finalists = [(v, k) for v, k in sorted(votes, reverse=True) if v >= 0.05][:12]
         if not finalists:
             return "web", 1
         if len(finalists) == 1 and finalists[0][0] >= CLEAR:
             return finalists[0][1], 1
-        v, k = self._final(phrase, [k for _, k in finalists])
+        v, k = self._final(phrase, [k for _, k in finalists], asked)
         return ("web", 1) if k == "ninguno" or k[0] == "t" else (k, int(v >= 0.35))  # with two calculators either one will do
 
-    def _final(self, phrase, keys):
+    def _final(self, phrase, keys, asked):
         """Certainties from different groups do not compare: two calculators in one group share the votes. The best of each group meet in one question,
         with the pages that are open: «abre Signos» is the page of SigNoz and not the program Signal."""
         pages = {f"t{i}": Q.tab(t.title) for i, t in enumerate(self._tabs(self.browsers)[: GROUP - len(keys)])}
@@ -296,10 +316,11 @@ class Routes:
             p = self.programs[int(k[1:])]
             return p.name + (f": {p.about[:90]}" if p.about else "")
 
-        a = self.judge.ask(
-            dict(cual=dict(type="choice", instructions=Q.WHICH_FINAL, criteria={**{k: what(k) for k in keys}, **pages, "ninguno": Q.NONE})),
-            frase=phrase,
-        )["cual"]
+        which = dict(type="choice", instructions=Q.WHICH_FINAL, criteria={**{k: what(k) for k in keys}, **pages, "ninguno": Q.NONE})
+        answers = self.judge.ask(dict(cual=which, **asked), frase=phrase)
+        if serves := self._serves(answers):  # here the names of all the programs do not distract from it
+            return 1, serves
+        a = answers["cual"]
         return a["probabilities"].get(a["choice"], 0), a["choice"]
 
     # --- do it

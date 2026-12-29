@@ -25,9 +25,9 @@ OPEN = _yes_no(
     "No: solo quiere elegirlo, seleccionarlo, marcarlo, borrarlo, copiarlo, moverlo o cambiarle el nombre.",
 )
 MORE = _yes_no(
-    "Una persona maneja su computadora con la voz. ¿Pide dos cosas: abrir o cambiar de programa, ventana o sitio, y además hacer algo dentro de él?",
-    "Sí: después de abrirlo hay algo más que hacer dentro, por ejemplo buscar, escribir, calcular o abrir algo.",
-    "No: solo pide abrir, mostrar o cambiar, o solo pide hacer algo.",
+    "Una persona maneja su computadora con la voz. Si la computadora solo abre o muestra el programa, la ventana o el sitio que hace falta, ¿queda algo por hacer?",
+    "Sí: hay algo que hacer dentro, por ejemplo buscar, escribir, calcular, abrir algo o mandarle un mensaje a alguien, aunque la frase no nombre el programa.",
+    "No: solo pide abrir, mostrar o cambiar de programa, ventana o sitio, o algo de la computadora, como el volumen, la música o una ventana.",
 )
 MANY = _yes_no(
     "Una persona maneja su computadora con la voz. ¿Hay que trabajar en dos programas distintos, uno después del otro, para cumplir lo que pide?",
@@ -72,9 +72,14 @@ HEARD = " La frase viene de un transcriptor que se equivoca y escribe los nombre
 ROUTE = f"Una persona maneja su computadora con la voz.{HEARD} Si comenta algo que ya pasó y después pide otra cosa, vale lo que pide. ¿A dónde va lo que pide esta frase?"
 WHICH = f"La persona necesita un programa de su computadora.{HEARD} ¿Cuál de estos? Si lo nombra, el que suena igual o parecido en voz alta. Si no lo nombra, el que sirve para lo que pide: para una carpeta, el de archivos."
 WHICH_FINAL = WHICH + " Si varios sirven, el más común y sencillo."
+SERVES = f"La persona necesita un programa de su computadora.{HEARD} Ya tiene abiertas estas ventanas. ¿Con cuál se puede hacer lo que pide? Vale una que ya está abierta aunque otro programa instalado también sirva."
+NOT_OPEN = "Ninguna: la frase nombra otro programa o un sitio web, o con estas ventanas no se puede hacer."
 NONE = "Ninguno: nombra otro que no está en esta lista, o lo que pide es un sitio web."
 
 HERE = "Hacer algo dentro de la ventana actual: tocar, abrir, escribir, elegir, marcar o buscar algo que hay en ella."
+MESSAGE = (
+    "Decirle, escribirle o mandarle algo a una persona, sin abrir ni nombrar otro programa, y la ventana actual es de un chat o de correo."
+)
 NOTHING = "Nada: la frase no es un pedido para la computadora, o pide NO hacer algo."
 BUILT_IN = dict(
     web="Abrir un sitio web, o buscar algo en internet y ver los resultados, aunque diga con qué navegador: «ve a youtube», «abre la página de El Comercio», «busca en Google cómo hacer pan». No sirve para buscar algo de la persona: una carpeta, un archivo, un correo, un chat, o algo que está en la ventana actual.",
@@ -122,7 +127,7 @@ ANY_BROWSER = "No dice con cuál."
 THIS = "La ventana actual, o no dijo cuál."
 SPACE = "La persona nombra un espacio de trabajo de su computadora. ¿Cuál es?"
 SPACES = dict(siguiente="El siguiente, el de abajo, o uno nuevo.", anterior="El anterior, el de arriba.", ninguno="No nombra ninguno.")
-PROGRAM = "Abrir uno de los programas instalados, o pasar a él si ya está abierto, aunque su nombre esté escrito como suena y aunque después haya algo más que hacer en él. También si no lo nombra pero lo que pide está en uno de ellos, como una carpeta, un documento o la papelera: «abre la calculadora», «ponme el editor de fotos», «Spotify», «escríbele a Ana en el chat»."
+PROGRAM = "Abrir uno de los programas instalados, o pasar a él si ya está abierto, aunque su nombre esté escrito como suena y aunque después haya algo más que hacer en él. También si no lo nombra pero lo que pide está en uno de ellos, como una carpeta, un documento, un chat o la papelera: «abre la calculadora», «ponme el editor de fotos», «Spotify», «abre Slack y escríbele a Ana»."
 
 
 def target(name):

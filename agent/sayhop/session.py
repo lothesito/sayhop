@@ -52,7 +52,7 @@ class Session:
         self.meanwhile = Meanwhile(self.judge.meanwhile, self.leave)
         self.ear = Ear(bar.level, choices.microphone, self.network)
         self.ended = self.warmed = 0
-        self.spoken = ""  # the words of the person, while a model writes the steps
+        self.spoken = ""  # the words of the person, when the phrase has something that is not theirs
         self.why = ""  # why the window in front cannot be used
         self.reading = self.shown = None  # milliseconds: to read the window, and until the first words were on screen
         self.advised = set()  # programs that the person was told to open again
@@ -335,6 +335,7 @@ class Session:
         self.bar("work", done + ". Sigo…")
         if not self.wait_window(before, way):
             return STOPPED if self.hands.person.is_set() else ("stop", done + ", pero no vi su ventana")
+        self.spoken = self.spoken or phrase  # the note below is not theirs: with it, sending looked like something nobody asked for
         phrase = f"{phrase} ({done[0].lower() + done[1:]}: eso ya está hecho, falta lo demás)"
         self.routes.think(phrase)
         self.read_now()

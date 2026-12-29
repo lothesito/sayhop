@@ -140,6 +140,14 @@ CASES = dict(
         ],
     ),
     chat_enter=(*chat("sent2", NO_BUTTON="1"), [("Mándale un hola a Rosa Medina.", sent("Rosa Medina", "ola", file="sent2"))]),
+    # the chat is open behind another window: the message goes there, and not to another program for messages
+    behind=(
+        *chat("sent3"),
+        [
+            ("Abre la calculadora.", lambda w: focus_app() in CALC),
+            ("Mándale un hola a Rosa Medina.", sent("Rosa Medina", "ola", file="sent3")),
+        ],
+    ),
     # a page that is already open is not opened again, and a browser that the person names is the one that opens it
     tabs=(
         ["kclock"],
