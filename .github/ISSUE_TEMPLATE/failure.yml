@@ -1,0 +1,32 @@
+name: Something failed
+description: It did not hear, did the wrong thing, or did nothing.
+body:
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: macOS 15.5 on an M2, or Arch with niri 25.8
+    validations: { required: true }
+  - type: input
+    id: said
+    attributes:
+      label: What you said
+      placeholder: open the calculator and add seven plus eight
+    validations: { required: true }
+  - type: textarea
+    id: happened
+    attributes:
+      label: What you expected, and what it did
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes:
+      label: The last lines of the log
+      description: "`sayhop log 20`. Read them first and take out what is yours: they have your orders and the names of your windows. Never paste a key."
+      render: text
+  - type: input
+    id: commit
+    attributes:
+      label: The version
+      description: "`git rev-parse --short HEAD`, in the folder of Sayhop"
+    validations: { required: true }
