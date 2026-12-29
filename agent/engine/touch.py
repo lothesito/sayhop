@@ -8,7 +8,7 @@ from platforms.base import Gone
 
 from .order import DENIED, DONE, STOPPED, Step
 from .tree import ITEM, MENU, ROW
-from .words import SEARCH, plain
+from .words import BIN, SEARCH, plain
 
 UNREACHABLE = "no se puede tocar"
 NO_TEXT = "no acepta texto"  # what the hands say
@@ -63,20 +63,49 @@ class Touch:
             self.hands(op="tecla", teclas=["enter"])
         return fail
 
+    def menu(self, order, step, e):
+        """Its options, with the right button. Seeing them does nothing, so it needs no permission."""
+        return self._do(order, step, e, dict(op="clic", boton="derecho"), safe=True)
+
+    def drag(self, order, step, e, onto):
+        """Takes it to another element and lets it go there. Both have to be in sight at the same time."""
+        self._begin(e)
+        fail = self._drag(order, self._uncover(order, e), onto)
+        self.times = int(not fail)
+        step.failed = fail or ""
+        return fail
+
+    def _drag(self, order, e, onto):
+        tree = self.page.tree
+        self._place(onto)  # reaching one may have moved the other
+        start = e and self._place(e)
+        box = tree.box(onto.node)
+        if not start or not box or not tree.in_view(onto, box) or not tree.reachable(onto, *(end := aim(onto, box))):
+            return UNREACHABLE
+        if BIN.search(plain(onto.name)) and not self._may(order, onto):
+            order.asked = onto.name
+            return DENIED
+        self.page.at = end
+        return self._send(order, start, dict(op="arrastrar", hasta=list(end)))
+
     def point(self, e):
         """Puts the mouse on it, without a click."""
         x, y, w, h = e.box
         return self.hands(op="mover", x=x + w / 2, y=y + h / 2)["ok"]
 
-    def _do(self, order, step, e, op, times=1, risky=False):
+    def _do(self, order, step, e, op, times=1, risky=False, safe=False):
         op.update(self._way(e))
-        self._menu = e if e.role == MENU else None
-        self.page.tree.touched = e.node
-        self.times = 0
+        self._begin(e)
         e = self._uncover(order, e)
-        fail = self._repeat(order, step, e, op, times, risky or self.risk.of(e)) if e else UNREACHABLE
+        fail = self._repeat(order, step, e, op, times, not safe and (risky or self.risk.of(e))) if e else UNREACHABLE
         step.failed = "" if fail == DONE else fail or ""
         return fail
+
+    def _begin(self, e):
+        self._menu = e if e.role == MENU else None
+        self.page.tree.touched = e.node
+        self.last = Last(e.role, e.name, e.owner, e.checked)
+        self.times = 0
 
     def _way(self, e):
         """How the pointer goes there when a menu is open: it must not cross the entry next to it, which would open another menu."""
@@ -145,19 +174,25 @@ class Touch:
                 order.asked = e.name
                 return DENIED
         if (
-            op["op"] == "clic"
+            op == dict(op="clic")
             and e.role == ITEM
             and not self.page.tree.popup
             and self.judge.opens(order.phrase, e.name, self.page.tree.win.name)
         ):
             op = {**op, "n": 2}
-        order.first_click = order.first_click or time.time()
-        answer = self.hands(x=point[0], y=point[1], **op)
-        if not answer["ok"]:
-            return STOPPED if answer["err"] in ("parar", "persona") else "error: " + answer["err"]
-        if risky:
+        fail = self._send(order, point, op)
+        if risky and not fail:
             order.fired.add(key)
-        return None
+        return fail
+
+    def _send(self, order, point, op):
+        order.first_click = order.first_click or time.time()
+        if "boton" in op or "hasta" in op or self._menu and self._menu.node.floats:  # after a drop, some programs ask what to do with it
+            self.page.expect_menu()
+        answer = self.hands(x=point[0], y=point[1], **op)
+        if answer["ok"]:
+            return None
+        return STOPPED if answer["err"] in ("parar", "persona") else "error: " + answer["err"]
 
     def _place(self, e):
         """Where to touch it, once it stopped moving."""

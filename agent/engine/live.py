@@ -7,7 +7,7 @@ import time
 from platforms import here
 from platforms.base import Gone, Node, NotPublished
 
-from . import eyes
+from . import eyes, popup
 from .changes import difference, in_small, without_piece
 from .screen import Moved
 from .tree import FIELD, WEB, Line, Tree
@@ -43,10 +43,12 @@ def fits(box, area):
 class Live(Tree):
     parent = None  # the window that opened this one
 
-    def __init__(self, win, screen, picture, aside, paid):
-        """`picture` takes the window, with our own piece in black. `aside` makes that piece small, and says whether it could."""
+    def __init__(self, win, screen, picture, aside, paid, popups):
+        """`picture` takes the window, with our own piece in black. `aside` makes that piece small, and says whether it could.
+        `popups` are the menus that the program leaves out of the tree of the window."""
         super().__init__(1.0)
-        self.win, self.screen, self.picture, self.aside, self.paid = win, screen, picture, aside, paid
+        self.win, self.screen, self.picture, self.aside, self.paid, self.popups = win, screen, picture, aside, paid, popups
+        self.pointer = (0, 0), None  # where a menu may open, and the picture before that
         self.born = time.time()
         self.full = False  # it publishes something besides its bars
         self.lazy = False  # it builds its tree only after somebody asks
@@ -114,10 +116,12 @@ class Live(Tree):
         return not isinstance(self.start, Blank)
 
     def box(self, node):
-        return node.place if isinstance(node, Spot) else super().box(node)
+        if isinstance(node, Spot):
+            return node.place
+        return node.box() if node.floats else super().box(node)  # what floats is always in points
 
     def covering(self, e, x, y):
-        return None if isinstance(e.node, Spot) or not self.published() else super().covering(e, x, y)
+        return None if isinstance(e.node, Spot) or e.node.floats or not self.published() else super().covering(e, x, y)
 
     def in_area(self, box):
         """Is it in what the window shows? In a browser that is the page: a row scrolled up hides behind the toolbar."""
@@ -150,7 +154,30 @@ class Live(Tree):
             return super().see(node)
         lines = super().see(node) if self.published() else []
         self.full = self._has_middle(lines)
+        if menus := self.popups.open():
+            self.seen, self.popup, self.spots = None, False, []  # the picture has nothing to add while one is open
+            for menu in menus:
+                menu.corner = menu.corner or self._corner(menu)
+            return lines + [line for menu in menus for entry in menu.children() for line in super(Live, self).see(entry)]
         return lines + self._from_picture(lines)
+
+    def _corner(self, menu):
+        """On the window. A submenu is beside the entry that opened it."""
+        (x, y), before = self.pointer
+        window, out, left = (self.screen.w, self.screen.h), self.screen.out, None
+        room = out.x + out.width - self.screen.x, out.y + out.height - self.screen.y
+        if menu.beside:
+            left, y, width, _ = menu.beside
+            x, y = left + width, y - menu.rows[0][0]
+        marks = []
+
+        def changed(*box):
+            if not marks:
+                time.sleep(0.15)  # it may still be appearing
+                marks.append(before and self._moved(self.picture(), before)[2])
+            return bool(marks[0]) and self._covers(marks[0], box, 0)
+
+        return popup.corner(menu.size, menu.rows, (x, y), window, room, changed, left)
 
     def _has_middle(self, lines):
         """Does the program publish something besides its bars?"""
@@ -201,10 +228,10 @@ class Live(Tree):
             for e in self.els.values()
         )
 
-    def _covers(self, marks, box):
+    def _covers(self, marks, box, share=0.25):
         k, j = 480 / self.screen.w, 300 / self.screen.h
         part = marks.crop((int(box[0] * k), int(box[1] * j), int((box[0] + box[2]) * k) + 1, int((box[1] + box[3]) * j) + 1))
-        return sum(part.histogram()[1:]) > 0.25 * part.width * part.height
+        return sum(part.histogram()[1:]) > share * part.width * part.height
 
     def _spots_as_lines(self):
         """The finds of the picture, as lines of the tree, without what the tree already has with its state."""

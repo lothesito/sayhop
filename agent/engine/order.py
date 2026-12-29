@@ -3,6 +3,8 @@
 import time
 from dataclasses import dataclass, field
 
+from .gesture import CLICK
+
 DONE = "listo"
 STOPPED = "parado"
 DENIED = "sin permiso"
@@ -23,6 +25,7 @@ class Order:
     phrase: str
     before: str = ""  # what the person asked in this window until now
     earlier: list = field(default_factory=list)  # what was done in this window for the phrases before this one
+    gesture: str = CLICK  # the first one: see gesture.py
     spoken: str = ""  # the words of the person, when the phrase was written by a model
     notes: list = field(default_factory=list)  # what is done, in words for the models
     steps: list = field(default_factory=list)
@@ -37,7 +40,7 @@ class Order:
     def next(self, phrase, spoken=""):
         """The order that comes after this one in the same window: «no, the other one» makes sense."""
         before = " / ".join(p for p in (self.before, self.phrase) if p)
-        return Order(phrase, before, self.told, spoken)
+        return Order(phrase, before, self.told, spoken=spoken)
 
     def step(self, what):
         """A new one, about to be done."""

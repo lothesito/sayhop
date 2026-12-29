@@ -9,13 +9,14 @@ from typing import NamedTuple
 from . import choose, plan
 from .changes import NOTHING
 from .choose import REASONS, Chooser
+from .gesture import CLICK, RIGHT
 from .order import ASK, CUT, DONE, IGNORED, MISSING, STOPPED, Order
 from .page import Page
 from .plan import Planner
 from .risk import Risk
 from .touch import UNREACHABLE, Touch
 from .tree import ROW
-from .words import COUNTER, DANGER, STARTS, bare, forbidden, mentions, number_in_words, plain, says_a_number
+from .words import BIN, COUNTER, DANGER, STARTS, bare, forbidden, mentions, number_in_words, plain, says_a_number
 
 # How sure Jev has to be. Below each one, the planner decides.
 FIRST = 0.7  # of the first element
@@ -138,18 +139,26 @@ class Worker:
             if self.hands.person.is_set():
                 return STOPPED
             choice = self._next(order, done)
+            if not done:
+                order.gesture = self.chooser.gesture(order, page).first()
             if end := self._ended(choice, done):
                 return end
+            if order.gesture not in (CLICK, RIGHT):
+                raise Doubt("something has to be dragged, or it is not the first step")
             e = self._element(choice, done)
+            right = order.gesture == RIGHT and not done
             key = page.key(e).kind
             tried[key, page.text] += 1
             touched[key] += 1
             if tried[key, page.text] > 1:
                 raise Doubt("it repeats itself")
-            if numbers and (touched[key] > 1 or not e.editable and COUNTER.search(plain(e.name))):
+            if numbers and not right and (touched[key] > 1 or not e.editable and COUNTER.search(plain(e.name))):
                 raise Doubt("a counter: Jev does not add or subtract")
             before = page.now()
-            if e.editable:
+            if right:
+                risky, told = False, f"clic derecho en {e.said}"
+                fail = self.touch.menu(order, order.step(f"clic derecho [{e.id}] «{e.name[:50]}»"), e)
+            elif e.editable:
                 if not dictated.covers(page.els):
                     dictated = self.chooser.dictated(order, page)
                 text, risky = self._text(e, dictated), False
@@ -166,11 +175,14 @@ class Worker:
             if fail:
                 return fail
             page.settle()
+            right and page.wait_for_menu(before)
             change = page.change(before, self.touch.last)
             done.append(f"{told} → {change}"[:260])
             order.notes.append(done[-1])
             if risky:
                 return self._after_risk(told, change)
+            if right and change == NOTHING:
+                raise Doubt("no menu in sight")
             if not e.editable and change == NOTHING and not closed and (over := page.closers(e)):  # maybe a window covers it
                 closed = True
                 done.pop()
@@ -263,7 +275,7 @@ class Worker:
         text, els = page.text, dict(page.els)
         keys = {id: page.key(e) for id, e in els.items()}
         acted, last = False, ""
-        lines = self.planner.plan(text, order.before, "; ".join(order.told) or "nada", order.phrase)
+        lines = self.planner.plan(text, order.before, "; ".join(order.told) or "nada", order.phrase, order.gesture != CLICK)
         for action in filter(None, map(plan.read, lines)):
             if last:
                 continue  # until the model ends: what it cost comes after its last word
@@ -276,63 +288,77 @@ class Worker:
                 return Round(SAID[action.kind])
             if action.kind in (plan.MISSING, plan.ASK):
                 return Round((MISSING if action.kind == plan.MISSING else ASK) + action.text)
-            step = order.step(f"{action.kind} [{action.id}] «{action.text}»")
-            meant = els.get(action.id)
-            e = page.again(keys[action.id], meant) if meant and page.text != text else meant
-            if meant and not e:
-                step.failed = "it is not there any more"
-                return Round(acted=acted, doubt=True)
-            if problem := self._problem(order, action, meant, e):
-                step.failed = problem
-                order.notes.append(problem)
-                return Round(acted=acted, doubt=True)
-            end, fine = self._act(order, action, step, e)
+            step = order.step(str(action))
+            found = []
+            for id, name in ((action.id, action.text), *((action.to,) if action.to else ())):
+                meant = els.get(id)
+                e = page.again(keys[id], meant) if meant and page.text != text else meant
+                if meant and not e:
+                    step.failed = "it is not there any more"
+                    return Round(acted=acted, doubt=True)
+                if problem := self._problem(order, action.kind, id, name, meant, e):
+                    step.failed = problem
+                    order.notes.append(problem)
+                    return Round(acted=acted, doubt=True)
+                found.append(e)
+            end, fine = self._act(order, action, step, *found)
             if end or not fine:
                 return Round(end, acted=True, doubt=True)
             acted = True
         return Round(last=last, acted=acted)
 
     @staticmethod
-    def _problem(order, action, meant, e):
+    def _problem(order, kind, id, name, meant, e):
         """Why this line of the plan cannot be done, in words for the next plan. `meant` is the element when the plan was made, and `e`, now."""
         if not meant:
-            return f"[{action.id}] no existe"
-        if action.kind == plan.CLICK and action.text and meant.role != ROW and not _same_thing(action.text, meant):
-            return f"[{action.id}] no es «{action.text}», es «{meant.name}»"
-        if action.kind == plan.WRITE:
-            return "" if e.editable else f"[{action.id}] no es un campo"
+            return f"[{id}] no existe"
+        if kind != plan.WRITE and name and meant.role != ROW and not _same_thing(name, meant):
+            return f"[{id}] no es «{name}», es «{meant.name}»"
+        if kind == plan.WRITE:
+            return "" if e.editable else f"[{id}] no es un campo"
         if e.disabled:
             return f"«{e.name}» está desactivado: falta algo antes"
-        if _is_danger(e) and mentions(e.name, forbidden(order.phrase)):
+        if kind != plan.RIGHT and (_is_danger(e) or BIN.search(plain(e.name))) and mentions(e.name, forbidden(order.phrase)):
             return f"no toqué {e.said}: la persona pidió no hacerlo"
         return ""
 
-    def _act(self, order, action, step, e):
+    def _act(self, order, action, step, e, onto=None):
         """Returns (how the order ends, did it go as expected)."""
         page, before, wanted = self.page, self.page.now(), action.times
         writes, risky = action.kind == plan.WRITE, action.kind == plan.CLICK and _is_danger(e)
         said, label = e.said, page.label(e) if writes else ""
         if writes:
             fail = self.touch.write(order, step, e, action.text)
+        elif action.kind == plan.RIGHT:
+            fail = self.touch.menu(order, step, e)
+        elif onto:
+            fail = self.touch.drag(order, step, e, onto)
         else:
             fail = self.touch.click(order, step, e, wanted, risky)
         if fail == UNREACHABLE:
-            order.notes.append(f"no pude tocar {said}")
+            order.notes.append(f"no pude arrastrar {said} hasta {onto.said}" if onto else f"no pude tocar {said}")
             return "", False
         if fail:
             return fail, False
         few = not writes and self.touch.times < wanted
         if writes:
             told = f"escribí «{action.text}» en «{label}»"
+        elif action.kind == plan.RIGHT:
+            told = f"clic derecho en {said}"
+        elif onto:
+            told = f"arrastré {said} hasta {onto.said}"
         elif few:
             told = f"clic en {said}: salieron {self.touch.times} de {wanted}"
         else:
             told = f"clic en {said}" + (f" x{wanted}" if wanted > 1 else "")
         page.settle()
+        action.kind == plan.RIGHT and page.wait_for_menu(before)
         change = page.change(before, self.touch.last)
         order.notes.append(f"{told} → {change}")
         if risky:
             return self._after_risk(told, change), True
+        if onto and page.opened_menu(before):
+            return "", False  # it asks what to do with it, and the plan was made before seeing that
         return "", writes or not few and change != NOTHING
 
 

@@ -6,7 +6,8 @@
 int  sh_focused(void);                                   // CGWindowID of the focused window, -1 if there is none
 bool sh_pointer(double *x, double *y);                   // where it is now
 void sh_move(double x, double y);
-void sh_button(double x, double y, int down, int count); // left button; count is 2 on the second click
+void sh_button(double x, double y, bool right, int down, int count); // count is 2 on the second click
+void sh_drag(double x, double y);                        // moves with the left button down
 void sh_scroll(int lines);                               // positive = down
 void sh_key(uint16_t code, uint64_t flags, int down);
 void sh_text(const uint16_t *units, int n);              // up to 20 UTF-16 units

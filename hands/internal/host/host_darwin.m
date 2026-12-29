@@ -92,8 +92,11 @@ bool sh_pointer(double *x, double *y) {
 
 void sh_move(double x, double y) { post(CGEventCreateMouseEvent(source(), kCGEventMouseMoved, CGPointMake(x, y), kCGMouseButtonLeft), 0); }
 
-void sh_button(double x, double y, int down, int count) {
-    CGEventRef e = CGEventCreateMouseEvent(source(), down ? kCGEventLeftMouseDown : kCGEventLeftMouseUp, CGPointMake(x, y), kCGMouseButtonLeft);
+void sh_drag(double x, double y) { post(CGEventCreateMouseEvent(source(), kCGEventLeftMouseDragged, CGPointMake(x, y), kCGMouseButtonLeft), 0); }
+
+void sh_button(double x, double y, bool right, int down, int count) {
+    CGEventType what = right ? (down ? kCGEventRightMouseDown : kCGEventRightMouseUp) : (down ? kCGEventLeftMouseDown : kCGEventLeftMouseUp);
+    CGEventRef e = CGEventCreateMouseEvent(source(), what, CGPointMake(x, y), right ? kCGMouseButtonRight : kCGMouseButtonLeft);
     if (e) CGEventSetIntegerValueField(e, kCGMouseEventClickState, count);
     post(e, 0);
 }

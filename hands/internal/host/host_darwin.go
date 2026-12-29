@@ -136,21 +136,39 @@ func (m *mac) Move(_ context.Context, way iter.Seq[desktop.Point]) error {
 	return nil
 }
 
-func (m *mac) Click(ctx context.Context, p desktop.Point, count int) error {
+func (m *mac) Click(ctx context.Context, p desktop.Point, b desktop.Button, count int) error {
 	m.clicked = false
 	if err := m.point(ctx, p); err != nil {
 		return err
 	}
-	x, y := C.double(p.X), C.double(p.Y)
+	x, y, right := C.double(p.X), C.double(p.Y), C.bool(b == desktop.ButtonRight)
 	for i := 1; i <= count; i++ {
-		C.sh_button(x, y, 1, C.int(i))
+		C.sh_button(x, y, right, 1, C.int(i))
 		time.Sleep(pressTime) // not interruptible: the button must never stay down
-		C.sh_button(x, y, 0, C.int(i))
+		C.sh_button(x, y, right, 0, C.int(i))
 		m.clicked = true
 		if err := wait(ctx, 3*pressTime); err != nil {
 			return err
 		}
 	}
+	return nil
+}
+
+func (m *mac) Drag(ctx context.Context, from desktop.Point, way iter.Seq[desktop.Point]) error {
+	if err := m.point(ctx, from); err != nil {
+		return err
+	}
+	at := from
+	C.sh_button(C.double(at.X), C.double(at.Y), false, 1, 1)
+	defer func() { C.sh_button(C.double(at.X), C.double(at.Y), false, 0, 1) }()
+	time.Sleep(holdBefore)
+	for p := range way {
+		if p.Finite() {
+			at = p
+			C.sh_drag(C.double(at.X), C.double(at.Y))
+		}
+	}
+	time.Sleep(holdAfter)
 	return nil
 }
 

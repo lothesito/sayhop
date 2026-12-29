@@ -19,6 +19,7 @@ SURELY_DANGER = re.compile(r"\b(envi\w*|pag\w*|compr\w*|elimin\w*|borr(?!ador)\w
 STARTS = re.compile(r"(\W*)(nuev|crear|redact|agreg|\+)")
 _DO_NOT = re.compile(r"\b(no|sin) (?:(?:lo|la|los|las|le|me|se|que|te|vayas a|todavia|aun) )*(\w+)")
 COUNTER = re.compile(r"^\W*[+−–-]\W*$|\b(mas|menos|sumar|restar|aumentar|disminuir|subir|bajar|incrementar|reducir)\b")
+BIN = re.compile(r"\b(papelera|basura|reciclaje|trash|bin)\b")
 SEARCH = re.compile(r"\b(busc\w*|search|encuentr\w*|pesquis\w*)\b")
 LOADING = re.compile(r"\b(cargando|loading|espera un)|buscando")
 # A button that closes what is in front, without accepting anything.

@@ -90,8 +90,11 @@ func (r *Runner) watch(ctx context.Context, cancel context.CancelCauseFunc) func
 
 func (r *Runner) perform(ctx context.Context, o protocol.Order, f protocol.Fields) error {
 	p := desktop.Point{X: o.X, Y: o.Y}
+	if o.Op == "arrastrar" && len(o.Hasta) != 2 {
+		return errors.New("falta hasta dónde arrastrar")
+	}
 	switch o.Op {
-	case "clic", "mover", "scroll", "texto":
+	case "clic", "arrastrar", "mover", "scroll", "texto":
 		if o.Aqui {
 			break
 		}
@@ -101,7 +104,9 @@ func (r *Runner) perform(ctx context.Context, o protocol.Order, f protocol.Field
 	}
 	switch o.Op {
 	case "clic":
-		return r.Host.Click(ctx, p, max(1, o.N))
+		return r.Host.Click(ctx, p, button(o.Boton), max(1, o.N))
+	case "arrastrar":
+		return r.drag(ctx, p, desktop.Point{X: o.Hasta[0], Y: o.Hasta[1]})
 	case "texto":
 		return r.write(ctx, p, o, f)
 	case "tecla":
@@ -132,9 +137,31 @@ func (r *Runner) travel(ctx context.Context, to desktop.Point, o protocol.Order,
 	return context.Cause(ctx)
 }
 
+func button(name string) desktop.Button {
+	if name == "derecho" {
+		return desktop.ButtonRight
+	}
+	return desktop.ButtonLeft
+}
+
+// drag goes back to where it began before letting go if something stops it: nothing lands half way.
+func (r *Runner) drag(ctx context.Context, from, to desktop.Point) error {
+	way := func(yield func(desktop.Point) bool) {
+		for p := range glide.To(from, to, nil).Steps(ctx) {
+			if !yield(p) {
+				return
+			}
+		}
+		if ctx.Err() != nil {
+			yield(from)
+		}
+	}
+	return r.Host.Drag(context.WithoutCancel(ctx), from, way)
+}
+
 func (r *Runner) write(ctx context.Context, p desktop.Point, o protocol.Order, f protocol.Fields) error {
 	if !o.Aqui {
-		if err := r.Host.Click(ctx, p, 1); err != nil {
+		if err := r.Host.Click(ctx, p, desktop.ButtonLeft, 1); err != nil {
 			return err
 		}
 	}

@@ -45,8 +45,11 @@ func (h *linux) Focused() (int, error) {
 	defer h.mu.Unlock()
 	return h.focus.focused()
 }
-func (h *linux) Click(ctx context.Context, p desktop.Point, n int) error {
-	return h.in.Click(ctx, p, desktop.ButtonLeft, n)
+func (h *linux) Click(ctx context.Context, p desktop.Point, b desktop.Button, n int) error {
+	return h.in.Click(ctx, p, b, n)
+}
+func (h *linux) Drag(ctx context.Context, from desktop.Point, way iter.Seq[desktop.Point]) error {
+	return h.in.Drag(ctx, from, way, holdBefore, holdAfter)
 }
 func (h *linux) Clicked() bool                                 { return h.in.Clicked }
 func (h *linux) Keys(ctx context.Context, keys []string) error { return h.in.Keys(ctx, keys) }
