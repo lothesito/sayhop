@@ -1,17 +1,97 @@
 # Sayhop, for agents
 
-Sayhop listens to a person and uses their real desktop for them: Linux (Wayland) or macOS. This file is for you, the agent that somebody asked to set it up or to change it. `README.md` is for people.
+Sayhop listens to a person and uses their real desktop for them: macOS or Linux (Wayland), in English or in Spanish. This file is for you, the agent that somebody asked to set it up or to change it. `README.md` is for people.
 
-## Set it up with the models that the person has
+## Set it up
 
-Nothing is tied to one provider. The file is right when `./sayhop models` answers `ready: true`, not when it looks right. Then comes the installation.
+You can do all of this alone, except what only a person can do. That is: type their password, paste a key, and allow three permissions on macOS. Do the steps in order. Each one ends with a check, and it is done when the check says so, not when it looks right.
 
-1. **Ask what they have**, if they did not say: which provider, and where the key is. To see what is there, list the *names* of the variables (`compgen -e | grep -i key`), never the values. If they have OpenRouter, there is nothing to configure: go to step 5.
-2. **Read the documentation of that provider** for the address, the format, and the current names of its models. Do not write model names from memory. `./sayhop models --list` asks the provider for them with the key, and does not show it: write the file first with any name in `model`. With no documentation, that list is enough: guess the job of each one from its name, try `chat`, `responses` and `messages` in `api`, and let step 4 judge.
-3. **Write `~/.config/sayhop/providers.json`**. See below. To try another one without touching it, put its whole path in `SAYHOP_PROVIDERS`: that is only for trying, because the program menu does not know that variable.
-4. **Run `./sayhop models --json`** and fix what it says until `ready` is true. It asks each model something whose answer is known, with the real questions of the product, five times: all five have to be right. It takes 20 to 40 seconds, costs less than one US cent with the default models, and reads nothing of the person.
-5. **Install**: `./sayhop check` lists what the system lacks and how to get it. Ask before you install system packages. Then `./sayhop setup < /dev/null`, and `./sayhop start`. On macOS, the person has to allow three permissions: you cannot do that.
-6. **Tell them** which model does each job, how long it takes, and what is slower or missing.
+**Say first what you will install, and wait for a yes.** After that, do not ask again for each step.
+
+### 1. The computer
+
+| | Run | It has to say |
+|---|---|---|
+| macOS | `sw_vers -productVersion; uname -m` | 15 or later, and `arm64` |
+| Linux | `echo $XDG_SESSION_TYPE $XDG_CURRENT_DESKTOP` | `wayland`, with `niri`, `sway` or `Hyprland`. GNOME and KDE do not work: stop here and say it |
+
+### 2. The tools
+
+```bash
+./sayhop build    # if something is missing, it lists all of it, each with the command that installs it. If not, it builds
+```
+
+On an empty Mac, that is:
+
+```bash
+xcode-select --install          # opens a window: the person clicks Install. Wait until `xcode-select -p` answers
+brew install go node python     # without Homebrew, install it first from https://brew.sh: it asks for the password of the person
+# and Blood, with the exact line that ./sayhop build prints. The version matters: it is the one of ui/package.lock
+```
+
+Done when `./sayhop build` ends without an error. The first time takes a few minutes.
+
+### 3. The models
+
+**Ask what they have**, if they did not say: which provider, and where the key is. To see what is there, list the *names* of the variables (`compgen -e | grep -i key`), never the values.
+
+- **OpenRouter**: there is nothing to configure. The key goes in `~/.config/sayhop/openrouter.key` or in `OPENROUTER_API_KEY`. See Keys.
+- **Another provider**: see [With other models](#with-other-models), and come back.
+
+```bash
+./sayhop models --json    # done when it says "ready": true
+```
+
+It asks each model something whose answer is known, with the real questions of the product, five times: all five have to be right. It takes 20 to 40 seconds, costs less than one US cent with the default models, and reads nothing of the person. To see the other language, put `SAYHOP_LANGUAGE=es` or `en` before it.
+
+### 4. Install and start
+
+```bash
+./sayhop setup < /dev/null    # builds, installs the command and the entry in the menu of programs, and checks everything
+./sayhop start
+./sayhop status               # "It is on."
+```
+
+`setup` says if `sayhop` is not in the PATH. Until it is, use `./sayhop`.
+
+On Linux, `./sayhop check` lists what the system still lacks, with the packages. One of them needs the person: `sudo usermod -aG input $USER`, and then they log in again.
+
+### 5. The permissions of macOS
+
+Sayhop asks for them the first time it starts: Accessibility, Screen Recording and Microphone. **You cannot give them, and you must not try.** Tell the person, in these words or yours:
+
+> System Settings › Privacy & Security. Turn on Sayhop in Accessibility and in Screen & System Audio Recording, and allow the Microphone when it asks.
+
+```bash
+open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"    # takes them there
+./sayhop stop; ./sayhop start; ./sayhop log 20    # after they allow them. The log names the ones that are missing
+```
+
+macOS gives the permissions to `~/Applications/Sayhop.app`. In your terminal, `./sayhop check` cannot know them: read the log. If the folder of this repository moves, run `setup` again, and macOS asks again.
+
+If the person has more than one keyboard language, macOS may already use Ctrl + Space to change it. They can choose another talk key in the panel, or you can put it in `SAYHOP_KEY`.
+
+### 6. Try it with the person
+
+Only they can talk. Ask them to click the arrow at the top of the screen, and to say «open the calculator».
+
+```bash
+./sayhop log 20    # their words after [work], and [ok] at the end
+```
+
+If there are no words, look at the microphone. If the words are wrong, the ear heard something else: that is the model of `hear`. If the words are right and the order is not, see the line after them: it says what it did not find.
+
+### 7. Tell them
+
+Which model does each job, how long each one takes, what is slower or missing, and how to turn it off: `sayhop stop`. Sayhop does not start by itself with the computer.
+
+## With other models
+
+Nothing is tied to one provider.
+
+1. **Read the documentation of that provider** for the address, the format, and the current names of its models. Do not write model names from memory. `./sayhop models --list` asks the provider for them with the key, and does not show it: write the file first with any name in `model`. With no documentation, that list is enough: guess the job of each one from its name, try `chat`, `responses` and `messages` in `api`, and let step 3 judge.
+2. **Write `~/.config/sayhop/providers.json`**. See The file. To try another one without touching it, put its whole path in `SAYHOP_PROVIDERS`: that is only for trying, because the program menu does not know that variable.
+3. **Run `./sayhop models --json`** and fix what it says until `ready` is true.
 
 ### Keys
 
@@ -72,16 +152,21 @@ More than this is slow, in seconds: `hear` 1.5, `decide` 1, `extract` 2, `plan` 
 
 ## Change the code
 
-- **Layers**: `agent/sayhop/` (the product) uses `agent/engine/` (one window), and both use `agent/platforms/` (the system) and `agent/providers.py` (the models). Never the other way: `tests/test_contract.py` checks it.
-- **A new format of provider** is one class in `agent/dialects.py`. A new system is one folder in `agent/platforms/`.
-- **What a person says is understood by a model**, never by a rule for that phrase. If a phrase fails, make the question of `agent/sayhop/questions.py` clearer, and try it with phrases that you did not use to fix it.
-- Write the test first, and see it fail. From `agent/`:
+- **Layers**: `agent/sayhop/` (the product) uses `agent/engine/` (one window), and both use `agent/platforms/` (the system) and `agent/providers.py` (the models). Never the other way: `tests/unit/test_contract.py` checks it. `agent/language/` is below all of them.
+- **One reason to change for each file.** Its first lines say what it does. If you need «and» to say it, make two.
+- **A new format of provider** is one class in `agent/dialects.py`. **A new system** is one folder in `agent/platforms/`. **A new language** is one file in `agent/language/`, and its column in `ui/words.blood`. README, Layout, has the steps.
+- **What a person says is understood by a model**, never by a rule for that phrase. If a phrase fails, make the question of `agent/sayhop/questions.py` clearer, and try it with phrases that you did not use to fix it, in both languages.
+- **What the person reads** is written in English inside `say("…")`, and translated in `agent/language/es.py`. A test fails if one is missing. **What the models are asked** stays in Spanish: it was measured with phrases in both languages.
+- Code, comments and commits are in English.
+
+Write the test first, and see it fail. `agent/tests/README.md` is the map of the tests. From `agent/`:
 
 ```bash
-python3 -m unittest tests.test_logic tests.test_engine tests.test_contract tests.test_dialects tests.test_trial tests.test_atspi tests.test_meanwhile
-node --test tests/ending.test.mjs tests/room.test.mjs tests/ear.test.mjs
-ruff check . && ruff format --check .
+python3 -m unittest discover -s tests/unit -t .                   # 20 s, no screen, no key. On macOS: ../.venv/bin/python
+node --test --test-force-exit tests/unit/hearing/*.test.mjs       # the ear
+ruff check . && ruff format --check .                             # the style. For .mjs, prettier; for hands/, gofmt
+(cd ../hands && go vet ./... && go test ./...)
+python3 -m tests.models --language en                             # the questions, with the real models. It costs cents
 ```
 
-- `tests/desktop.py` talks to the real program and moves the mouse. Run it only in a separate session, never on the desktop that somebody is using.
-- Code, comments and commits are in English. What the person reads or hears, and what the models are asked, is in Spanish.
+**Never run `tests.system` nor `tests.spoken` on the desktop that somebody is using**: they move the mouse and type. Use a session of its own.
