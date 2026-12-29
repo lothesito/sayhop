@@ -1,0 +1,171 @@
+/// The index: four giant words are the menu. What each one changes is at its right, big too.
+namespace sayhop_ui
+
+const PAGES: [Page; 4] = [.Voice, .Keys, .Motion, .Speech]
+fn page_name(s: State, p: Page) -> str { match p { .Voice => say(s, "Voice"), .Keys => say(s, "Keys"), .Motion => say(s, "Motion"), .Speech => say(s, "Language") } }
+
+/// How wide what is at the right is.
+const DETAIL_W: f32 = 326.0
+/// How much the chosen word moves to leave room for the pointer.
+const STEP_IN: f32 = 48.0
+
+fn index_top(mut v: ui.View<Msg>) -> f32 { let spare = (v.height() - WINDOW_H) * 0.32; 100.0 + if spare > 0.0 { spare } else { 0.0 } }
+
+fn index(s: State, mut v: ui.View<Msg>) {
+    // the longest word decides the size of all
+    let widest: f32 = 1.0
+    for p in PAGES { let w = tight_width(s, mut v, page_name(s, p), 100.0); if w > widest { widest = w } }
+    let fits = (v.width() - EDGE * 2.0 - DETAIL_W - 22.0 - STEP_IN) / widest * 100.0
+    let size = if fits > 82.0 { 82.0 } else { fits }
+    let top = index_top(mut v)
+    let step = size * 1.06
+    let at: f32 = 0.0
+    placed(mut v, "menu", EDGE, top) { mut v =>
+        v.col("words", ui.Box { w: .Hug, h: .Hug }) { mut v =>
+            for i in 0..PAGES.len() {
+                let mine = s.page == PAGES[i]
+                let far = v.spring("in-${i}", if mine { STEP_IN } else { 0.0 }, motion.REFLOW)
+                let looked = v.is_hovered(v.scope_id().child("page").index(i))
+                v.row_at("page", i, ui.Box { w: .Hug, h: .Fixed(step), align: .Center, pad: ui.Insets { left: far, right: 0.0, top: 0.0, bottom: 0.0, specified: true } }) { mut v =>
+                    tight(s, mut v, page_name(s, PAGES[i]), size, if mine { WHITE } else if looked { 0xa6a6b0 } else { 0x676772 })
+                }
+                v.on_click(.Go(PAGES[i]))
+                v.describe_radio(mine)
+            }
+        }
+    }
+    for i in 0..PAGES.len() { if s.page == PAGES[i] { at = top + step * (i.to_f32() + 0.5) - 16.0 } }
+    placed(mut v, page_key(s.page), v.width() - EDGE - DETAIL_W, top) { mut v =>
+        let come = v.spring("come", 1.0, motion.REFLOW)
+        v.col("detail", ui.Box { w: .Fixed(DETAIL_W), h: .Fixed(v.height() - top - 34.0), style: v.style(ui.Style { opacity: come }) }) { mut v =>
+            match s.page {
+                .Voice => voice_page(s, mut v),
+                .Keys => keys_page(s, mut v),
+                .Motion => motion_page(s, mut v),
+                .Speech => speech_page(s, mut v),
+            }
+        }
+    }
+    talk_row(s, mut v)
+    hopper(mut v, EDGE + 1.0, at, 1.9)
+    if s.facts.catching == "" {
+        for i in 0..PAGES.len() {
+            if s.page == PAGES[i] {
+                v.key(.Down, ui.Mods {}, .Go(PAGES[(i + 1) % PAGES.len()]))
+                v.key(.Up, ui.Mods {}, .Go(PAGES[(i + PAGES.len() - 1) % PAGES.len()]))
+            }
+        }
+    }
+}
+fn page_key(p: Page) -> str { match p { .Voice => "voice", .Keys => "keys", .Motion => "motion", .Speech => "speech" } }
+
+/// Giant words, with their letters closer than the font leaves them.
+fn tight(s: State, mut v: ui.View<Msg>, words: str, size: f32, color: u32) {
+    let ink = v.style(ui.Style { color: .Some(hex(color, 1.0)), font: big(s, size), skip_text_measure: false })
+    v.stack("letters", ui.Box { w: .Fixed(tight_width(s, mut v, words, size)), h: .Fixed(size * 1.2) }) { mut v =>
+        let x: f32 = 0.0
+        let letters = split_letters(words)
+        for i in 0..letters.len() {
+            v.row_at("letter", i, ui.Box { w: .Fill, h: .Hug, pad: ui.Insets { left: x, right: 0.0, top: 0.0, bottom: 0.0, specified: true } }) { mut v => v.text("it", letters[i].clone(), ink) }
+            x += v.measure_text(letters[i], big(s, size)) - size * TIGHT
+        }
+    }
+}
+const TIGHT: f32 = 0.03
+fn split_letters(words: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let at: u64 = 0
+    while at < words.len() {
+        let n = std.text.decode_char(words, at).len
+        out.push(words[at..at + n].clone())
+        at += n
+    }
+    out
+}
+fn tight_width(s: State, mut v: ui.View<Msg>, words: str, size: f32) -> f32 {
+    let x: f32 = 0.0
+    for one in split_letters(words) { x += v.measure_text(one, big(s, size)) - size * TIGHT }
+    x + size * TIGHT
+}
+
+/// One option of a page: big words, and a dot in front of the chosen one.
+fn big_option(s: State, mut v: ui.View<Msg>, i: u64, words: str, mine: bool, size: f32, move m: Msg) {
+    v.row_at("option", i, ui.Box { w: .Fill, h: .Fixed(size * 1.95), align: .Center }) { mut v =>
+        let room = v.spring("room", if mine { 21.0 } else { 0.0 }, motion.SNAP)
+        v.canvas("mine", ui.Size { w: room + 0.01, h: 12.0 }) { mut c, _ => if mine { dot(mut c, 5.0, 6.5, 9.0, hex(ROSE, 1.0)) } }
+        v.text("words", words, v.style(ui.Style { color: .Some(hex(if mine { WHITE } else { 0x8d8d98 }, 1.0)), hover_color: .Some(hex(WHITE, 1.0)), inherit_hover: true, font: big(s, size) }))
+    }
+    v.on_click(move m)
+    v.describe_radio(mine)
+}
+
+fn voice_page(s: State, mut v: ui.View<Msg>) {
+    v.canvas("bars", ui.Size { w: DETAIL_W, h: 96.0 }) { mut c, _ =>
+        let bars: u64 = 46
+        for i in 0..bars {
+            let far = if i * 2 < bars { bars / 2 - 1 - i } else { i - bars / 2 }
+            let k = far.to_f32() / (bars / 2).to_f32()
+            let up = 1.5 + before(s.voice, k) * 41.0 * (1.0 - k * 0.55)
+            let x = 2.0 + i.to_f32() * (DETAIL_W - 4.0) / (bars - 1).to_f32()
+            c.line(ui.canvas.Pt.new(x, 48.0 - up), ui.canvas.Pt.new(x, 48.0 + up), ui.canvas.StrokeStyle { ink: hex(if s.mic { WHITE } else { GRAPHITE }, 1.0), width: 3.4, caps: 3 })
+        }
+    }
+    v.spacer("a", .Fill, .Fixed(10.0))
+    let room = v.height() - index_top(mut v) - 34.0 - 96.0 - 10.0 - 16.0 - 92.0
+    let need = s.facts.mics.len().to_f32() * 19.0 * 1.95
+    v.scroll("mics", ui.Box { w: .Fill, h: .Fixed(if need > room { room } else { need }) }) { mut v =>
+        for i in 0..s.facts.mics.len() { big_option(s, mut v, i, fitted(s.facts.mics[i], 34, false), s.facts.mic == i, 19.0, .Microphone(i)) }
+    }
+    v.spacer("b", .Fill, .Fixed(22.0))
+    v.text("mute", say(s, "I stop listening if you ask for nothing in"), v.style(letter(s, DIM, 13.5)))
+    v.row("mutes", ui.Box { w: .Fill, h: .Fixed(74.0), align: .Center, gap: 24.0 }) { mut v =>
+        for i in 0..3 {
+            let mine = s.facts.mute == MUTES[i]
+            v.row_at("minutes", i, ui.Box { w: .Hug, h: .Hug }) { mut v => v.text("n", "${MUTES[i] / 60}", v.style(ui.Style { color: .Some(hex(if mine { WHITE } else { 0x676772 }, 1.0)), hover_color: .Some(hex(if mine { WHITE } else { 0xa6a6b0 }, 1.0)), inherit_hover: true, font: big(s, 54.0) })) }
+            v.on_click(.Mute(MUTES[i]))
+            v.describe_radio(mine)
+        }
+        v.text("unit", say(s, "minutes"), v.style(letter(s, DIM, 14.0)))
+    }
+}
+
+fn keys_page(s: State, mut v: ui.View<Msg>) {
+    let both: [Choice; 2] = [.Talk, .Stop]
+    for c in both {
+        let size: f32 = 25.0
+        v.col(choice_word(c), ui.Box { w: .Fill, h: .Hug, gap: 5.0 }) { mut v =>
+            let k = caps_width(s, mut v, c, size)
+            caps(s, mut v, c, if k > DETAIL_W { size * DETAIL_W / k } else { size })
+            v.spacer("a", .Fill, .Fixed(6.0))
+            v.text("what", if c is .Talk { say(s, "Talk") } else { say(s, "Stop everything") }, v.style(letter(s, WHITE, 16.0)))
+            v.text("how", if c is .Talk { say(s, "Hold it for one order, or tap it to leave it open") } else { say(s, "Twice in a row") }, v.style(letter(s, DIM, 13.5)))
+        }
+        v.spacer(if c is .Talk { "after talk" } else { "after stop" }, .Fill, .Fixed(28.0))
+    }
+    let note = s.facts.note != "" && s.facts.catching != ""
+    v.text("help", if note { s.facts.note.clone() } else { say(s, "To say yes, tap the one to talk twice. Click a key to change it.") }, v.style(letter(s, if note { AMBER } else { DIM }, 13.5)))
+}
+
+/// Every example moves as if somebody were talking.
+fn motion_page(s: State, mut v: ui.View<Msg>) {
+    let w = (DETAIL_W - 12.0) / 2.0
+    for line in 0..2 {
+        v.row_at("line", line, ui.Box { w: .Fill, h: .Fixed(170.0), gap: 12.0 }) { mut v =>
+            for side in 0..2 {
+                let l = LOOKS[line * 2 + side]
+                let mine = s.look == l
+                v.col_at("card", side, ui.Box { w: .Fixed(w), h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                    let night = v.style(ui.Style { bg: .Some(hex(0x0e0e11, 1.0)), radius: 18.0, border_w: 2.0, border: .Some(hex(ROSE, if mine { 1.0 } else { 0.0 })), hover_border: .Some(if mine { hex(ROSE, 1.0) } else { hex(WHITE, 0.3) }), inherit_hover: true, clip_children: true })
+                    v.stack("example", ui.Box { w: .Fixed(w), h: .Fixed(124.0), style: night }) { mut v => world_look(l, s.sample, mut v, w, 124.0, true) }
+                    v.text("name", look_name(s, l), v.style(ui.Style { color: .Some(hex(if mine { WHITE } else { DIM }, 1.0)), hover_color: .Some(hex(WHITE, 1.0)), inherit_hover: true, font: ui.Font { size_pt: 14.0, face: letter_face(s.own_letter) } }))
+                }
+                v.on_click(.Pick(l))
+                v.describe_radio(mine)
+            }
+        }
+    }
+}
+
+fn speech_page(s: State, mut v: ui.View<Msg>) {
+    for i in 0..LANGUAGES.len() { big_option(s, mut v, i, language_name(s, LANGUAGES[i]), s.facts.chosen == language_word(LANGUAGES[i]), 38.0, .Speak(LANGUAGES[i])) }
+}

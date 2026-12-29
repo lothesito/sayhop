@@ -1,0 +1,40 @@
+namespace sayhop_ui
+
+test "a sentence becomes words and choices, and the comma stays with what it follows" {
+    let got = pieces("Tap {talk} in {mute}, now.")
+    let seen = ""
+    for p in got { seen = "${seen}${if p.tied { "" } else { "|" }}${p.words}${choice_word(p.choice)}" }
+    assert seen == "|Tap|talk|in|mute,|now."
+}
+
+test "a line breaks before what does not fit" {
+    let all = pieces("aa bb cc")
+    let got = flow(all, [20.0, 20.0, 20.0], 5.0, 46.0)
+    assert got[1].line == 0
+    assert got[1].x == 25.0
+    assert got[2].line == 1
+    assert got[2].x == 0.0
+}
+
+test "what is tied goes down with its word" {
+    let all = pieces("aa {mic}.")
+    let got = flow(all, [20.0, 20.0, 4.0], 5.0, 46.0)
+    assert got[1].line == 1
+    assert got[2].line == 1
+    assert got[2].x == 20.0
+}
+
+test "what is wider than the line has its own" {
+    let got = flow(pieces("aa bb cc"), [20.0, 90.0, 20.0], 5.0, 46.0)
+    assert got[1].line == 1
+    assert got[1].x == 0.0
+    assert got[2].line == 2
+}
+
+test "the shortest line decides how full it looks, and the last one does not count" {
+    let wide: [f32; 4] = [20.0, 20.0, 30.0, 5.0]
+    let got = flow(pieces("aa bb cc d"), wide, 5.0, 46.0)
+    assert got[3].line == 1
+    assert shortest(got, wide) == 45.0
+    assert shortest(flow(pieces("aa"), [20.0], 5.0, 46.0), [20.0]) == 20.0
+}

@@ -1,0 +1,36 @@
+/// The keys of a shortcut, drawn as keys.
+namespace sayhop_ui
+
+fn cap_font(s: State, size: f32) -> ui.Font { ui.Font { size_pt: size, face: letter_face(s.own_letter) } }
+fn cap_width(s: State, mut v: ui.View<Msg>, name: str, size: f32) -> f32 {
+    let w = v.measure_text(name, cap_font(s, size)) + size * 1.4
+    if w < size * 1.9 { size * 1.9 } else { w }
+}
+/// What is written on the keys: while it waits for new ones, that.
+fn cap_names(s: State, which: Choice) -> Vec<str> {
+    if waits(s, which) { return [say(s, "Press…")] }
+    let out: Vec<str> = []
+    for name in (if which is .Talk { s.facts.talk } else { s.facts.stop }).split(" + ") { out.push(name.clone()) }
+    out
+}
+fn waits(s: State, which: Choice) -> bool { s.facts.catching != "" && s.facts.catching == choice_word(which) }
+fn caps_width(s: State, mut v: ui.View<Msg>, which: Choice, size: f32) -> f32 {
+    let all = cap_names(s, which)
+    let w = size * 0.16 * (all.len() - 1).to_f32()
+    for name in all { w += cap_width(s, mut v, name, size) }
+    w
+}
+/// A click waits for the new keys, and another one gives up.
+fn caps(s: State, mut v: ui.View<Msg>, which: Choice, size: f32) {
+    let wait = waits(s, which)
+    let all = cap_names(s, which)
+    v.row("caps", ui.Box { w: .Hug, h: .Fixed(size * 1.86), gap: size * 0.16 }) { mut v =>
+        for i in 0..all.len() {
+            let ground = v.style(ui.Style { gradient: .Some(ui.Gradient { from: hex(0x4c4c56, 1.0), to: hex(0x35353d, 1.0), vertical: true }), radius: size * 0.36, border_w: 1.5, border: .Some(if wait { hex(ROSE, 1.0) } else { hex(WHITE, 0.1) }), hover_border: .Some(if wait { hex(ROSE, 1.0) } else { hex(WHITE, 0.45) }), inherit_hover: true, shadow_blur: size * 0.3, shadow_dy: size * 0.14, shadow_alpha: 0.5 })
+            v.row_at("cap", i, ui.Box { w: .Fixed(cap_width(s, mut v, all[i], size)), h: .Fill, align: .Center, justify: .Center, style: ground }) { mut v =>
+                v.text("name", all[i].clone(), v.style(ui.Style { color: .Some(hex(WHITE, 1.0)), font: cap_font(s, size) }))
+            }
+        }
+    }
+    v.on_click(.Catch(if wait { .None } else if which is .Talk { .Talk } else { .Stop }))
+}

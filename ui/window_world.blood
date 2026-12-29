@@ -1,0 +1,81 @@
+/// The world: the chosen animation fills the window. A click on it talks, and the arrows of the keyboard change it.
+namespace sayhop_ui
+
+const WORLD_ROW: f32 = 36.0
+/// From the last to the first, from the bottom up.
+const WORLD_ROWS: [Choice; 5] = [.Speech, .Mute, .Mic, .Stop, .Talk]
+
+fn world_row_y(s: State, mut v: ui.View<Msg>, c: Choice) -> f32 {
+    for i in 0..WORLD_ROWS.len() { if WORLD_ROWS[i] == c { return v.height() - 28.0 - WORLD_ROW * (i + 1).to_f32() } }
+    v.height()
+}
+
+fn world(s: State, mut v: ui.View<Msg>) {
+    let w = v.width()
+    let h = v.height()
+    v.stack("all", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(hex(NIGHT, 1.0)), clip_children: true }) }) { mut v => world_look(s.look, breathing(s.voice), mut v, w, h, false) }
+    v.on_click(if s.mic { .Stop } else { .Talk })
+    v.describe_click_label(if s.mic { say(s, "Stop listening") } else { say(s, "Talk") })
+
+    // its name, as big as fits beside the choices
+    let name = look_name(s, s.look)
+    let fits = (w - EDGE * 2.0 - 300.0) / tight_width(s, mut v, name, 100.0) * 100.0
+    let size = if fits > 118.0 { 118.0 } else { fits }
+    placed(mut v, "called ${look_word(s.look)}", EDGE - size * 0.05, h - 70.0 - size * 1.12) { mut v =>
+        let come = v.spring("come", 1.0, motion.REFLOW)
+        v.col("rise", ui.Box { w: .Hug, h: .Hug, pad: ui.Insets { left: 0.0, right: 0.0, top: 30.0 * (1.0 - come), bottom: 0.0, specified: true }, style: v.style(ui.Style { opacity: come }) }) { mut v => tight(s, mut v, name, size, WHITE) }
+    }
+    placed(mut v, "ticks", EDGE, h - 48.0) { mut v =>
+        v.row("row", ui.Box { w: .Hug, h: .Fixed(20.0), gap: 8.0 }) { mut v =>
+            for i in 0..LOOKS.len() {
+                let mine = s.look == LOOKS[i]
+                let looked = v.is_hovered(v.id_at("tick", i))
+                v.stack_at("tick", i, ui.Box { w: .Fixed(46.0), h: .Fixed(20.0) }) { mut v => v.canvas("line", ui.Size { w: 46.0, h: 20.0 }) { mut c, _ => c.line(ui.canvas.Pt.new(2.0, 10.0), ui.canvas.Pt.new(44.0, 10.0), ui.canvas.StrokeStyle { ink: hex(WHITE, if mine { 1.0 } else if looked { 0.5 } else { 0.22 }), width: 3.0, caps: 3 }) } }
+                v.on_click(.Pick(LOOKS[i]))
+                v.describe_radio(mine)
+                v.describe_click_label(look_name(s, LOOKS[i]))
+            }
+        }
+    }
+    placed(mut v, "said", EDGE, 62.0 + if std.os.target_os() == MACOS { MAC_BUTTONS } else { 0.0 }) { mut v => v.text("now", if s.facts.catching == "" { fitted(now_words(s), 80, true) } else if s.facts.note != "" { s.facts.note.clone() } else { say(s, "Press the key, or the combination, and let go") }, v.style(letter(s, if s.facts.note != "" && s.facts.catching != "" { AMBER } else { tint(s) }, 14.0))) }
+    for c in WORLD_ROWS {
+        let y = world_row_y(s, mut v, c)
+        placed(mut v, choice_word(c), w - EDGE - 360.0, y) { mut v => world_row(s, mut v, c) }
+    }
+    if s.facts.catching == "" {
+        for i in 0..LOOKS.len() {
+            if s.look == LOOKS[i] {
+                v.key(.Right, ui.Mods {}, .Pick(LOOKS[(i + 1) % LOOKS.len()]))
+                v.key(.Left, ui.Mods {}, .Pick(LOOKS[(i + LOOKS.len() - 1) % LOOKS.len()]))
+            }
+        }
+    }
+}
+
+fn world_row(s: State, mut v: ui.View<Msg>, c: Choice) {
+    v.row("line", ui.Box { w: .Fixed(360.0), h: .Fixed(WORLD_ROW), align: .Center, justify: .End }) { mut v =>
+        let what = match c { .Talk => say(s, "Talk"), .Stop => say(s, "Stop, twice"), .Mic => say(s, "Listens through"), .Mute => say(s, "Stops listening after"), _ => say(s, "Speaks") }
+        if c is .Talk || c is .Stop {
+            v.text("what", what, v.style(letter(s, 0xd5d5dc, 13.0)))
+            v.spacer("a", .Fixed(9.0), .Fixed(1.0))
+            caps(s, mut v, c, 12.5)
+        } else {
+            v.row("hit", ui.Box { w: .Hug, h: .Fill, align: .Center, gap: 9.0 }) { mut v =>
+                v.text("what", what, v.style(letter(s, 0xd5d5dc, 13.0)))
+                let words = match c { .Mic => fitted(s.facts.mics[s.facts.mic], 24, false), .Mute => mute_words(s, s.facts.mute), _ => language_name(s, language_from(s.facts.chosen)) }
+                v.text("is", words, v.style(ui.Style { color: .Some(hex(0xe4e4e9, 1.0)), hover_color: .Some(hex(0xffffff, 1.0)), inherit_hover: true, font: big(s, 17.0) }))
+            }
+            v.on_click(.Choose(c))
+        }
+    }
+}
+
+/// Without a voice it breathes, slowly.
+fn breathing(o: Voice) -> Voice {
+    let b = o
+    let rest = 0.13 + 0.05 * std.f32.sin(o.clock * 1.6)
+    if b.loud < rest { b.loud = rest }
+    for i in 0..PAST { let calm = 0.13 + 0.05 * std.f32.sin(o.clock * 1.6 - i.to_f32() * 0.09); if b.past[i] < calm { b.past[i] = calm } }
+    if b.listens < 0.75 { b.listens = 0.75 }
+    b
+}

@@ -27,40 +27,62 @@ fn glass(mut c: ui.canvas.Ctx, o: Voice, x: f32, y: f32) {
         dot(mut c, x, y, wide, ink.scale_alpha(0.012 + 0.04 * o.loud + 0.018 * o.done))
     }
     for i in 0..3 {
-        let k = fract(f * 0.55 + i.to_f32() / 3.0)
-        let ink = blend(sunset(k), hex(MINT, 1.0), o.done)
-        c.ring(ui.canvas.Pt.new(x, y), 8.0 + 11.0 * k, 0.0, motion.TAU, 1.0, ui.canvas.StrokeStyle { ink: ink.scale_alpha((1.0 - k) * (1.0 - k) * o.loud * 0.8), width: 1.0 })
+        let t = fract(f * 0.55 + i.to_f32() / 3.0)
+        let ink = blend(sunset(t), hex(MINT, 1.0), o.done)
+        c.ring(ui.canvas.Pt.new(x, y), 8.0 + 11.0 * t, 0.0, motion.TAU, 1.0, ui.canvas.StrokeStyle { ink: ink.scale_alpha((1.0 - t) * (1.0 - t) * o.loud * 0.8), width: 1.0 })
     }
-    // how it is turned
-    let lean = -0.28 + std.f32.sin(f * 1.7) * (0.1 + 0.5 * o.loud) - o.works * std.f32.cos(f * 2.3) * 0.35
-    let yaw = 0.32 + std.f32.cos(f * 1.35) * (0.14 + 0.55 * o.loud) + o.works * std.f32.sin(f * 2.3) * 0.5 + smooth(0.0, 1.0, o.done) * motion.TAU
-    let size = 0.86 + 0.16 * o.loud
-    let at = (x + o.works * std.f32.sin(f * 2.3) * 2.4, y + o.works * std.f32.cos(f * 2.3) * 1.8)
-    for side in 0..2 {
-        let face: f32 = if side == 0 { 1.0 } else { -1.0 }
-        let cap: [Lit; 4] = [corner(0, BEVEL, face, lean, yaw, size, at, o.done); 4]
-        cap[1] = corner(7, BEVEL, face, lean, yaw, size, at, o.done)
-        cap[2] = corner(10, BEVEL, face, lean, yaw, size, at, o.done)
-        cap[3] = corner(13, BEVEL, face, lean, yaw, size, at, o.done)
-        if facing(cap[0], cap[1], cap[2]) * face > 0.0 {
-            fill(mut c, cap[0], cap[1], cap[2])
-            fill(mut c, cap[0], cap[2], cap[3])
-        }
-        for b in 0..BEVEL {
-            for i in 0..RIM {
-                let p = corner(i, b, face, lean, yaw, size, at, o.done)
-                let q = corner(i + 1, b, face, lean, yaw, size, at, o.done)
-                let r = corner(i + 1, b + 1, face, lean, yaw, size, at, o.done)
-                let s = corner(i, b + 1, face, lean, yaw, size, at, o.done)
-                if facing(p, q, r) * face > 0.0 || facing(p, r, s) * face > 0.0 {
-                    fill(mut c, p, q, r)
-                    fill(mut c, p, r, s)
-                    // a line along it: its edge is smooth, the edge of a triangle is not
-                    c.line(ui.canvas.Pt.new(p.x, p.y), ui.canvas.Pt.new(q.x, q.y), ui.canvas.StrokeStyle { ink: p.ink, width: 1.0, caps: 3 })
-                }
+    glass_side(mut c, o, x, y, 1.0, 1)
+    glass_side(mut c, o, x, y, 1.0, 0)
+}
+
+/// Its front (0) or its back (1), `k` times bigger than in the pill. Each one fits in a canvas, and the two do not.
+fn glass_side(mut c: ui.canvas.Ctx, o: Voice, x: f32, y: f32, k: f32, side: u64) {
+    let (lean, yaw, size, at) = glass_turn(o, x, y, k)
+    let face: f32 = if side == 0 { 1.0 } else { -1.0 }
+    let cap: [Lit; 4] = [corner(0, BEVEL, face, lean, yaw, size, at, o.done); 4]
+    cap[1] = corner(7, BEVEL, face, lean, yaw, size, at, o.done)
+    cap[2] = corner(10, BEVEL, face, lean, yaw, size, at, o.done)
+    cap[3] = corner(13, BEVEL, face, lean, yaw, size, at, o.done)
+    if facing(cap[0], cap[1], cap[2]) * face > 0.0 {
+        fill(mut c, cap[0], cap[1], cap[2])
+        fill(mut c, cap[0], cap[2], cap[3])
+    }
+    for b in 0..BEVEL {
+        for i in 0..RIM {
+            let p = corner(i, b, face, lean, yaw, size, at, o.done)
+            let q = corner(i + 1, b, face, lean, yaw, size, at, o.done)
+            let r = corner(i + 1, b + 1, face, lean, yaw, size, at, o.done)
+            let s = corner(i, b + 1, face, lean, yaw, size, at, o.done)
+            if facing(p, q, r) * face > 0.0 || facing(p, r, s) * face > 0.0 {
+                fill(mut c, p, q, r)
+                fill(mut c, p, r, s)
+                // a line along it: its edge is smooth, the edge of a triangle is not
+                c.line(ui.canvas.Pt.new(p.x, p.y), ui.canvas.Pt.new(q.x, q.y), ui.canvas.StrokeStyle { ink: p.ink, width: 1.0, caps: 3 })
             }
         }
     }
+}
+
+/// The edge between the two sides. In the pill it is about a pixel, so only the big one has it.
+fn glass_wall(mut c: ui.canvas.Ctx, o: Voice, x: f32, y: f32, k: f32) {
+    let (lean, yaw, size, at) = glass_turn(o, x, y, k)
+    for i in 0..RIM {
+        let p = corner(i, 0, 1.0, lean, yaw, size, at, o.done)
+        let q = corner(i + 1, 0, 1.0, lean, yaw, size, at, o.done)
+        let r = corner(i + 1, 0, -1.0, lean, yaw, size, at, o.done)
+        let s = corner(i, 0, -1.0, lean, yaw, size, at, o.done)
+        fill(mut c, p, q, r)
+        fill(mut c, p, r, s)
+    }
+}
+/// How it is turned, how big it is and where.
+fn glass_turn(o: Voice, x: f32, y: f32, k: f32) -> (f32, f32, f32, (f32, f32)) {
+    let f = o.clock
+    let lean = -0.28 + std.f32.sin(f * 1.7) * (0.1 + 0.5 * o.loud) - o.works * std.f32.cos(f * 2.3) * 0.35
+    let yaw = 0.32 + std.f32.cos(f * 1.35) * (0.14 + 0.55 * o.loud) + o.works * std.f32.sin(f * 2.3) * 0.5 + smooth(0.0, 1.0, o.done) * motion.TAU
+    let size = k * (0.86 + 0.16 * o.loud)
+    let at = (x + k * o.works * std.f32.sin(f * 2.3) * 2.4, y + k * o.works * std.f32.cos(f * 2.3) * 1.8)
+    (lean, yaw, size, at)
 }
 
 /// One point of the solid: step `b` of the bevel, from the widest edge (0) to the flat face (BEVEL).

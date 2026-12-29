@@ -1,0 +1,95 @@
+/// The animations again, as big as a window. A canvas takes 256 strokes and 128 triangles, so each one uses several.
+namespace sayhop_ui
+
+/// `small`: it is an example in a card, with less in it.
+fn world_look(l: Look, o: Voice, mut v: ui.View<Msg>, w: f32, h: f32, small: bool) {
+    let all = ui.Size { w, h }
+    let x = w / 2.0
+    let y = h * (if small { 0.5 } else { 0.40 })
+    let least = if w < h { w } else { h }
+    let parts: u64 = if small { 1 } else { 4 }
+    match l {
+        .Horizon => {
+            v.canvas("sky", all) { mut c, _ => sky(mut c, o, w, h, 0.0) }
+            for part_ in 0..parts { v.stack_ix(part_, ui.Box { w: .Fill, h: .Fill }) { mut v => v.canvas("lines", all) { mut c, _ => big_waves(mut c, o, w, h, part_, small) } } }
+            let k: f32 = if small { 1.5 } else { 5.2 }
+            v.canvas("pointer", all) { mut c, _ => pointer_in(mut c, x - 7.0 * k, (if small { h * 0.40 } else { h * 0.27 }) - 7.0 * k, k, WHITE, 1.0) }
+        },
+        .Glass => {
+            let k = least / (if small { 56.0 } else { 58.0 })
+            let ink = sunset(0.5 + 0.5 * std.f32.sin(o.clock * 0.6))
+            v.canvas("glow", all) { mut c, _ => glow(mut c, x, y, least * (0.46 + 0.16 * o.loud), 0.30 + 0.35 * o.loud, ink) }
+            v.canvas("rings", all) { mut c, _ => for i in 0..3 { let t = fract(o.clock * 0.3 + i.to_f32() / 3.0); c.ring(ui.canvas.Pt.new(x, y), least * (0.2 + 0.32 * t), 0.0, motion.TAU, 1.0, ui.canvas.StrokeStyle { ink: ink.scale_alpha((1.0 - t) * (1.0 - t) * (0.12 + 0.6 * o.loud)), width: if small { 1.0 } else { 1.6 } }) } }
+            v.canvas("back", all) { mut c, _ => glass_side(mut c, o, x, y, k, 1) }
+            v.canvas("wall", all) { mut c, _ => glass_wall(mut c, o, x, y, k) }
+            v.canvas("front", all) { mut c, _ => glass_side(mut c, o, x, y, k, 0) }
+        },
+        .Trail => {
+            let k: f32 = if small { 1.5 } else { 6.4 }
+            for part_ in 0..parts { v.stack_ix(part_, ui.Box { w: .Fill, h: .Fill }) { mut v => v.canvas("threads", all) { mut c, _ => big_threads(mut c, o, w, h, w * 0.25, y, part_, small) } } }
+            v.canvas("pointer", all) { mut c, _ => pointer(mut c, w * 0.25 - 9.0 * k, y - 7.6 * k, k) }
+        },
+        .Swarm => {
+            for part_ in 0..parts { v.stack_ix(part_, ui.Box { w: .Fill, h: .Fill }) { mut v => v.canvas("dots", all) { mut c, _ => big_ball(mut c, o, x, y, least * (if small { 0.31 } else { 0.27 }), part_, small) } } }
+            if !small { v.canvas("pointer", all) { mut c, _ => pointer_in(mut c, x - 27.0, y - 27.0, 3.8, WHITE, 1.0) } }
+        },
+    }
+}
+
+/// Lines of sea under the light, the nearest ones brighter.
+fn big_waves(mut c: ui.canvas.Ctx, o: Voice, w: f32, h: f32, part_: u64, small: bool) {
+    let lines: u64 = if small { 9 } else { 4 }
+    let steps: u64 = if small { 26 } else { 62 }
+    for i in 0..lines {
+        let p = if small { i.to_f32() / 9.0 } else { (i * 4 + part_).to_f32() / 16.0 }
+        let ink = sunset(p).scale_alpha(0.05 + 0.42 * p * (0.45 + o.loud))
+        let last = ui.canvas.Pt.new(0.0, 0.0)
+        for j in 0..steps + 1 {
+            let k = j.to_f32() / steps.to_f32()
+            let from = (k - 0.5) / 0.3
+            let hill = 1.0 / (1.0 + from * from * 2.2)
+            let y = h * (0.46 + p * 0.40) - hill * h * (0.04 + o.loud * 0.2) * (1.0 - p * 0.6) * std.f32.sin(k * 10.8 + o.clock * 1.2 + p * 5.0)
+            let to = ui.canvas.Pt.new(w * k, y)
+            if j > 0 { c.line(last, to, ui.canvas.StrokeStyle { ink, width: if small { 0.9 } else { 1.4 }, caps: 3 }) }
+            last = to
+        }
+    }
+}
+
+/// Threads that leave the pointer and open. Each one carries what the voice was a moment ago.
+fn big_threads(mut c: ui.canvas.Ctx, o: Voice, w: f32, h: f32, x: f32, y: f32, part_: u64, small: bool) {
+    let threads: u64 = if small { 8 } else { 5 }
+    let steps: u64 = if small { 26 } else { 50 }
+    let long = w - x + 20.0
+    for i in 0..threads {
+        let q = (if small { i.to_f32() / 7.0 } else { (i * 4 + part_).to_f32() / 19.0 }) - 0.5
+        let far = if q < 0.0 { 0.0 - q } else { q }
+        let last = ui.canvas.Pt.new(x, y)
+        for j in 1..steps + 1 {
+            let k = j.to_f32() / steps.to_f32()
+            let sway = std.f32.sin(k * 7.0 - o.clock * 3.0 + q * 4.0) * h * 0.055 * (0.35 + 1.9 * before(o, k)) * k
+            let to = ui.canvas.Pt.new(x + long * k, y + q * h * (if small { 0.62 } else { 0.40 }) * std.f32.sqrt(k) + sway)
+            let ink = sunset(clamp(0.12 + k * 0.75 + far * 0.3)).scale_alpha((0.92 - 0.35 * far) * (1.0 - k * 0.86))
+            c.line(last, to, ui.canvas.StrokeStyle { ink, width: (if small { 1.4 } else { 3.0 }) * (1.0 - far), caps: 3 })
+            last = to
+        }
+    }
+}
+
+/// Dots over a ball that turns. The voice pushes them out.
+fn big_ball(mut c: ui.canvas.Ctx, o: Voice, x: f32, y: f32, r: f32, part_: u64, small: bool) {
+    let each: u64 = 236
+    let all = each * (if small { 1 } else { 4 })
+    let turn = o.clock * 0.55
+    for j in 0..each {
+        let i = if small { j } else { j * 4 + part_ }
+        let up = 1.0 - 2.0 * (i.to_f32() + 0.5) / all.to_f32()
+        let ring = std.f32.sqrt(1.0 - up * up)
+        let a = i.to_f32() * 2.39996 + turn
+        let depth = ring * std.f32.sin(a)
+        let out = r * (1.0 + 0.36 * o.loud * (0.5 + 0.5 * std.f32.sin(i.to_f32() * 1.7 + o.clock * 4.0)) + 0.04 * std.f32.sin(up * 6.0 + o.clock * 2.0))
+        let px = ring * std.f32.cos(a)
+        let near = (depth + 1.0) / 2.0
+        dot(mut c, x + px * out, y + up * out, (if small { 1.0 } else { 2.2 }) + near * (if small { 1.0 } else { 3.2 }), sunset(clamp((px + up + 1.6) / 3.2)).scale_alpha(0.2 + 0.8 * near))
+    }
+}

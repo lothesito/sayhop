@@ -11,7 +11,8 @@
 | `icon.svg` | The icon of the program |
 | `cover.png` | The picture of a shared link, 1280 × 640 |
 | `board.png` | All of the above on one page |
-| `fonts/` | Funnel Display and Mona Sans, under the SIL Open Font License. `SayhopSans.ttf` is the one weight of Mona Sans that the piece loads |
+| `windows.png` | The three shapes of the window, for the README. They are pictures of the real one |
+| `fonts/` | Funnel Display and Mona Sans, under the SIL Open Font License. `SayhopSans.ttf` and `SayhopTitle.ttf` are the one weight of each that the screens load |
 
 ## Rules
 

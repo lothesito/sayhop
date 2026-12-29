@@ -9,7 +9,7 @@ from language import say
 from platforms import here
 
 from . import shortcut
-from .choices import LOOKS
+from .choices import LOOKS, SHAPES
 from .ui import Ui
 
 NAMES = dict(talk=lambda: say("Talk"), stop=lambda: say("Stop everything"))
@@ -23,6 +23,7 @@ class Panel:
         self.microphones = [("", "")]
         self.does = dict(
             look=self.look,
+            shape=self.shape,
             catch=self.catch,
             mic=self.microphone,
             mute=self.mute,
@@ -45,6 +46,7 @@ class Panel:
         ids = [i for i, _ in self.microphones]
         return dict(
             look=mine.look,
+            shape=mine.shape,
             talk=shortcut.name(mine.talk),
             stop=shortcut.name(mine.stop),
             catching=self.catching,
@@ -63,6 +65,12 @@ class Panel:
     def look(self, word):
         if word in LOOKS:
             self.choices.keep(look=word)
+            self.show()
+
+    def shape(self, word):
+        """How the window shows all this."""
+        if word in SHAPES:
+            self.choices.keep(shape=word)
             self.show()
 
     def mute(self, seconds):

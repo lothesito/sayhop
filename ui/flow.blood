@@ -1,0 +1,62 @@
+/// Cuts a sentence with holes into lines. It only counts: how wide each piece is comes from outside.
+namespace sayhop_ui
+
+/// What can be changed. In a sentence, each one is a hole with this name between braces.
+@derive(Copy, Eq) pub enum Choice { None, Talk, Mic, Mute, Stop, Look, Speech }
+
+const CHOICES: [Choice; 6] = [.Talk, .Mic, .Mute, .Stop, .Look, .Speech]
+fn choice_word(c: Choice) -> str { match c { .None => "", .Talk => "talk", .Mic => "mic", .Mute => "mute", .Stop => "stop", .Look => "look", .Speech => "speech" } }
+
+/// Letters, or a choice. `tied`: there is no space before it, so no line starts here.
+pub struct Piece { words: str, choice: Choice, tied: bool }
+/// Where a piece goes: its line, and how far from the left.
+@derive(Copy) pub struct Spot { line: u64, x: f32 }
+
+fn pieces(sentence: str) -> Vec<Piece> {
+    let out: Vec<Piece> = []
+    for word in sentence.split(" ") {
+        let rest = "${word}"
+        let tied = false
+        for c in CHOICES {
+            let hole = "{${choice_word(c)}}"
+            if rest.contains(hole) {
+                let at = rest.find(hole) catch { _ => 0 }
+                if at > 0 { out.push(Piece { words: rest[0..at].clone(), choice: .None, tied }); tied = true }
+                out.push(Piece { words: "", choice: c, tied })
+                tied = true
+                rest = rest[at + hole.len()..rest.len()].clone()
+            }
+        }
+        if rest.len() > 0 { out.push(Piece { words: rest.clone(), choice: .None, tied }) }
+    }
+    out
+}
+
+/// A group of tied pieces never breaks. One that is wider than the line has a line of its own.
+fn flow(all: [Piece], wide: [f32], space: f32, most: f32) -> Vec<Spot> {
+    let out: Vec<Spot> = []
+    let line: u64 = 0
+    let x: f32 = 0.0
+    let i: u64 = 0
+    while i < all.len() {
+        let group = wide[i]
+        let end = i + 1
+        while end < all.len() && all[end].tied { group += wide[end]; end += 1 }
+        let from = if x > 0.0 { x + space } else { 0.0 }
+        if x > 0.0 && from + group > most { line += 1; x = 0.0 } else { x = from }
+        for j in i..end { out.push(Spot { line, x }); x += wide[j] }
+        i = end
+    }
+    out
+}
+/// How long the shortest line is. The last one may be short.
+fn shortest(at: [Spot], wide: [f32]) -> f32 {
+    let least: f32 = 0.0
+    for i in 1..at.len() {
+        if at[i].line > at[i - 1].line {
+            let long = at[i - 1].x + wide[i - 1]
+            if least == 0.0 || long < least { least = long }
+        }
+    }
+    if least == 0.0 { at[at.len() - 1].x + wide[at.len() - 1] } else { least }
+}

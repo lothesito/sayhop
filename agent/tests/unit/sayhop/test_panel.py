@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -108,6 +109,21 @@ class Panels(unittest.TestCase):
             self.assertEqual((self.shown[-1]["language"], self.shown[-1]["chosen"], self.heard[-1]), ("pt", "", "pt"))
         self.assertEqual(Choices.load().language, "")
 
+    def test_the_shape_of_the_window_is_kept(self):
+        """One of the three, and it is seen at once. Another word changes nothing."""
+        self.assertEqual(self.panel.facts()["shape"], "sentence")
+        self.panel("shape world")
+        self.assertEqual((self.shown[-1]["shape"], Choices.load().shape), ("world", "world"))
+        self.panel("shape round")
+        self.assertEqual(Choices.load().shape, "world")
+
+    def test_the_words_of_the_screens_are_the_same(self):
+        """What a screen sends and what is kept are the same words."""
+        ui = Path(__file__).parents[4] / "ui"
+        for name, words in (("look", choices.LOOKS), ("shape", choices.SHAPES)):
+            line = next(x for x in (ui / f"{name}.blood").read_text().splitlines() if f"fn {name}_word" in x)
+            self.assertEqual(tuple(re.findall(r'=> "(\w+)"', line)), words)
+
     def test_the_rest_goes_to_the_microphone(self):
         self.panel("talk")
         self.panel("stop")
@@ -118,7 +134,7 @@ class Panels(unittest.TestCase):
             "",
             "[]",
             "{",
-            json.dumps(dict(look="other", talk="a", stop=None, mute=-1, microphone=3, language="xx")),
+            json.dumps(dict(look="other", shape="round", talk="a", stop=None, mute=-1, microphone=3, language="xx")),
             json.dumps(dict(talk=self.f8, stop=self.f8)),
         ):
             self.file.write_text(text)

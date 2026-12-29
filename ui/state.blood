@@ -1,7 +1,7 @@
 /// What the screens know, and what a person can ask with a click.
 namespace sayhop_ui
 
-@derive(Copy, Eq) pub enum Page { General, Shortcuts, Looks }
+@derive(Copy, Eq) pub enum Page { Voice, Keys, Motion, Speech }
 @derive(Copy, Eq) pub enum Shortcut { None, Talk, Stop }
 
 @derive(Copy, Eq) pub enum Msg {
@@ -12,7 +12,9 @@ namespace sayhop_ui
     Shut
     /// The window.
     Open, Go(Page), Quit
-    Pick(Look), Catch(Shortcut), Microphone(u64), Mute(u64), Speak(Language)
+    /// Shows the options of a choice, or hides them.
+    Choose(Choice), Leave
+    Pick(Look), Catch(Shortcut), Microphone(u64), Mute(u64), Speak(Language), Show(Shape)
 }
 
 pub struct State {
@@ -24,9 +26,13 @@ pub struct State {
     voice: Voice = Voice {}
     /// A voice that is not real, for the examples of the animations.
     sample: Voice = Voice {}
-    facts: Facts = Facts { look: "", talk: "", stop: "", catching: "", note: "", mics: [], mic: 0, mute: 0, language: "", chosen: "" }
+    facts: Facts = Facts { look: "", shape: "", talk: "", stop: "", catching: "", note: "", mics: [], mic: 0, mute: 0, language: "", chosen: "" }
     unfolded: bool = false
-    page: Page = .General
+    shape: Shape = .Sentence
+    page: Page = .Voice
+    /// The choice whose options are on screen, and the last one that the person looked at.
+    open: Choice = .None
+    aim: Choice = .Speech
     /// A full screen window is under it.
     covered: bool = false
     /// How wide the pill is going to be.
@@ -43,6 +49,7 @@ pub struct State {
 
 /// Does what stays on this screen, and returns the line for the agent. Empty when it does not need to know.
 fn answer(mut s: State, m: Msg) -> str {
+    if !(m is .Choose(_)) { s.open = .None }
     match m {
         .Talk => "talk\n",
         .Stop => "stop\n",
@@ -52,6 +59,9 @@ fn answer(mut s: State, m: Msg) -> str {
         .Open => { s.unfolded = false; "open\n" },
         .Go(page) => { s.page = page; if s.facts.catching != "" { "catch none\n" } else { "" } },
         .Quit => "quit\n",
+        .Choose(c) => { s.open = if s.open == c { .None } else { c }; if s.facts.catching != "" { "catch none\n" } else { "" } },
+        .Leave => if s.facts.catching != "" { "catch none\n" } else { "" },
+        .Show(x) => { s.shape = x; "shape ${shape_word(x)}\n" },
         .Pick(look) => { s.look = look; "look ${look_word(look)}\n" },
         .Catch(which) => match which { .None => "catch none\n", .Talk => "catch talk\n", .Stop => "catch stop\n" },
         .Microphone(i) => "mic ${i}\n",

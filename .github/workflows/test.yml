@@ -31,6 +31,8 @@ jobs:
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
       - name: Unit tests of the hands
         run: cd hands && go vet ./... && go test ./...
+      - name: Unit tests of the screens
+        run: cd ui && blood test flow_tests.blood state_tests.blood
       - name: Install, as a person would
         run: ./sayhop setup < /dev/null || true   # it ends with an error because there is no key
       - name: The command speaks the language of the system

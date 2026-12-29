@@ -1,90 +1,128 @@
-/// The window of Sayhop: a list of pages on the left and what can be changed on the right.
+/// The window of Sayhop. It has three shapes, and each one is a file: window_sentence, window_index and window_world.
+/// Here is what they share: the name, the buttons to change the shape, the one to talk, and the pointer that hops.
 namespace sayhop_ui
 
-const WINDOW_W: f32 = 640.0
-const WINDOW_H: f32 = 460.0
-const SIDE_W: f32 = 176.0
+const WINDOW_W: f32 = 900.0
+const WINDOW_H: f32 = 620.0
+const LEAST_W: f32 = 760.0
+const LEAST_H: f32 = 540.0
+/// From the edge of the window to what it shows.
+const EDGE: f32 = 34.0
 /// macOS puts the three buttons of the window over its top left corner.
 const MAC_BUTTONS: f32 = 22.0
 const MUTES: [u64; 3] = [60, 180, 600]
+/// The letters that are not the important ones.
+const HUSH: u32 = 0x83838e
 
 pub fn draw_window(s: State, mut v: ui.View<Msg>) {
-    v.row("root", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(hex(NIGHT, 1.0)) }) }) { mut v =>
-        side(s, mut v)
-        let ground = v.style(ui.Style { bg: .Some(hex(0x1f1f24, 1.0)), radius: 16.0, pad: ui.Insets { left: 26.0, right: 26.0, top: 24.0, bottom: 20.0, specified: true } })
-        v.col("frame", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 0.0, right: 10.0, top: 10.0, bottom: 10.0, specified: true } }) { mut v =>
-            v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 14.0, style: ground }) { mut v =>
-                v.text("title", page_name(s, s.page), v.style(title_letter(s, 22.0)))
-                match s.page {
-                    .General => general(s, mut v),
-                    .Shortcuts => keys_list(s, mut v),
-                    .Looks => looks_grid(s, mut v),
-                }
+    v.stack("root", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(hex(NIGHT, 1.0)) }) }) { mut v =>
+        match s.shape {
+            .Sentence => sentence(s, mut v),
+            .Index => index(s, mut v),
+            .World => world(s, mut v),
+        }
+        let low: f32 = if std.os.target_os() == MACOS { MAC_BUTTONS } else { 0.0 }
+        placed(mut v, "name", EDGE, 27.0 + low) { mut v => v.text("sayhop", "Sayhop", v.style(title_letter(s, 17.0))) }
+        placed(mut v, "tools", v.width() - EDGE - TOOLS_W, 22.0) { mut v => tools(s, mut v) }
+        if !(s.open is .None) { options(s, mut v) }
+    }
+    if s.facts.catching == "" { v.key(.Escape, ui.Mods {}, .Leave) }
+}
+
+/// Puts something at a place of the window. What is around it does not take clicks.
+fn placed(mut v: ui.View<Msg>, key: str, x: f32, y: f32, body: |mut ui.View<Msg>| -> ()) {
+    v.col(key, ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: x, right: 0.0, top: y, bottom: 0.0, specified: true } }) { mut v => body(mut v) }
+}
+
+const TOOLS_W: f32 = 176.0
+fn tools(s: State, mut v: ui.View<Msg>) {
+    v.row("row", ui.Box { w: .Fixed(TOOLS_W), h: .Fixed(30.0), align: .Center, justify: .End, gap: 4.0 }) { mut v =>
+        for i in 0..SHAPES.len() {
+            let mine = s.shape == SHAPES[i]
+            let ground = v.style(ui.Style { bg: .Some(hex(NIGHT_HOVER, if mine { 1.0 } else { 0.0 })), hover_bg: .Some(hex(NIGHT_HOVER, 1.0)), radius: 9.0 })
+            v.stack_at("shape", i, ui.Box { w: .Fixed(32.0), h: .Fixed(28.0), style: ground }) { mut v =>
+                v.canvas("sign", ui.Size { w: 32.0, h: 28.0 }) { mut c, _ => shape_sign(mut c, SHAPES[i], hex(if mine { WHITE } else { HUSH }, 1.0)) }
             }
+            v.on_click(.Show(SHAPES[i]))
+            v.describe_radio(mine)
+            v.describe_click_label(shape_name(s, SHAPES[i]))
         }
+        v.row("quit", ui.Box { w: .Hug, h: .Fixed(28.0), align: .Center, pad: ui.Insets { left: 14.0, right: 0.0, top: 0.0, bottom: 0.0, specified: true } }) { mut v =>
+            v.text("words", say(s, "Quit"), v.style(ui.Style { color: .Some(hex(DIM, 1.0)), hover_color: .Some(hex(WHITE, 1.0)), inherit_hover: true, font: ui.Font { size_pt: 13.5, face: letter_face(s.own_letter) } }))
+        }
+        v.on_click(.Quit)
+    }
+}
+/// A small drawing of each shape: lines of words, a list with one chosen, a ball.
+fn shape_sign(mut c: ui.canvas.Ctx, x: Shape, ink: ui.Color) {
+    let pen = ui.canvas.StrokeStyle { ink, width: 1.7, caps: 3 }
+    match x {
+        .Sentence => {
+            c.line(ui.canvas.Pt.new(9.0, 9.5), ui.canvas.Pt.new(23.0, 9.5), pen)
+            c.line(ui.canvas.Pt.new(9.0, 14.0), ui.canvas.Pt.new(23.0, 14.0), pen)
+            c.line(ui.canvas.Pt.new(9.0, 18.5), ui.canvas.Pt.new(17.0, 18.5), pen)
+        },
+        .Index => {
+            for i in 0..3 {
+                let y = 9.0 + i.to_f32() * 5.0
+                c.line(ui.canvas.Pt.new(9.5, y), ui.canvas.Pt.new(9.6, y), ui.canvas.StrokeStyle { ink, width: 2.6, caps: 3 })
+                c.line(ui.canvas.Pt.new(14.0, y), ui.canvas.Pt.new(23.0, y), pen)
+            }
+        },
+        .World => {
+            c.ring(ui.canvas.Pt.new(16.0, 14.0), 6.4, 0.0, motion.TAU, 1.0, pen)
+            c.line(ui.canvas.Pt.new(16.0, 14.0), ui.canvas.Pt.new(16.1, 14.0), ui.canvas.StrokeStyle { ink, width: 4.4, caps: 3 })
+        },
     }
 }
 
-fn page_name(s: State, p: Page) -> str { match p { .General => say(s, "General"), .Shortcuts => say(s, "Shortcuts"), .Looks => say(s, "Animation") } }
-
-fn side(s: State, mut v: ui.View<Msg>) {
-    let top: f32 = 18.0 + if std.os.target_os() == MACOS { MAC_BUTTONS } else { 0.0 }
-    v.col("side", ui.Box { w: .Fixed(SIDE_W), h: .Fill, gap: 4.0, pad: ui.Insets { left: 12.0, right: 12.0, top: top, bottom: 14.0, specified: true } }) { mut v =>
-        v.row("name", ui.Box { w: .Fill, h: .Fixed(38.0), align: .Start, gap: 2.0 }) { mut v =>
-            v.canvas("mark", ui.Size { w: 28.0, h: 26.0 }) { mut c, _ => pointer(mut c, 6.0, 3.5, 1.1) }
-            v.text("sayhop", "Sayhop", v.style(title_letter(s, 18.0)))
-        }
-        let pages: [Page; 3] = [.General, .Shortcuts, .Looks]
-        for i in 0..3 { side_row(s, mut v, i, page_name(s, pages[i]), s.page == pages[i], .Go(pages[i])) }
-        v.col("space", ui.Box { w: .Fill, h: .Fill }) { mut v => () }
-        side_row(s, mut v, 9, say(s, "Quit Sayhop"), false, .Quit)
-    }
-}
-fn side_row(s: State, mut v: ui.View<Msg>, i: u64, words: str, on: bool, move m: Msg) {
-    let ground = v.style(ui.Style { bg: .Some(hex(NIGHT_HOVER, if on { 1.0 } else { 0.0 })), hover_bg: .Some(hex(NIGHT_HOVER, 1.0)), radius: 9.0, pad: ui.Insets { left: 10.0, right: 10.0, top: 0.0, bottom: 0.0, specified: true } })
-    v.row_at("side-row", i, ui.Box { w: .Fill, h: .Fixed(32.0), align: .Center, style: ground }) { mut v => v.text("words", words, v.style(letter(s, if on { WHITE } else { DIM }, 13.5))) }
-    v.on_click(move m)
-}
-
-fn general(s: State, mut v: ui.View<Msg>) {
-    // the same animation and words as the piece, live
-    let night = v.style(ui.Style { bg: .Some(hex(0x0e0e11, 1.0)), radius: 14.0, clip_children: true })
-    v.row("now", ui.Box { w: .Fill, h: .Fixed(56.0), align: .Center, style: night, gap: 6.0, pad: ui.Insets { left: 14.0, right: 12.0, top: 0.0, bottom: 0.0, specified: true } }) { mut v =>
-        v.canvas("light", ui.Size { w: 128.0, h: PILL_H }) { mut c, _ => paint_look(mut c, s.look, s.voice, 128.0, PILL_H, (128.0 - mark_width(s.look)) / 2.0) }
-        v.row("words", ui.Box { w: .Fill, h: .Hug, style: v.style(ui.Style { clip_children: true }) }) { mut v => v.text("said", now_words(s), v.style(letter(s, tint(s), 13.5))) }
-        word_button(s, mut v, "talk", if s.mic { say(s, "Close") } else { say(s, "Talk") }, !s.mic, .Hug, if s.mic { .Stop } else { .Talk })
-    }
-    section(s, mut v, "mic-name", say(s, "Microphone"))
-    v.scroll("mics", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
-        for i in 0..s.facts.mics.len() { mic_row(s, mut v, i) }
-    }
-    section(s, mut v, "mute-name", say(s, "Close the microphone if you ask for nothing in"))
-    v.row("mutes", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
-        for i in 0..3 {
-            let sec = MUTES[i]
-            v.row_at("mute", i, ui.Box { w: .Hug, h: .Hug }) { mut v => word_button(s, mut v, "minutes", "${sec / 60} min", s.facts.mute == sec, .Hug, .Mute(sec)) }
-        }
-    }
-    section(s, mut v, "language-name", say(s, "Language"))
-    v.row("languages", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
-        for i in 0..3 {
-            let l = LANGUAGES[i]
-            v.row_at("language", i, ui.Box { w: .Hug, h: .Hug }) { mut v => word_button(s, mut v, "name", language_name(s, l), s.facts.chosen == language_word(l), .Hug, .Speak(l)) }
+/// The button to talk, and what is happening.
+fn talk_row(s: State, mut v: ui.View<Msg>) {
+    placed(mut v, "foot", EDGE, v.height() - 84.0) { mut v =>
+        v.row("row", ui.Box { w: .Fill, h: .Fixed(52.0), align: .Center, gap: 20.0 }) { mut v =>
+            let ground = v.style(ui.Style { bg: .Some(hex(if s.mic { NIGHT } else { WHITE }, 1.0)), hover_bg: .Some(hex(if s.mic { NIGHT_HOVER } else { 0xffffff }, 1.0)), corners: .Capsule, border_w: 1.5, border: .Some(hex(WHITE, if s.mic { 0.34 } else { 0.0 })), pad: ui.Insets { left: 26.0, right: 26.0, top: 0.0, bottom: 0.0, specified: true } })
+            v.row("talk", ui.Box { w: .Hug, h: .Fill, align: .Center, style: ground }) { mut v => v.text("words", if s.mic { say(s, "Stop listening") } else { say(s, "Talk") }, v.style(letter(s, if s.mic { WHITE } else { NIGHT }, 15.0))) }
+            v.on_click(if s.mic { .Stop } else { .Talk })
+            v.text("now", if s.facts.catching != "" { say(s, "Press the key, or the combination, and let go") } else { fitted(now_words(s), 90, true) }, v.style(letter(s, tint(s), 14.0)))
         }
     }
 }
-
 fn now_words(s: State) -> str {
     if !s.text.is_empty() { return s.text.clone() }
     if s.kind == "listen" || s.kind == "hear" { say(s, "I am listening") } else if s.kind == "work" || s.kind == "aside" { say(s, "Working") } else { say(s, "Microphone closed") }
 }
 
-fn mic_row(s: State, mut v: ui.View<Msg>, i: u64) {
-    let mine = s.facts.mic == i
-    let ground = v.style(ui.Style { bg: .Some(hex(NIGHT_HOVER, if mine { 1.0 } else { 0.0 })), hover_bg: .Some(hex(NIGHT_HOVER, 1.0)), radius: 9.0, clip_children: true, pad: ui.Insets { left: 10.0, right: 10.0, top: 0.0, bottom: 0.0, specified: true } })
-    v.row_at("mic", i, ui.Box { w: .Fill, h: .Fixed(32.0), align: .Center, gap: 8.0, style: ground }) { mut v =>
-        v.canvas("chosen", ui.Size { w: 14.0, h: 14.0 }) { mut c, _ => dot(mut c, 7.0, 7.0, 11.0, hex(GRAPHITE, 1.0)); if mine { dot(mut c, 7.0, 7.0, 7.0, hex(ROSE, 1.0)) } }
-        v.text("name", s.facts.mics[i].clone(), v.style(letter(s, if mine { WHITE } else { DIM }, 13.0)))
+/// The pointer of the logo goes to (x, y) with a hop. Two springs follow the place, one quicker than the other:
+/// what is between them is nothing at rest and grows in the middle of the way, and that is how high it hops.
+fn hopper(mut v: ui.View<Msg>, x: f32, y: f32, k: f32) {
+    let quick = (v.spring("hop-x", x, motion.REFLOW), v.spring("hop-y", y, motion.REFLOW))
+    let slow = (v.spring("lag-x", x, HOP_LAG), v.spring("lag-y", y, HOP_LAG))
+    let gap = ui.canvas.Pt.dist(ui.canvas.Pt.new(quick.0, quick.1), ui.canvas.Pt.new(slow.0, slow.1)) * 0.5
+    let up = if gap > 54.0 { 54.0 } else { gap }
+    v.canvas("hopper", ui.Size { w: v.width(), h: v.height() }) { mut c, _ =>
+        glow(mut c, quick.0 + 7.0 * k, quick.1 - up + 7.0 * k, k * 21.0, 0.28, hex(ROSE, 1.0))
+        pointer(mut c, quick.0, quick.1 - up, k)
     }
-    v.on_click(.Microphone(i))
 }
+/// A round light without an edge.
+fn glow(mut c: ui.canvas.Ctx, x: f32, y: f32, r: f32, light: f32, ink: ui.Color) {
+    let sides: u64 = 40
+    let mid = ui.canvas.Pt.new(x, y)
+    for ring in 0..2 {
+        let far = if ring == 0 { r * 0.5 } else { r }
+        let at = if ring == 0 { light } else { light * 0.3 }
+        for i in 0..sides {
+            let a = i.to_f32() / sides.to_f32() * motion.TAU
+            let b = (i + 1).to_f32() / sides.to_f32() * motion.TAU
+            let p = ui.canvas.Pt.new(x + far * std.f32.cos(a), y + far * std.f32.sin(a))
+            let q = ui.canvas.Pt.new(x + far * std.f32.cos(b), y + far * std.f32.sin(b))
+            if ring == 0 { c.tri(mid, p, q, ink.scale_alpha(light), ink.scale_alpha(light * 0.3), ink.scale_alpha(light * 0.3), 56) } else {
+                let p0 = ui.canvas.Pt.mid(mid, p)
+                let q0 = ui.canvas.Pt.mid(mid, q)
+                c.tri(p0, p, q, ink.scale_alpha(at), ink.scale_alpha(0.0), ink.scale_alpha(0.0), 56)
+                c.tri(p0, q, q0, ink.scale_alpha(at), ink.scale_alpha(0.0), ink.scale_alpha(at), 56)
+            }
+        }
+    }
+}
+const HOP_LAG: motion.Token = motion.Token { enter: motion.Spring { duration: 0.62, bounce: 0.0 }, exit: motion.Spring { duration: 0.62, bounce: 0.0 } }

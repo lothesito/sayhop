@@ -7,7 +7,7 @@ namespace sayhop_ui
 @derive(std.Json) pub struct Words { state: str, text: str, sec: f64, mic: bool, level: f64, covered: bool }
 /// `language`: two letters, of what the screens say; `chosen`: the one that the person picked, or empty for the one of the system.
 /// `mics`: names, and `mic` is the chosen one. `catching`: the shortcut that waits for a key. `note`: why the last key does not work.
-@derive(std.Json) pub struct Facts { look: str, talk: str, stop: str, catching: str, note: str, mics: Vec<str>, mic: u64, mute: u64, language: str, chosen: str }
+@derive(std.Json) pub struct Facts { look: str, shape: str, talk: str, stop: str, catching: str, note: str, mics: Vec<str>, mic: u64, mute: u64, language: str, chosen: str }
 @derive(std.Json) pub struct Line { words: Option<Words>, facts: Option<Facts> }
 
 /// Long speech keeps its end: what was just said is what matters.
@@ -43,7 +43,7 @@ fn feed(mut s: State, mut input: std.bytes.Bytes) -> Option<bool> needs { std.sy
 fn apply(mut s: State, raw: str, now: u64) {
     let got = std.json.decode<Line>(raw) catch { _ => return }
     if got.words is .Some(w) { hear(mut s, w, now) }
-    if got.facts is .Some(f) { s.look = look_from(f.look); s.facts = f.clone() }
+    if got.facts is .Some(f) { s.look = look_from(f.look); s.shape = shape_from(f.shape); s.facts = f.clone() }
 }
 
 fn hear(mut s: State, got: Words, now: u64) {

@@ -12,6 +12,7 @@ from . import shortcut
 
 FILE = Path(os.environ.get("SAYHOP_CHOICES") or "~/.config/sayhop/choices.json").expanduser()
 LOOKS = ("horizon", "glass", "trail", "swarm")  # the same words as ui/look.blood
+SHAPES = ("sentence", "index", "world")  # of the window. The same words as ui/shape.blood
 FIRST = 97, 54  # the talk key of the first versions, which wrote it in the file as a number. Many keyboards do not have it
 VARIABLES = dict(talk="SAYHOP_KEY", microphone="SAYHOP_MIC", mute="SAYHOP_MUTE", language="SAYHOP_LANGUAGE")
 
@@ -19,6 +20,7 @@ VARIABLES = dict(talk="SAYHOP_KEY", microphone="SAYHOP_MIC", mute="SAYHOP_MUTE",
 @dataclass
 class Choices:
     look: str = LOOKS[0]
+    shape: str = SHAPES[0]
     talk: tuple = here.talk_key
     stop: tuple = here.stop_key
     microphone: str = ""  # empty = the one of the system
@@ -64,6 +66,8 @@ class Choices:
 def _good(name, value):
     if name == "look":
         return value in LOOKS
+    if name == "shape":
+        return value in SHAPES
     if name in ("talk", "stop"):
         return not shortcut.problem(value)
     if name == "mute":
