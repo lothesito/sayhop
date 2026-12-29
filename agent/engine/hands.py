@@ -8,12 +8,13 @@ import time
 
 
 class Hands:
-    """`on_talk` hears each press of the talk key. `person` is set when the person takes over, and `when` says at what time."""
+    """`on_talk` hears each press of the talk key. `person` is set when the person takes over, and `when` says at what time.
+    `halted` is that they want the whole order to stop, and not only the step that they interrupted."""
 
     def __init__(self, path, blind=False, talk=(), on_talk=None):
         self.on_talk = on_talk
         self.on_stop = self.on_keys = None
-        self.person = threading.Event()
+        self.person, self.halted = threading.Event(), threading.Event()
         self.when = 0
         self._answers = queue.Queue()
         options = (["-ciego"] if blind else []) + (["-hablar", "+".join(map(str, talk))] if talk else [])
@@ -56,8 +57,14 @@ class Hands:
         """Waits for the answer to a question: two taps of the talk key are a yes, and any other key is a no."""
         yes = bool(self(op="permiso", seg=seconds).get("si"))
         if yes:
-            self.person.clear()
+            self.again()
         return yes
+
+    def again(self):
+        """Another step: what the person touched before it does not matter now."""
+        self.person.clear()
+        if self.halted.is_set():
+            self.person.set()
 
     def close(self):
         try:

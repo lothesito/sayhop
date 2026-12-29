@@ -10,7 +10,7 @@ import tempfile
 import threading
 import time
 
-NOBODY = {"default": {"url": "http://127.0.0.1:9/v1", "model": "none"}}
+NOBODY = {"default": {"url": "http://127.0.0.1:9/v1", "model": "none"}, "hear": {"model": "none"}}
 READY = "[ok] Sayhop listo"
 
 

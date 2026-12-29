@@ -2,7 +2,6 @@
 
 import base64
 import io
-import re
 
 JEV = "typesafe/jev-1.16"
 EXTRACT = "liquid/d1.2"
@@ -18,7 +17,7 @@ FASTEST = dict(sort="latency")
 
 def writing(model, messages, stream=True):
     """The body of a question that is answered with text, after thinking a little."""
-    body = dict(
+    return dict(
         model=model,
         messages=messages,
         stream=stream,
@@ -26,10 +25,13 @@ def writing(model, messages, stream=True):
         usage=dict(include=True),
         reasoning=dict(effort="low"),
         provider=FASTEST,
+        temperature=0,
     )
-    if not re.search("claude|gpt-[56]", model):
-        body["temperature"] = 0
-    return body
+
+
+def at_once(model, messages):
+    """The body of a question with a short answer that needs no thinking."""
+    return {**writing(model, messages, stream=False), "max_tokens": 200, "reasoning": dict(enabled=False)}
 
 
 def looking(model, ask, image, kind="PNG", **settings):

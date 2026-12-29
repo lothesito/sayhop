@@ -5,7 +5,8 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const CONNECT = 5000; // milliseconds: more than this is not worth waiting
 const IDLE = 15000; // without sound for this long the service hangs up, and a new connection takes 2 to 3 seconds
 const REST = 10000; // so a moment of silence goes out before that. It is made here: nothing of the microphone
-const RARELY = 60000; // between tries, while there is no network
+const RARELY = 10000; // between tries, while there is no network
+const MUTE = 3000; // of voice without a word back: a noise, or a network that died
 
 class Transcriber {
   constructor(conf, words, tell) {
@@ -27,8 +28,14 @@ class Transcriber {
   /** Until every pause has its text, or it takes too long. */
   async settle(most = 2000) {
     for (let waited = 0; this.waiting > 0 && waited < most; waited += MS) await sleep(MS);
-    if (this.waiting > 0) this.fail('la transcripción no respondió');
+    if (this.waiting > 0) {
+      this.fail('la transcripción no respondió');
+      this.lost();
+    }
   }
+
+  /** It does not answer. */
+  lost() {}
 
   answered(text) {
     this.waiting--;
@@ -45,6 +52,8 @@ class Live extends Transcriber {
   last = 0; // when something was sent
   tried = 0;
   failed = 0; // tries in a row
+  there = true; // the network, as far as it was told
+  heard = 0; // when the last answer came, or the voice started
 
   constructor(...all) {
     super(...all);
@@ -67,6 +76,40 @@ class Live extends Transcriber {
     this.joining ??= this.join().finally(() => (this.joining = null));
     await this.joining;
     this.failed = this.open ? 0 : this.failed + 1;
+    this.network(this.open);
+  }
+
+  /** Tells only what changes. */
+  network(there) {
+    if (there !== this.there) this.tell({ e: 'red', hay: there });
+    this.there = there;
+  }
+
+  /** The next try makes a new connection. */
+  lost() {
+    this.socket?.close();
+    this.socket = null;
+  }
+
+  send(frame, pause) {
+    super.send(frame, pause);
+    if (!this.words.voiced) this.heard = Date.now();
+    else if (Date.now() - this.heard > MUTE) this.check();
+  }
+
+  /** A connection may look open long after the network died. */
+  async check() {
+    this.heard = Date.now();
+    const answers = fetch(new URL(this.conf.url).origin, { method: 'HEAD', signal: AbortSignal.timeout(MUTE) });
+    if (
+      await answers.then(
+        () => true,
+        () => false,
+      )
+    )
+      return;
+    this.lost();
+    this.network(false);
   }
 
   async join() {
@@ -90,6 +133,7 @@ class Live extends Transcriber {
 
   read(message, started) {
     const kind = message.message_type || message.type;
+    this.heard = Date.now();
     if (kind === 'session_started') {
       this.last = Date.now();
       started();
@@ -101,8 +145,9 @@ class Live extends Transcriber {
   }
 
   pass(frame, pause) {
+    if (this.socket?.readyState !== WebSocket.OPEN) return; // it may still be connecting
     this.last = Date.now();
-    this.socket?.send(
+    this.socket.send(
       JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: frame.toString('base64'), commit: pause, sample_rate: 24000 }),
     );
   }

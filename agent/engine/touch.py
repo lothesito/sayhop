@@ -2,6 +2,7 @@
 
 import re
 import time
+from dataclasses import replace
 from typing import NamedTuple
 
 from platforms.base import Gone
@@ -57,15 +58,35 @@ class Touch:
         return self._do(order, step, e, dict(op="clic"), safe=True)
 
     def write(self, order, step, e, text):
+        where = self.page.label(e)
         op, erased = self._keep_text(order, e, in_one_line(text))
         fail = self._do(order, step, e, op)
         if fail and NO_TEXT in fail:
             return self._not_a_field(order, step, e)
         if not fail and erased and self._still_there(e, erased, op["s"]):
             fail = self._do(order, step, e, op)
+        if not fail:
+            order.written[where] = in_one_line(text)
         if not fail and SEARCH.search(plain(e.name)) and SEARCH.search(plain(order.phrase)):
             self.hands(op="tecla", teclas=["enter"])
         return fail
+
+    def enter(self, order, step, e):
+        """Presses Enter in a field. In a chat that sends what is written, so it needs the permission of a button that sends. In a search it does not."""
+        sends, key = not SEARCH.search(plain(e.name)), ("enter", e.name, e.owner)
+        if sends and key in order.fired:
+            return DONE
+        as_button = replace(e, name=f"Enviar lo escrito en «{e.name or e.owner}»")
+        if sends and not self._may(order, as_button):
+            order.asked, step.failed = as_button.name, DENIED
+            return DENIED
+        if fail := self._do(order, step, e, dict(op="clic")):
+            return fail
+        self.hands(op="tecla", teclas=["enter"])
+        if sends:
+            order.fired.add(key)
+            order.written.clear()
+        return None
 
     def menu(self, order, step, e):
         """Its options, with the right button. Seeing them does nothing, so it needs no permission."""
@@ -187,6 +208,7 @@ class Touch:
         fail = self._send(order, point, op)
         if risky and not fail:
             order.fired.add(key)
+            order.written.clear()
         return fail
 
     def _send(self, order, point, op):
@@ -213,10 +235,15 @@ class Touch:
         return point if tree.reachable(e, *point) else None
 
     def _may(self, order, e):
-        """Yes when the person asked for exactly this, or says so now."""
+        """Yes when the person asked for exactly this, or says so now. Only what the agent wrote goes with the question: what the screen says could pass for the permission."""
         about = self.risk.about(e)
         return self.judge.asked_for(
-            order.spoken or order.phrase, order.before, about["boton"], about["de"], about["pantalla"]
+            order.spoken or order.phrase,
+            order.before,
+            about["boton"],
+            about["de"],
+            about["pantalla"],
+            "; ".join(f"«{text}» en «{where}»" for where, text in order.written.items()),
         ) or self.allow(e.name or "sin nombre")
 
     # --- writing

@@ -3,6 +3,7 @@
 import array
 import hashlib
 import random
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -16,6 +17,7 @@ VOICES = [
 ]
 QUIET = 350  # a peak under this is silence
 STEP = 240  # samples: 10 ms
+LATER = 4  # seconds
 
 
 def voice_of(phrase):
@@ -28,8 +30,9 @@ def path_of(phrase):
 
 
 def said(phrases):
-    """The sound of a phrase. «a | b» is a person who says something else a moment later."""
-    return (b"\0" * 14400).join(path_of(phrase).read_bytes() for phrase in phrases.split(" | "))
+    """The sound of a phrase. «a | b» is a person who says something else a moment later, and «a || b», when the computer already works."""
+    moment, later = b"\0" * 14400, b"\0" * 48000 * LATER
+    return later.join(moment.join(path_of(phrase).read_bytes() for phrase in part.split(" | ")) for part in phrases.split(" || "))
 
 
 def make(phrase):
@@ -61,7 +64,7 @@ def _without_silence(samples):
 if __name__ == "__main__":
     from .desktop import CASES
 
-    phrases = sorted({phrase for _, _, orders in CASES.values() for order in orders for phrase in order[0].split(" | ")})
+    phrases = sorted({phrase for _, _, orders in CASES.values() for order in orders for phrase in re.split(r" \|\|? ", order[0])})
     providers.key("speech")
     FOLDER.mkdir(exist_ok=True)
     with ThreadPoolExecutor(10) as pool:

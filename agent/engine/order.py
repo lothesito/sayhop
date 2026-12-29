@@ -30,6 +30,7 @@ class Order:
     notes: list = field(default_factory=list)  # what is done, in words for the models
     steps: list = field(default_factory=list)
     fired: set = field(default_factory=set)  # what already sent, paid or deleted: never twice
+    written: dict = field(default_factory=dict)  # field → what the agent wrote there and nobody sent yet
     asked: str = ""  # the button that the person did not allow
     began: float = field(default_factory=time.time)
     first_click: float = 0  # when
@@ -40,7 +41,7 @@ class Order:
     def next(self, phrase, spoken=""):
         """The order that comes after this one in the same window: «no, the other one» makes sense."""
         before = " / ".join(p for p in (self.before, self.phrase) if p)
-        return Order(phrase, before, self.told, spoken=spoken)
+        return Order(phrase, before, self.told, spoken=spoken, written=self.written)
 
     def step(self, what):
         """A new one, about to be done."""

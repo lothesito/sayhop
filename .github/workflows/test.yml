@@ -27,16 +27,17 @@ jobs:
         with: { python-version: "3.13" }
       - name: Blood
         run: |
-          curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh
+          version="$(sed -n 's|.*refs/tags/v\([0-9.]*\)".*|\1|p' ui/package.lock | head -1)"
+          curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh --version "$version"
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
       - name: Unit tests of the hands
         run: cd hands && go vet ./... && go test ./...
       - name: Install, as a person would
         run: ./sayhop setup < /dev/null || true   # it ends with an error because there is no key
       - name: Logic, without a screen
-        run: cd agent && ../.venv/bin/python -m unittest tests.test_logic tests.test_engine tests.test_contract
+        run: cd agent && ../.venv/bin/python -m unittest tests.test_logic tests.test_engine tests.test_contract tests.test_dialects tests.test_trial tests.test_atspi tests.test_meanwhile
       - name: The ear, with an invented microphone
-        run: cd agent && node --test tests/ending.test.mjs tests/ear.test.mjs
+        run: cd agent && node --test tests/ending.test.mjs tests/room.test.mjs tests/ear.test.mjs
       - name: What macOS allows here
         run: agent/sayhop-hands -permisos ver
       - name: The platform keeps its promises

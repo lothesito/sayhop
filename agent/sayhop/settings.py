@@ -8,7 +8,8 @@ HANDS = str(AGENT / "sayhop-hands")
 PIECE = str(AGENT / "sayhop-ui")
 FONTS = str(AGENT.parent / "brand" / "fonts")
 
-SAID = float(os.environ.get("SAYHOP_SAID", ".8"))  # certainty needed to press a risky button without asking
+SAID = 0.8  # certainty needed to keep what the person told
+ALLOWED = float(os.environ.get("SAYHOP_SAID", ".5"))  # certainty needed to press a risky button without asking
 TEST = bool(os.environ.get("SAYHOP_TEST"))
 
 HOLD = 0.3  # seconds: a shorter press of the talk key is a tap

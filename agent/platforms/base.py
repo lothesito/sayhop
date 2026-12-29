@@ -6,7 +6,7 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Container, Iterable, Iterator
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NamedTuple
 
 Box = tuple[float, float, float, float]  # x, y, width, height
 
@@ -30,6 +30,15 @@ class Window:
     order: int = 0  # grows with each window that opens
     focused_at: float = 0  # grows each time a window takes the focus
     raw: Any = field(default=None, compare=False, repr=False)
+
+
+class Tab(NamedTuple):
+    """A page that is open in a browser."""
+
+    browser: Program
+    title: str
+    url: str  # nothing when the browser does not say it
+    show: Callable[[], bool]  # brings it to the front
 
 
 @dataclass(frozen=True)
@@ -60,6 +69,7 @@ class Program:
     app: str
     launch: Callable[[], bool] = field(compare=False, repr=False)
     alias: str = ""  # its windows may use another name
+    visit: Callable[[str], bool] | None = field(default=None, compare=False, repr=False)  # opens an address with it
 
     def owns(self, win: Window) -> bool:
         return bool(win.app) and win.app.lower() in (self.app.lower(), self.alias.lower())
@@ -237,6 +247,7 @@ class Platform(ABC):
     mouse_buttons: tuple[int, ...] = ()  # the ones that always mean a click
     back_keys: list[str] = []  # previous page in a browser
     private_apps: tuple[str, ...] = ()  # they show passwords or run what you type
+    private_titles = ("private browsing", "navegación privada", "navegação privativa", "incognito", "incógnito", "anônima", "inprivate")
     lacks: dict[str, str] = {}  # what this system cannot do → why. tests/contract.py fails when something is missing and is not here
     desktop: Desktop
 
@@ -254,15 +265,31 @@ class Platform(ABC):
     def accessibility(self, on: bool | None = None) -> bool:
         """Reads or sets the switch that makes programs publish their elements."""
 
+    def opened_too_early(self, win: Window) -> bool:
+        """The window publishes nothing: would it, if its program was opened again now?"""
+        return False
+
     @abstractmethod
     def actions(self) -> dict[str, Callable[[], str | bool | None]]:
         """What this computer can do by itself. Each action answers what to tell the person, or something false."""
 
+    def players(self) -> dict[str, Callable[[], str | bool | None]]:
+        """The programs that can play something right now, and what makes each one play. Not every system says it."""
+        return {}
+
     @abstractmethod
     def programs(self) -> list[Program]: ...
     @abstractmethod
-    def open_url(self, url: str) -> None:
-        """Opens a page, and brings its window to the front."""
+    def open_url(self, url: str, browser: Program | None = None) -> None:
+        """Opens a page in that browser or in the usual one, and brings its window to the front."""
+
+    def browsers(self) -> list[Program]:
+        """The ones that are installed."""
+        return []
+
+    def tabs(self, browsers: list[Program]) -> list[Tab]:
+        """The pages that are open in them. Not every system says it."""
+        return []
 
     @abstractmethod
     def recorder(self, hands: str, microphone: str = "") -> list[str]:

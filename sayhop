@@ -13,11 +13,13 @@ python() { if [ -x "$here/.venv/bin/python" ]; then "$here/.venv/bin/python" "$@
 need() { command -v "$1" > /dev/null || { echo "Falta $1. $2"; exit 1; }; }
 built() { [ -x "$agent/sayhop-hands" ] && [ -x "$agent/sayhop-ui" ]; }
 build() {
-  export PATH="$HOME/.blood/bin:$PATH"
+  # the exact version that ui/package.lock asks for: Blood refuses the packages of another one
+  local version blood; version="$(sed -n 's|.*refs/tags/v\([0-9.]*\)".*|\1|p' "$here/ui/package.lock" | head -1)"
+  blood="$HOME/.blood/toolchains/v$version/blood"
   need go "Instálalo desde tu gestor de paquetes."
-  need blood "Instálalo con: curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh"
+  need "$blood" "Instala Blood $version con: curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh --version $version --no-default"
   (cd "$here/hands" && go build -o "$agent/sayhop-hands" ./cmd/sayhop-hands)
-  (cd "$here/ui" && blood pkg fetch && blood build sayhop_ui.main -o "$agent/sayhop-ui" --release)
+  (cd "$here/ui" && "$blood" pkg fetch && "$blood" build sayhop_ui.main -o "$agent/sayhop-ui" --release)
 }
 check() { (cd "$agent" && python -m sayhop.check); }
 save_key() {
@@ -34,6 +36,7 @@ case "${1:-run}" in
   setup) platform_setup; build; save_key; add_command; platform_install; check && echo "Listo. Ábrelo desde el menú de programas (Sayhop) o con: sayhop start" ;;
   build) build ;;
   check) check ;;
+  models) cd "$agent"; shift; python -m sayhop.trial "$@" ;;
   run) built || build; cd "$agent"; python -u -m sayhop ;;
   start)
     if platform_running; then (cd "$agent" && python -m sayhop); echo "Sayhop ya estaba encendido: abrí su ventana."; exit 0; fi
@@ -44,5 +47,5 @@ case "${1:-run}" in
   stop) if platform_running; then platform_stop; echo "Apagado."; else echo "Ya estaba apagado."; fi ;;
   status) if platform_running; then echo "Encendido."; else echo "Apagado."; fi ;;
   log) platform_log "${2:-40}" ;;
-  *) echo "Uso: sayhop [setup|build|start|stop|status|check|log|run]"; exit 2 ;;
+  *) echo "Uso: sayhop [setup|build|start|stop|status|check|models|log|run]"; exit 2 ;;
 esac

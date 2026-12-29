@@ -105,16 +105,40 @@ class LinuxPlatform(Platform):
             subprocess.run(["busctl", "--user", "set-property", *switch, "b", "true" if on else "false"], capture_output=True)
         return subprocess.run(["busctl", "--user", "get-property", *switch], capture_output=True, text=True).stdout.strip() == "b true"
 
+    def opened_too_early(self, win):
+        """Programs made with Chromium read the switch only when they open. They are known by the file that all of them carry."""
+        try:
+            program = os.readlink(f"/proc/{win.pid}/exe")
+        except OSError:
+            return False
+        return os.path.exists(f"/proc/{win.pid}/root{os.path.dirname(program)}/chrome_100_percent.pak")
+
+    def players(self):
+        return system.players()
+
     def actions(self):
         return {**(self.desktop.workspace_actions() if self.desktop else {}), **system.actions()}
 
     def programs(self):
         return system.programs()
 
-    def open_url(self, url):
+    def browsers(self):
+        return system.browsers()
+
+    def tabs(self, browsers):
+        from . import atspi
+
+        found = []
+        for w in self.desktop.windows() if self.desktop else []:
+            private = any(p in w.title.lower() for p in self.private_titles)
+            if not private and (browser := next((b for b in browsers if b.owns(w)), None)):
+                found += atspi.tabs(browser, w, self.desktop.focus)
+        return found
+
+    def open_url(self, url, browser=None):
         """A browser that is already open gets a new page, and Wayland leaves its window where it was."""
-        system.open_url(url)
-        browser = system.browser()
+        browser.visit(url) if browser else system.open_url(url)
+        browser = browser or system.browser()
         mine = [w for w in self.desktop.windows() if browser.owns(w)] if browser and self.desktop else []
         if mine:
             self.desktop.focus(max(mine, key=lambda w: w.focused_at).id)

@@ -54,3 +54,43 @@ test('the next order starts from nothing', () => {
   assert.ok(!e.clear);
   assert.equal(play(e, [800, true], [2000, false]), 2100);
 });
+
+const said = (text) => {
+  const e = fresh();
+  play(e, [800, true]);
+  e.follow(text);
+  return e;
+};
+test('a sound that goes on without new words does not hold it, clear or not', () => {
+  const e = said('Abre Google.');
+  play(e, [200, true]);
+  assert.equal(e.follow('Abre Google. Abre.'), false);
+  assert.equal(play(e, [5000, true]), 1300, '1.5 s after the last new word');
+  assert.equal(play(said('Abre Google.'), [5000, true]), 3000, 'longer while the transcription says nothing: it may be late');
+});
+test('words that keep coming hold it, however long', () => {
+  const e = said('Dile');
+  for (const word of ['que', 'mañana', 'llego', 'tarde', 'siete', 'siete']) {
+    assert.equal(play(e, [1000, true]), null);
+    assert.equal(e.follow(word), true);
+    assert.equal(e.follow(word), false, 'the same again, as the service does');
+    e.follow(word, true);
+  }
+});
+test('a noise that sounds like «sí» does not start the count', () => {
+  const e = fresh();
+  e.follow('Sí.', true);
+  assert.equal(play(e, [4000, true]), null);
+  e.follow('Busca en');
+  e.follow('', true); // it heard more, and nobody talked
+  assert.equal(play(e, [4000, true]), 1500);
+});
+test('without the words as they are said, a long sound is a long phrase', () => assert.equal(play(fresh(), [15000, true]), null));
+test('it knows why it ended, and since when nobody talks', () => {
+  const quiet = said('Abre Google.');
+  play(quiet, [2000, false]);
+  assert.deepEqual([quiet.why, quiet.since], ['silencio', 1300]);
+  const noisy = said('Abre Google.');
+  play(noisy, [5000, true]);
+  assert.deepEqual([noisy.why, noisy.since], ['ruido', 3000]);
+});

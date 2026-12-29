@@ -1,6 +1,7 @@
 """Elements that Linux programs publish through AT-SPI."""
 
 import functools
+import threading
 import time
 
 import gi
@@ -9,14 +10,30 @@ gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi, GLib
 
 from .. import base
-from ..base import Frame, Gone, Node, NotPublished
+from ..base import Frame, Gone, Node, NotPublished, Tab
 
 Atspi.init()
 _S, _WINDOW = Atspi.StateType, Atspi.CoordType.WINDOW
 _IN_PIXELS = ("chromium", "electron", "chrome")
 
 
+_turn = threading.RLock()
+
+
+def _alone(call):
+    """The library cannot be used by two threads at once: each one takes the answer of the other, and both wait 20 seconds."""
+
+    @functools.wraps(call)
+    def run(*a, **k):
+        with _turn:
+            return call(*a, **k)
+
+    return run
+
+
 def _safe(call):
+    call = _alone(call)
+
     @functools.wraps(call)
     def run(*a, **k):
         try:
@@ -71,6 +88,22 @@ class Element(Node):
     def count(self):
         return self.o.get_child_count()
 
+    @_alone
+    def press(self):
+        """What it does when it is clicked, without the mouse."""
+        try:
+            return bool(self.o.do_action(0))
+        except GLib.Error:
+            return False
+
+    @_alone
+    def address(self):
+        """Of a web page."""
+        try:
+            return Atspi.Document.get_document_attribute_value(self.o, "DocURL") or ""
+        except GLib.Error:
+            return ""
+
     def children(self):
         for i in range(self.count()):
             if c := self._child(i):
@@ -84,6 +117,7 @@ class Element(Node):
     def parent(self):
         return (p := self.o.get_parent()) and Element(p)
 
+    @_alone
     def box(self):
         try:
             e = self.o.get_component_iface().get_extents(_WINDOW)
@@ -91,6 +125,7 @@ class Element(Node):
             return None
         return e.x, e.y, e.width, e.height
 
+    @_alone
     def at(self, x, y):
         try:
             o = self.o.get_component_iface().get_accessible_at_point(int(x), int(y), _WINDOW)
@@ -98,6 +133,7 @@ class Element(Node):
             return None
         return o and Element(o)
 
+    @_alone
     def reveal(self):
         try:
             self.o.get_component_iface().scroll_to(Atspi.ScrollType.ANYWHERE)
@@ -112,6 +148,7 @@ class Element(Node):
     def caret(self):
         return Atspi.Text.get_caret_offset(self.o)
 
+    @_alone
     def clickable(self):
         try:
             return Atspi.Action.get_n_actions(self.o) > 0 and Atspi.Action.get_action_name(self.o, 0) in ("click", "press", "jump")
@@ -253,12 +290,14 @@ class Popups(base.Popups):
         self._shown = []
         self._until = 0
 
+    @_alone
     def start(self, node):
         if self._pid is None:
             for event in self.EVENTS:
                 self._listener.register(event)
         self._pid, self._until = node.pid(), time.time() + self.WAIT
 
+    @_alone
     def stop(self):
         if self._pid is not None:
             for event in self.EVENTS:
@@ -277,6 +316,7 @@ class Popups(base.Popups):
         except (GLib.Error, Gone, TypeError):
             pass  # it closed, or it has no place on screen
 
+    @_alone
     def open(self):
         if self._pid is None:
             return []
@@ -290,7 +330,9 @@ class Popups(base.Popups):
 
 
 def programs():
-    return Element(Atspi.get_desktop(0)).children()
+    with _turn:
+        desktop = Atspi.get_desktop(0)
+    return Element(desktop).children()
 
 
 def _frame(program, node):
@@ -312,6 +354,35 @@ def frame(win):
     if not score:
         raise NotPublished(win.name)
     return _frame(p, f)
+
+
+def _tabs_and_pages(node, depth=0):
+    """What a browser has around its pages, and the pages without what is in them."""
+    if depth > 14:
+        return
+    try:
+        role = node.role
+        if role == "page tab" or role.startswith("document"):
+            yield role, node
+        else:
+            for child in node.children():
+                yield from _tabs_and_pages(child, depth + 1)
+    except Gone:
+        return
+
+
+def tabs(browser, win, focus):
+    """Firefox says the address of the pages that it already loaded. A tab that nobody visited since it opened only has a title."""
+    try:
+        found = list(_tabs_and_pages(frame(win).node))
+    except (Gone, NotPublished):
+        return []
+    urls = {page.name: page.address() for role, page in found if role != "page tab"}
+
+    def show(tab):
+        return lambda: tab.press() and bool(focus(win.id))
+
+    return [Tab(browser, tab.name, urls.get(tab.name, ""), show(tab)) for role, tab in found if role == "page tab"]
 
 
 def frame_by_title(title):

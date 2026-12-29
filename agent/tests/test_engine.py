@@ -12,7 +12,7 @@ from engine.live import fits
 from engine.looks import Looks
 from engine.order import DENIED, DONE, IGNORED, STOPPED, Order
 from engine.page import Piece
-from engine.privacy import is_private
+from engine.privacy import is_hidden, is_private
 from engine.screen import Screen
 from engine.touch import addition, in_one_line
 from engine.tree import BUTTON
@@ -60,7 +60,9 @@ class Case(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         hands = mock.Mock(side_effect=self.desk.hands, person=self.desk.person)
-        judge = mock.Mock(asked_for=lambda *a: self.answers["asked_for"], opens=lambda *a: True, replaces=lambda *a: False)
+        self.judged = []
+        asked_for = lambda *a: self.judged.append(a) or self.answers["asked_for"]
+        judge = mock.Mock(asked_for=asked_for, opens=lambda *a: True, replaces=lambda *a: False)
         ledger = Ledger()
         self.worker = Worker(
             Screen(),
@@ -247,6 +249,71 @@ class Planner(Case):
     def test_it_does_not_go_on_forever(self):
         self.window(button("Guardar"), picks=[("Guardar", 0.4)], plans=["mira"] * 9)
         self.assertTrue(self.do("guárdalo").startswith("pregunta:"))
+
+
+class Enter(Case):
+    """The key that sends in a chat without a button."""
+
+    def chat(self, name="Mensaje para Rosa", **script):
+        plans = [f"escribe [{name}] «Hola»\nenter [{name}] «{name}»\nlisto"]
+        self.window(field(name), picks=[(name, 0.4)], plans=plans, **script)
+
+    def keys(self):
+        return [call.kwargs["teclas"] for call in self.worker.hands.call_args_list if call.kwargs["op"] == "tecla"]
+
+    def test_it_sends_what_the_person_asked_to_send(self):
+        self.chat(asked_for=True)
+        self.do("mándale un hola a Rosa")
+        self.assertEqual((self.did[0], self.keys(), self.asks), (("Mensaje para Rosa", "Hola"), [["enter"]], []))
+        self.assertIn("pulsé Enter en «Mensaje para Rosa»", self.order.notes[-1])
+
+    def test_who_decides_knows_what_was_written_and_where(self):
+        """Without it, a message in the chat of somebody else would look the same."""
+        self.chat(yes=True)
+        self.do("mándale un hola a Rosa")
+        self.assertEqual(self.judged[0][-1], "«Hola» en «Mensaje para Rosa»")
+
+    def test_what_was_written_for_the_phrase_before_also_counts(self):
+        name = "Mensaje para Rosa"
+        self.window(
+            field(name), picks=[(name, 0.4)] * 2, plans=[f"escribe [{name}] «Hola»\nlisto", f"enter [{name}] «{name}»\nlisto"], yes=True
+        )
+        self.do("escríbele hola a Rosa")
+        self.do("ya, envíalo")
+        self.assertEqual(self.judged[0][-1], "«Hola» en «Mensaje para Rosa»")
+
+    def test_what_was_already_sent_or_written_over_does_not_count(self):
+        name = "Mensaje para Rosa"
+        self.window(
+            field(name),
+            picks=[(name, 0.4)] * 2,
+            plans=[
+                f"escribe [{name}] «Hola»\nenter [{name}] «{name}»\nlisto",
+                f"escribe [{name}] «Ya voy»\nescribe [{name}] «Ya llegué»\nenter [{name}] «{name}»\nlisto",
+            ],
+            asked_for=True,
+        )
+        self.do("mándale un hola a Rosa")
+        self.do("y dile que ya llegué")
+        self.assertEqual([asked[-1] for asked in self.judged], ["«Hola» en «Mensaje para Rosa»", "«Ya llegué» en «Mensaje para Rosa»"])
+
+    def test_it_asks_when_nobody_asked_to_send(self):
+        self.chat()
+        self.assertEqual((self.do("escribe hola"), self.keys()), (DENIED, []))
+        self.assertEqual(self.asks, ["Enviar lo escrito en «Mensaje para Rosa»"])
+
+    def test_it_is_not_pressed_when_the_person_said_not_to_send(self):
+        self.chat(asked_for=True)
+        self.script.plans.append("listo")
+        self.assertEqual((self.do("escríbele hola pero no lo mandes"), self.keys(), self.asks), (DONE, [], []))
+
+    def test_a_search_needs_no_permission(self):
+        self.chat("Buscar en el correo")
+        self.assertEqual((self.do("muéstrame los de hola"), self.keys(), self.asks), (DONE, [["enter"]], []))
+
+    def test_only_in_a_field(self):
+        self.window(button("Guardar"), picks=[("Guardar", 0.4)], plans=["enter [Guardar] «Guardar»\nlisto", "listo"])
+        self.assertEqual((self.do("guárdalo"), self.keys()), (DONE, []))
 
 
 class Gestures(Case):
@@ -477,6 +544,13 @@ class Words(unittest.TestCase):
             self.assertEqual(is_stop(phrase), stop, phrase)
 
 
+class Quotes(unittest.TestCase):
+    def test_the_quotes_of_the_transcription_do_not_get_into_the_text(self):
+        """With straight quotes, the model that copies the text left a bar at the end of it."""
+        self.assertEqual(choose.with_other_quotes('Mándale un "hola". A Rosa, y un "chau"'), "Mándale un «hola». A Rosa, y un «chau»")
+        self.assertEqual(choose.with_other_quotes('mide 15"'), "mide 15")
+
+
 class Plan(unittest.TestCase):
     """The lines of a plan, while they arrive in pieces."""
 
@@ -499,6 +573,7 @@ class Plan(unittest.TestCase):
         for line, action in (
             ("clic [2] «+» x3", plan.Action("clic", 2, "+", 3)),
             ("- escribe [1] «pan»", plan.Action("escribe", 1, "pan")),
+            ("enter [4] «Escribe aquí»", plan.Action("enter", 4, "Escribe aquí")),
             ("no está: el botón", plan.Action("no está", text="el botón")),
             ("Clic derecho [2] «a.txt»", plan.Action("clic derecho", 2, "a.txt")),
             ("arrastra [2] «a.txt» a [31] «Fotos»", plan.Action("arrastra", 2, "a.txt", to=(31, "Fotos"))),
@@ -525,6 +600,16 @@ class Private(unittest.TestCase):
     def test_terminals_and_password_managers(self):
         for app in (*here.private_apps, "com.1Password.app"):
             self.assertTrue(is_private(app), app)
+
+    def test_private_browsing(self):
+        for title in (
+            "Mi banco — Mozilla Firefox (Navegación privada)",
+            "My bank - Chromium (Incognito)",
+            "Mi banco - Google Chrome (Incógnito)",
+        ):
+            self.assertTrue(is_hidden(title), title)
+        for title in ("Recibidos - Gmail — Mozilla Firefox", "", None):
+            self.assertFalse(is_hidden(title), title)
 
     def test_the_rest(self):
         for app in ("org.kde.kcalc", "firefox", "com.apple.TextEdit", "", None):

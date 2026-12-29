@@ -29,6 +29,8 @@ SURE = dict(
 
 def find(phrase, image, width, paid):
     """→ (x, y) in points of a window that is `width` points wide, or None if one click there may not be right."""
+    if providers.config("decide")["api"] != "decisions":
+        return None  # a chat model does not answer with a place, and it would decide without seeing the picture
     k = image.width / width
     first = _ask(phrase, image, paid, {name: dict(type="noul", instructions=text) for name, text in SURE.items()})
     if first["esta"]["noul"] < CLEAR or first["basta"]["noul"] < CLEAR or first["peligro"]["noul"] >= CLEAR:

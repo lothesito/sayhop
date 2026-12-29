@@ -6,7 +6,9 @@
 //          {abierto: true|false} {corta: true}                the microphone stays open, or closes; the order ends now
 //          {seguro: text}                                     it is clear what to do with these words: a shorter silence ends the order
 //   tells  listo, abierto, cerrado, error                     and `nivel`: how loud the voice is
+//          red                                                `hay`: whether the transcription can be reached
 //          empieza, oye, texto, final                         a voice starts; words that may change; the text until a pause; the whole order
+//                                                             (`por`: silencio, ruido or corte ended it; `ruido`: the noise of the room)
 import readline from 'node:readline';
 import { CLEAR, DOUBT, Ending, NOISE } from './ending.mjs';
 import { Hold } from './hold.mjs';
@@ -28,7 +30,7 @@ class Ear {
   take(order) {
     if (order.conf) this.start(order.conf);
     if (order.graba) this.conf.graba = order.graba;
-    if (order.seguro && order.seguro === this.words.text && !this.transcriber.waiting) this.ending.settle(order.seguro);
+    if (order.seguro) this.words.settle(order.seguro, this.transcriber.waiting > 0);
     if (order.corta) this.open?.endNow();
     if (order.abierto === false) this.shut();
     if (order.abierto && !this.open) this.stayOpen();

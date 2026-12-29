@@ -1,5 +1,7 @@
 """The questions that the product asks Jev. The wording was measured (agent/intencion): change it only with a new measurement."""
 
+TITLE = 80  # letters of the title of a page or window that a model sees
+
 
 def _yes_no(ask, yes, no):
     return dict(type="noul", instructions=ask, criteria={"true": yes, "false": no})
@@ -7,9 +9,9 @@ def _yes_no(ask, yes, no):
 
 # A button that sends, pays or deletes is pressed without asking when the person said exactly that.
 SAID = _yes_no(
-    "La persona maneja su computadora con la voz. El agente está por tocar este botón, que tiene un efecto que no se puede deshacer. ¿La frase pide justo ese efecto, sobre eso mismo y ahora?",
-    "Sí: la persona dijo con sus palabras que quiere ese efecto (enviar, pagar, comprar, borrar, publicar, transferir…) sobre eso mismo, aunque lo diga con otras palabras, dé rodeos o lo confirme con «sí, dale» después de haberlo pedido o de que el agente se lo preguntara.",
-    "No: pidió otra cosa, solo preparar o revisar, lo pidió para otro elemento, lo negó o lo dejó para después, solo lo comenta, o el efecto sería una consecuencia que no mencionó.",
+    "La persona maneja su computadora con la voz. El agente está por tocar este botón, que tiene un efecto que no se puede deshacer. En «escrito» está lo que el agente escribió y dónde. ¿La frase pide justo ese efecto, sobre eso mismo y ahora?",
+    "Sí: la persona dijo con sus palabras que quiere ese efecto (enviar, pagar, comprar, borrar, publicar, transferir…) sobre eso mismo, aunque lo diga con otras palabras, dé rodeos o lo confirme con «sí, dale» después de haberlo pedido o de que el agente se lo preguntara. Si dijo que le da igual a quién o cuál («a cualquiera», «al primero», «al que sea»), vale el que eligió el agente.",
+    "No: pidió otra cosa, solo preparar o revisar, lo pidió para otro elemento o para otra persona, lo escrito dice otra cosa, lo negó, lo dejó para después, quiere revisarlo o terminarlo antes, solo lo comenta, o el efecto sería una consecuencia que no mencionó.",
 )
 REPLACE = _yes_no(
     "Una persona dicta texto en un documento que ya tiene contenido. ¿La frase pide borrar o reemplazar todo lo que ya está escrito?",
@@ -23,9 +25,9 @@ OPEN = _yes_no(
     "No: solo quiere elegirlo, seleccionarlo, marcarlo, borrarlo, copiarlo, moverlo o cambiarle el nombre.",
 )
 MORE = _yes_no(
-    "Una persona maneja su computadora con la voz. ¿Pide dos cosas: abrir o cambiar de programa, ventana o sitio, y además hacer algo dentro de él?",
-    "Sí: después de abrirlo hay algo más que hacer dentro, por ejemplo buscar, escribir, calcular o abrir algo.",
-    "No: solo pide abrir, mostrar o cambiar, o solo pide hacer algo.",
+    "Una persona maneja su computadora con la voz. Si la computadora solo abre o muestra el programa, la ventana o el sitio que hace falta, ¿queda algo por hacer?",
+    "Sí: hay algo que hacer dentro, por ejemplo buscar, escribir, calcular, abrir algo o mandarle un mensaje a alguien, aunque la frase no nombre el programa.",
+    "No: solo pide abrir, mostrar o cambiar de programa, ventana o sitio, o algo de la computadora, como el volumen, la música o una ventana.",
 )
 MANY = _yes_no(
     "Una persona maneja su computadora con la voz. ¿Hay que trabajar en dos programas distintos, uno después del otro, para cumplir lo que pide?",
@@ -42,16 +44,43 @@ TOLD = _yes_no(
     "Sí: lo dijo en esta frase o al responder la pregunta del agente, aunque el dato esté redactado de otra forma o complete la dirección de un sitio conocido.",
     "No: la persona no lo dijo, o el dato agrega algo que ella no mencionó.",
 )
+WHOLE = _yes_no(
+    "Una persona maneja su computadora con la voz. La computadora ya abrió en el navegador la dirección que está en «hecho», y la persona ve esa página. ¿Con eso quedó hecho todo lo que pide la frase?",
+    "Sí: pedía ir a ese sitio, buscar eso o ver esos resultados, y nada más.",
+    "No: falta algo, como elegir, abrir o reproducir un resultado, escribir, comprar, hacer algo en un programa, o que la computadora le diga con palabras lo que encontró.",
+)
+FOLLOWS = _yes_no(
+    "Una persona maneja su computadora con la voz. En «antes» está lo último que pidió y lo que hizo la computadora. ¿La frase nueva depende de eso para saber qué hay que hacer?",
+    "Sí: corrige, rechaza, cambia o continúa lo anterior, o señala algo que solo se sabe por lo anterior: «no, en el otro», «ábrelo desde ahí», «no quería eso», «y ahora mándalo».",
+    "No: es un pedido nuevo que se entiende solo, aunque sea en el mismo programa, o no es un pedido.",
+)
+# With the microphone open. 194 of 196 made-up phrases were right, and no talk left an order half done
+MEANWHILE = dict(
+    type="choice",
+    instructions="El micrófono de una computadora que se maneja con la voz está abierto, y oye también lo que la persona conversa con otros. En «haciendo» está lo que la computadora hace ahora mismo. Mientras tanto se oye esta frase, escrita por un transcriptor que se equivoca con los nombres. ¿Qué es?",
+    criteria=dict(
+        cambia="Otro pedido para la computadora, o una corrección de lo que está haciendo: algo que se hace en ella, como abrir, buscar, escribir, mostrar, tocar música o responder una pregunta.",
+        sigue="Un agregado a lo que está haciendo: «y…», «también», «después», «cuando termines».",
+        nada="Nada para ella: una conversación, un comentario sobre lo que hace, algo que solo puede hacer una persona, una palabra suelta, o lo mismo que ya está haciendo, repetido o para apurarla.",
+    ),
+)
+TAB = "La persona pide abrir un sitio web, y ya tiene abiertas estas pestañas en su navegador. ¿Con cuál queda hecho todo lo que pide, solo con pasar a ella? La frase viene de un transcriptor que escribe los nombres como le suenan: compara cómo suenan."
+NEW_TAB = "Con ninguna: pide buscar algo que no se ve en estas pestañas, aunque el sitio ya esté abierto, o pide otro sitio, la portada de un buscador, una pestaña nueva, u otra página, video, producto o cuenta."
 SITE = dict(type="extract_text", instructions="Nombre o dirección del sitio web que la persona quiere abrir. Nulo si no lo dijo.")
 
-ROUTE = "Una persona maneja su computadora con la voz. ¿A dónde va lo que pide esta frase?"
-WHICH = "La persona pide abrir un programa. ¿Cuál de estos es?"
+HEARD = " La frase viene de un transcriptor que se equivoca y escribe los nombres como le suenan."
+ROUTE = f"Una persona maneja su computadora con la voz.{HEARD} Si comenta algo que ya pasó y después pide otra cosa, vale lo que pide. ¿A dónde va lo que pide esta frase?"
+WHICH = f"La persona necesita un programa de su computadora.{HEARD} ¿Cuál de estos? Si lo nombra, el que suena igual o parecido en voz alta. Si no lo nombra, el que sirve para lo que pide: para una carpeta, el de archivos."
 WHICH_FINAL = WHICH + " Si varios sirven, el más común y sencillo."
-NONE = "Ninguno de estos es el que pide."
+SERVES = f"La persona necesita un programa de su computadora.{HEARD} Ya tiene abiertas estas ventanas. ¿Con cuál se puede hacer lo que pide? Vale una que ya está abierta aunque otro programa instalado también sirva."
+NOT_OPEN = "Ninguna: la frase nombra otro programa o un sitio web, o con estas ventanas no se puede hacer."
+NONE = "Ninguno: nombra otro que no está en esta lista, o lo que pide es un sitio web."
 
-HERE = "Hacer algo dentro de la ventana actual: tocar, abrir, escribir, elegir, marcar o buscar algo que hay en ella. También si la frase no es un pedido, pide NO hacer algo, está cortada o hay dudas."
+HERE = "Hacer algo dentro de la ventana actual: tocar, abrir, escribir, elegir, marcar o buscar algo que hay en ella."
+MESSAGE = "Decirle, escribirle o mandarle algo a una persona, sin abrir ni nombrar otro programa, y la ventana actual es de un chat o de correo. No sirve si pide un correo y la ventana actual es de un chat."
+NOTHING = "Nada: la frase no es un pedido para la computadora, o pide NO hacer algo."
 BUILT_IN = dict(
-    web="Abrir un sitio web nuevo por su nombre o dirección, por ejemplo «ve a youtube» o «abre la página de El Comercio».",
+    web="Abrir un sitio web, o buscar algo en internet y ver los resultados, aunque diga con qué navegador: «ve a youtube», «abre la página de El Comercio», «busca en Google cómo hacer pan». No sirve para buscar algo de la persona: una carpeta, un archivo, un correo, un chat, o algo que está en la ventana actual.",
     bajar="Solo desplazar la pantalla hacia abajo para ver más.",
     subir="Solo desplazar la pantalla hacia arriba.",
     atras="Volver a la página anterior del navegador, y nada más.",
@@ -91,10 +120,12 @@ WINDOW = dict(
 )
 GO_TO_SPACE = "Ir a un espacio de trabajo que la persona dice por su número o por lo que tiene."
 TARGET = "La persona pide algo sobre una ventana entera de su computadora. ¿Sobre cuál?"
+BROWSER = "La persona pide abrir un sitio web. ¿Dice con qué navegador? El transcriptor escribe los nombres como le suenan."
+ANY_BROWSER = "No dice con cuál."
 THIS = "La ventana actual, o no dijo cuál."
 SPACE = "La persona nombra un espacio de trabajo de su computadora. ¿Cuál es?"
 SPACES = dict(siguiente="El siguiente, el de abajo, o uno nuevo.", anterior="El anterior, el de arriba.", ninguno="No nombra ninguno.")
-PROGRAM = "Abrir un programa instalado en la computadora, dicho por su nombre o por lo que hace: «abre la calculadora», «ponme el editor de fotos»."
+PROGRAM = "Abrir uno de los programas instalados, o pasar a él si ya está abierto, aunque su nombre esté escrito como suena y aunque después haya algo más que hacer en él. También si no lo nombra pero lo que pide está en uno de ellos, como una carpeta, un documento, un chat o la papelera: «abre la calculadora», «ponme el editor de fotos», «Spotify», «abre Slack y escríbele a Ana»."
 
 
 def target(name):
@@ -103,6 +134,18 @@ def target(name):
 
 def space(number, names):
     return f"El espacio {number}" + (", el que tiene " + ", ".join(names) if names else ", que está vacío") + "."
+
+
+def player(name):
+    return f"Poner música en «{name}» sin decir cuál, o reanudar la que estaba: «pon algo», «dale play». No sirve si nombra una canción, un artista o una lista."
+
+
+def tab(title):
+    return f"Pasar a la pestaña «{title[:TITLE]}», que ya está abierta en el navegador."
+
+
+def in_front(name, title):
+    return f"{name}, con «{title[:TITLE]}»"
 
 
 def window(name):

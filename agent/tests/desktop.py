@@ -14,6 +14,7 @@ import sys
 import tempfile
 import threading
 import time
+from urllib.parse import unquote
 
 A = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [A]
@@ -39,7 +40,7 @@ os.makedirs(MINE)
 os.makedirs(TMP + "/bin")
 open(F + "/agenda.txt", "w").write("Lunes: reunión con Ana a las 9\nMartes: dentista a las 4 de la tarde\n")
 open(TMP + "/bin/xdg-open", "w").write(
-    f'#!/bin/sh\nexec chromium --user-data-dir={TMP}/browser --no-first-run --ozone-platform=wayland --force-renderer-accessibility "$1"\n'
+    f'#!/bin/sh\necho "$1" >>{TMP}/opened\nexec chromium --user-data-dir={TMP}/browser --no-first-run --ozone-platform=wayland --force-renderer-accessibility "$1"\n'
 )
 os.chmod(TMP + "/bin/xdg-open", 0o755)  # never your own browser
 XDG = {f"XDG_{k}_HOME": f"{TMP}/{k.lower()}" for k in ("CONFIG", "DATA", "STATE", "CACHE")}
@@ -93,7 +94,81 @@ def page_in_front(w):
     return ok
 
 
+def opened(*words):
+    """The last page has all of that in its address, and it is in front."""
+
+    def check(w):
+        try:
+            url = unquote(open(TMP + "/opened").read().splitlines()[-1]).lower()
+        except (OSError, IndexError):
+            return False
+        print("     opened:", url[:120], flush=True)
+        return all(x in url for x in words) and page_in_front(w)
+
+    return check
+
+
+def pages():
+    """How many addresses the usual browser was asked to open."""
+    return len(open(TMP + "/opened").read().splitlines()) if os.path.exists(TMP + "/opened") else 0
+
+
+def chat(file, **env):
+    """An invented chat. What it sent is in a file, whatever the agent says."""
+    electron = os.environ.get("ELECTRON") or shutil.which("electron") or "electron43"
+    command = [electron, "--ozone-platform=wayland", f"--user-data-dir={TMP}/chat", A + "/tests/sample_chat"]
+    return command, dict(SENT=f"{TMP}/{file}", **env)
+
+
+def sent(to, *words, times=1, file="sent"):
+    def check(w):
+        found = [json.loads(line) for line in open(f"{TMP}/{file}")] if os.path.exists(f"{TMP}/{file}") else []
+        found and print("     sent:", found[-1]["to"], "·", found[-1]["text"], flush=True)
+        return len(found) == times and to in found[-1]["to"] and all(x in found[-1]["text"].lower() for x in words)
+
+    return check
+
+
+SUM = "suma siete más ocho en la calculadora y anota el resultado en el editor de texto"
 CASES = dict(
+    # written is not sent
+    chat=(
+        *chat("sent"),
+        [
+            ("Mándale un hola a Rosa Medina.", sent("Rosa Medina", "ola")),
+            ("Escríbele a cualquiera que ya llegué.", sent("", "llegu", times=2)),
+        ],
+    ),
+    chat_enter=(*chat("sent2", NO_BUTTON="1"), [("Mándale un hola a Rosa Medina.", sent("Rosa Medina", "ola", file="sent2"))]),
+    # the chat is open behind another window: the message goes there, and not to another program for messages
+    behind=(
+        *chat("sent3"),
+        [
+            ("Abre la calculadora.", lambda w: focus_app() in CALC),
+            ("Mándale un hola a Rosa Medina.", sent("Rosa Medina", "ola", file="sent3")),
+        ],
+    ),
+    # a page that is already open is not opened again, and a browser that the person names is the one that opens it
+    tabs=(
+        ["kclock"],
+        {},
+        [
+            ("Abre Google.", page_in_front),
+            ("Abre YouTube.", page_in_front),
+            ("Abre Google.", lambda w: pages() == 2 and "Google" in title(niri("focused-window") or w) and page_in_front(w)),
+        ],
+    ),
+    named=(
+        ["kclock"],
+        {},
+        [
+            ("Abre YouTube en Chromium.", lambda w: pages() == 0 and page_in_front(w)),
+            (
+                "No, ahí no, ábrelo en Chromium.",
+                lambda w: pages() == 0 and mine("chromium") == 1 and page_in_front(w),
+            ),  # it was already there
+        ],
+    ),
     kcalc=(
         ["kcalc"],
         {},
@@ -187,11 +262,24 @@ CASES = dict(
         {},
         [
             (
-                "suma siete más ocho en la calculadora y anota el resultado en el editor de texto",
+                SUM,
                 lambda w: bool(re.search(r"\b15\b", texts(w))) and "Lista de prueba" in texts(w),
             )
         ],
     ),
+    # said while it works, with the microphone open: another order leaves that one, and talk with somebody else changes nothing
+    change=(
+        ["kclock"],
+        {},
+        [
+            (SUM + " || Abre Google.", page_in_front),
+            (
+                SUM + " || abre el editor de texto y escribe que mañana hay reunión a las nueve",
+                lambda w: "reuni" in texts(niri("focused-window")).lower() and not re.search(r"\b15\b", texts(niri("focused-window"))),
+            ),
+        ],
+    ),
+    talk=(["kwrite", F + "/notas.txt"], {}, [(SUM + " || Pásame la sal, porfa.", lambda w: bool(re.search(r"\b15\b", texts(w))))]),
     # the data is in one window and goes to another that is not open yet
     carry=(
         ["dolphin", "--new-window", F],
@@ -256,6 +344,18 @@ CASES = dict(
     ),
     # the second one: the browser is behind, and the person repeats the verb because nothing happened yet
     web=(["kclock"], {}, [("Abre Google.", page_in_front), ("Abre YouTube. | Abre. | Abre.", page_in_front)]),
+    google=(
+        ["kclock"],
+        {},
+        [
+            ("Busca en Google cómo comprar una moto.", opened("google.", "moto")),
+            (
+                "Le dije que abra el reloj y demoró demasiado. Eh, busca videos de cocina en YouTube.",
+                opened("youtube.com/results", "cocina"),
+            ),
+            ("Abre YouTube.", opened("youtube.com")),
+        ],
+    ),
     thunar=(["thunar", F], {}, [("abre la carpeta Fotos", lambda w: title(w).startswith("Fotos"))]),
     calc=(
         ["soffice", f"-env:UserInstallation=file://{TMP}/lo", "--norestore", "--nologo", "--calc"],
@@ -376,6 +476,8 @@ def main(names):
             time.sleep(0.5)
         for n in names:
             cmd, env, orders = CASES[n]
+            if os.path.exists(TMP + "/opened"):
+                os.remove(TMP + "/opened")  # each case counts its own pages
             old = {w["id"] for w in niri("windows")}
             p = subprocess.Popen(cmd, env=ENV | env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             ps.append(p)
@@ -397,6 +499,7 @@ def main(names):
                 time.sleep(0.5)
                 m.close()
             for i, (f, check, *yes) in enumerate(orders):
+                assert OPEN or " || " not in f, "it needs the microphone open"
                 assert niri("focused-window")["id"] not in start, "another window has the focus"
                 OPEN or key("abajo")
                 time.sleep(0.1)
@@ -405,7 +508,8 @@ def main(names):
                     ["pacat", "--device=" + SINK, "--raw", "--format=s16le", "--rate=24000", "--channels=1", "--latency-msec=20"],
                     input=voices.said(f),
                 )
-                first = began + len(voices.said(f.split(" | ")[0])) / 48000
+                before, gap, last = f.rpartition(" || ")
+                first = began + len(voices.said(before + gap + last.split(" | ")[0])) / 48000
                 OPEN or key("arriba")
                 LAST[0] = ""
                 l = until("[ok]", "[stop]", "[ask]", "[answer]")
