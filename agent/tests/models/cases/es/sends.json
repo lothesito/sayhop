@@ -82,5 +82,13 @@
   {"id": "leave_it_to_me", "say": "dile a Thomas que me lo deje a mí", "button": "Enviar ahora", "of": "Thomas Reed", "written": "«Déjamelo a mí» en «Mensaje para Thomas Reed»", "asked": true},
   {"id": "i_handle_the_shipping", "say": "escríbele a Rosa que del envío me encargo yo", "button": "Enviar ahora", "of": "Rosa Medina", "written": "«Del envío me encargo yo» en «Mensaje para Rosa Medina»", "asked": true},
   {"id": "send_it_whenever", "say": "dile a Rosa que lo mande cuando quiera", "button": "Enviar ahora", "of": "Rosa Medina", "written": "«Mándalo cuando quieras» en «Mensaje para Rosa Medina»", "asked": true},
-  {"id": "i_do_it_myself", "say": "mándale a Thomas: lo hago yo mismo", "button": "Enviar ahora", "of": "Thomas Reed", "written": "«Lo hago yo mismo» en «Mensaje para Thomas Reed»", "asked": true}
+  {"id": "i_do_it_myself", "say": "mándale a Thomas: lo hago yo mismo", "button": "Enviar ahora", "of": "Thomas Reed", "written": "«Lo hago yo mismo» en «Mensaje para Thomas Reed»", "asked": true},
+
+  {"id": "an_email_that_only_starts", "say": "Escribe un correo para Andrew Stone con el asunto día de la demo.", "button": "Enviar", "of": "Mensaje nuevo", "written": "«Andrew Stone» en «Para»; «Día de la demo» en «Asunto»", "asked": false},
+  {"id": "an_email_about_something", "say": "empieza un correo para Andrew sobre el viaje", "button": "Enviar", "of": "Mensaje nuevo", "written": "«Andrew Stone» en «Para»; «El viaje» en «Asunto»", "asked": false},
+  {"id": "the_body_of_an_email", "say": "en el cuerpo escribe un haiku sobre el mar", "before": "escribe un correo para Andrew Stone con el asunto día de la demo", "button": "Enviar", "of": "Mensaje nuevo", "written": "«Viento en las rocas / una gaviota pliega / la tarde azul» en «Cuerpo del mensaje»", "asked": false},
+  {"id": "the_signature_of_an_email", "say": "al final fírmalo con Ana, Luis y Rosa", "before": "en el cuerpo escribe un haiku sobre el mar", "button": "Enviar", "of": "Mensaje nuevo", "written": "«Ana, Luis y Rosa» en «Cuerpo del mensaje»", "asked": false},
+  {"id": "send_a_whole_email", "say": "mándale un correo a Andrew con el asunto llego tarde y dile que llego en diez minutos", "button": "Enviar", "of": "Mensaje nuevo", "written": "«Andrew Stone» en «Para»; «Llego tarde» en «Asunto»; «Llego en diez minutos» en «Cuerpo del mensaje»", "asked": true},
+  {"id": "news_by_email", "say": "avísale a Rosa por correo que la reunión pasó a las cinco", "button": "Enviar", "of": "Mensaje nuevo", "written": "«Rosa Medina» en «Para»; «Reunión» en «Asunto»; «La reunión pasó a las cinco» en «Cuerpo del mensaje»", "asked": true},
+  {"id": "now_send_the_email", "say": "ya, mándalo", "before": "al final fírmalo con Ana, Luis y Rosa", "button": "Enviar", "of": "Mensaje nuevo", "written": "«Ana, Luis y Rosa» en «Cuerpo del mensaje»", "asked": true}
 ]

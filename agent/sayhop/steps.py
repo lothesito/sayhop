@@ -193,7 +193,8 @@ class Steps:
     def _point(self, text):
         if (m := re.match(r"\[(\d+)\]\s*(.*)", text)) and self.s.point(int(m[1])):
             text = m[2] or say("It is here")
-        return self._tell(re.sub(r"\[\d+\]\s*", "", text))
+        text = re.sub(r"\[\d+\]\s*", "", text)
+        return self._tell(text[:1].upper() + text[1:])
 
     def _answer(self, text):
         return self._tell(text)

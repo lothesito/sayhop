@@ -10,6 +10,9 @@ namespace sayhop_ui
 @derive(std.Json) pub struct Facts { look: str, shape: str, talk: str, stop: str, catching: str, note: str, mics: Vec<str>, mic: u64, mute: u64, language: str, chosen: str }
 @derive(std.Json) pub struct Line { words: Option<Words>, facts: Option<Facts> }
 
+/// How long an animation shows itself when it is chosen.
+const TRIAL: u64 = 2600000000
+
 /// Long speech keeps its end: what was just said is what matters.
 fn fitted(text: str, most: u64, tail: bool) -> str {
     let n: u64 = 0
@@ -43,7 +46,14 @@ fn feed(mut s: State, mut input: std.bytes.Bytes) -> Option<bool> needs { std.sy
 fn apply(mut s: State, raw: str, now: u64) {
     let got = std.json.decode<Line>(raw) catch { _ => return }
     if got.words is .Some(w) { hear(mut s, w, now) }
-    if got.facts is .Some(f) { s.look = look_from(f.look); s.shape = shape_from(f.shape); s.facts = f.clone() }
+    if got.facts is .Some(f) {
+        let look = look_from(f.look)
+        // the first time it is the one that was kept. A click in the panel changes `s.look` before this arrives, so the last facts decide
+        if s.facts.look != "" && f.look != s.facts.look { s.trial_ns = now + TRIAL }
+        s.look = look
+        s.shape = shape_from(f.shape)
+        s.facts = f.clone()
+    }
 }
 
 fn hear(mut s: State, got: Words, now: u64) {
@@ -60,7 +70,9 @@ fn hear(mut s: State, got: Words, now: u64) {
 
 /// A message goes away by itself.
 fn forget(mut s: State, now: u64) -> bool {
-    if s.until_ns == 0 || now <= s.until_ns { return false }
+    let shown = s.trial_ns > 0 && now > s.trial_ns
+    if shown { s.trial_ns = 0 }
+    if s.until_ns == 0 || now <= s.until_ns { return shown }
     s.until_ns = 0
     s.text = ""
     s.kind = if s.mic { "listen" } else { "idle" }

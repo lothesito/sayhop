@@ -77,7 +77,7 @@ class Answers(unittest.TestCase):
         self.assertIn("dato de dólar", self.scene.found)
 
     def test_points_and_never_reads_the_number(self):
-        self.assertEqual(self.run_("dónde está", ("señala", "[7] es el botón"))[1], "es el botón")
+        self.assertEqual(self.run_("dónde está", ("señala", "[7] es el botón"))[1], "Es el botón")
         self.assertEqual(self.did, [7])
 
     def test_keeps_only_what_the_person_said(self):

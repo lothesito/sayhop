@@ -52,7 +52,7 @@ class ReopenIt(unittest.TestCase):
     def setUp(self):
         self.s = Session.__new__(Session)
         self.s.advised = set()
-        self.s.routes = SimpleNamespace(called=lambda win: win.name)
+        self.s.routes = SimpleNamespace(named=lambda win: win.name)
         self.s.worker = SimpleNamespace(
             page=SimpleNamespace(blind=True, tree=SimpleNamespace(win=Window(1, "chat", "Chat", "t", 1, (9, 9))))
         )
@@ -64,9 +64,14 @@ class ReopenIt(unittest.TestCase):
 
     def test_it_is_said_once_for_each_program(self):
         state, text, sec = self.s.advise(("ok", "Listo · 1 paso"))
-        self.assertEqual((state, text), ("ok", "Listo · 1 paso. Close Chat and open it again: then I can see its buttons"))
+        self.assertEqual((state, text), ("ok", "Listo · 1 paso. If you restart Chat, I will be faster next time"))
         self.assertGreater(sec, 5)
         self.assertEqual(self.s.advise(("ok", "Listo")), ("ok", "Listo"))
+
+    def test_never_after_an_answer_or_a_failure(self):
+        for told in (("answer", "Rosa dice que el jueves", 9), ("stop", "No pude", 5)):
+            self.assertEqual(self.s.advise(told), told)
+        self.assertIn("restart", self.s.advise(("ok", "Listo"))[1])  # it was not said yet
 
     def test_not_when_opening_it_again_changes_nothing(self):
         for self.old, self.page.blind, tree in ((False, True, 1), (True, False, 1), (True, True, None)):

@@ -23,6 +23,6 @@ def ask(desk, case):
     except NoAnswer:
         return Result(None, "no answer")
     seconds = time.perf_counter() - began
-    right = what in case["next"] and case.get("has", "").lower() in text.lower()
+    right = what in case["next"] and (what == "espera" or case.get("has", "").lower() in text.lower())  # to wait says nothing
     mixed = what in READ and speaks(text) not in (None, case["language"])
     return Result(right and not mixed, f"{what}: {text}{' (another language)' if mixed else ''}", seconds)

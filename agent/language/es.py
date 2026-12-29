@@ -72,7 +72,7 @@ TEXTS = {
     "I left it unfinished: you asked for something else": "Lo dejé a medias: pediste otra cosa",
     "I am going on…": "Sigo…",
     "{}, but I did not see its window": "{}, pero no vi su ventana",
-    "{}. Close {} and open it again: then I can see its buttons": "{}. Cierra {} y ábrelo otra vez: así veo sus botones",
+    "{}. If you restart {}, I will be faster next time": "{}. Si reinicias {}, la próxima vez voy más rápido",
     # inside a window
     "it is not on this screen": "no lo veo en esta pantalla",
     "there is more than one option: which one?": "hay más de una opción, ¿cuál?",

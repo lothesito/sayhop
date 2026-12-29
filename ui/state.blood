@@ -21,6 +21,8 @@ pub struct State {
     kind: str = "idle"
     text: str = ""
     until_ns: u64 = 0
+    /// The animation that was just chosen shows itself until then.
+    trial_ns: u64 = 0
     mic: bool = false
     look: Look = .Horizon
     voice: Voice = Voice {}
