@@ -1,0 +1,59 @@
+namespace sayhop_ui
+
+fn at_rest(catching: str) -> State {
+    let s = State {}
+    s.facts.catching = catching.clone()
+    s
+}
+
+test "a click on a word shows its options, and another one hides them" {
+    let s = at_rest("")
+    assert answer(mut s, .Choose(.Mic)) == ""
+    assert s.open == .Mic
+    assert answer(mut s, .Choose(.Mute)) == ""
+    assert s.open == .Mute
+    assert answer(mut s, .Choose(.Mute)) == ""
+    assert s.open == .None
+}
+
+test "to choose an option tells the agent, and the options go away" {
+    let s = at_rest("")
+    let _ = answer(mut s, .Choose(.Mic))
+    assert answer(mut s, .Microphone(2)) == "mic 2\n"
+    assert s.open == .None
+}
+
+test "the shape changes at once, and the agent keeps it" {
+    let s = at_rest("")
+    assert answer(mut s, .Show(.World)) == "shape world\n"
+    assert s.shape == .World
+}
+
+test "to look at another thing gives up a shortcut that waits for its keys" {
+    let s = at_rest("talk")
+    assert answer(mut s, .Go(.Motion)) == "catch none\n"
+    assert answer(mut s, .Choose(.Look)) == "catch none\n"
+    assert answer(mut s, .Leave) == "catch none\n"
+}
+
+test "the words that travel come back as the same thing" {
+    for x in SHAPES { assert shape_from(shape_word(x)) == x }
+    for l in LOOKS { assert look_from(look_word(l)) == l }
+    for l in LANGUAGES { assert language_from(language_word(l)) == l }
+    assert shape_from("round") == .Sentence
+}
+
+test "a new shape also gives up a shortcut that waits for its keys" {
+    let s = at_rest("talk")
+    assert answer(mut s, .Show(.World)) == "catch none\nshape world\n"
+}
+
+test "without a list of microphones it is the one of the system" {
+    let s = at_rest("")
+    assert mic_name(s, 24) == "the system microphone"
+    s.facts.mics = ["System default", "Headset"]
+    s.facts.mic = 1
+    assert mic_name(s, 24) == "Headset"
+    s.facts.mic = 7
+    assert mic_name(s, 24) == "the system microphone"
+}

@@ -23,13 +23,15 @@ POINTER = re.search(r"(<defs>.*)</svg>", (HERE / "pointer.svg").read_text(), re.
 SHAPE = re.search(r'<path d="([^"]+)"', POINTER)[1]
 
 
-# --- letter of the piece
-def cut_sans():
-    """One weight of Mona Sans in a file of its own. Its licence reserves the name "Mona", so a changed copy needs another name."""
-    font = instantiateVariableFont(TTFont(HERE / "fonts/MonaSans.ttf"), dict(wght=550, wdth=100)); names = font["name"]
+# --- letters of the screens
+def cut(source, file, name, tracking=0, **axes):
+    """One weight in a file of its own: the screens cannot ask a font for a weight. The licence of Mona Sans reserves the name "Mona", so a changed copy needs another name."""
+    font = instantiateVariableFont(TTFont(HERE / f"fonts/{source}.ttf"), axes); names = font["name"]
+    closer = round(tracking * font["head"].unitsPerEm)
+    font["hmtx"].metrics = {glyph: (max(0, wide + closer) if wide else 0, left) for glyph, (wide, left) in font["hmtx"].metrics.items()}
     for i in (16, 17, 21, 22, 25): names.removeNames(nameID=i)
-    for i, text in {1: "Sayhop Sans", 2: "Regular", 3: "SayhopSans-550", 4: "Sayhop Sans", 6: "SayhopSans"}.items(): names.removeNames(nameID=i); names.setName(text, i, 3, 1, 0x409)
-    font.save(HERE / "fonts/SayhopSans.ttf")
+    for i, text in {1: name, 2: "Regular", 3: f"{file}-{axes['wght']}", 4: name, 6: file}.items(): names.removeNames(nameID=i); names.setName(text, i, 3, 1, 0x409)
+    font.save(HERE / f"fonts/{file}.ttf")
 
 
 # --- logo
@@ -109,6 +111,6 @@ def picture(html, name, w, h, scale=1):
 
 
 if __name__ == "__main__":
-    cut_sans()
+    cut("MonaSans", "SayhopSans", "Sayhop Sans", wght=550, wdth=100); cut("FunnelDisplay", "SayhopTitle", "Sayhop Title", TRACKING, wght=700)
     (HERE / "logo.svg").write_text(logo(NIGHT)); (HERE / "logo-on-dark.svg").write_text(logo(WHITE))
     picture(cover(1280, 640, 158, 32, 1.25), "cover.png", 1280, 640); picture(board(), "board.png", 1800, 2084)

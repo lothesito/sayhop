@@ -9,6 +9,11 @@ fn language_word(l: Language) -> str { match l { .System => "", .English => "en"
 /// Each one by its own name, for who cannot read the one on screen.
 fn language_name(s: State, l: Language) -> str { match l { .System => say(s, "System"), .English => "English", .Spanish => "Español" } }
 
+fn language_from(word: str) -> Language {
+    for l in LANGUAGES { if language_word(l) == word { return l } }
+    .System
+}
+
 fn say(s: State, words: str) -> str { if s.facts.language == "es" { spanish(words) } else { words.clone() } }
 
 fn spanish(words: str) -> str {
@@ -28,11 +33,27 @@ fn spanish(words: str) -> str {
         "Trail" => "Estela",
         "Swarm" => "Enjambre",
         "Open Sayhop" => "Abrir Sayhop",
-        "General" => "General",
-        "Quit Sayhop" => "Salir de Sayhop",
-        "Close" => "Cerrar",
-        "Microphone" => "Micrófono",
-        "Close the microphone if you ask for nothing in" => "Cerrar el micrófono si no pides nada en",
+        "Quit" => "Salir",
+        "Stop listening" => "Dejar de oír",
+        "The sentence" => "La frase",
+        "The index" => "El índice",
+        "The world" => "El mundo",
+        "Tap {talk} and I listen through {mic}. Ask for nothing in {mute} and I stop listening. Press {stop} twice and I stop everything. I move like {look} and I speak {speech}." => "Toca {talk} y te escucho por {mic}. Si no pides nada en {mute}, dejo de oír. Con {stop} dos veces, paro. Me muevo como {look} y hablo {speech}.",
+        "the system microphone" => "el micrófono del sistema",
+        "the language of the system" => "el idioma del sistema",
+        "1 minute" => "1 minuto",
+        "minutes" => "minutos",
+        "Voice" => "Voz",
+        "Keys" => "Teclas",
+        "Motion" => "Movimiento",
+        "I stop listening if you ask for nothing in" => "Dejo de oír si no pides nada en",
+        "Hold it for one order, or tap it to leave it open" => "Mantén para una orden, o toca para dejarlo abierto",
+        "Twice in a row" => "Dos veces seguidas",
+        "To say yes, tap the one to talk twice. Click a key to change it." => "Para decir que sí, toca dos veces la de hablar. Haz clic en una tecla para cambiarla.",
+        "Stop, twice" => "Parar, dos veces",
+        "Listens through" => "Oye por",
+        "Stops listening after" => "Deja de oír tras",
+        "Speaks" => "Habla",
         "Language" => "Idioma",
         "System" => "Sistema",
         "I am listening" => "Te escucho",

@@ -1,0 +1,14 @@
+/// The shapes of the window. All of them change the same choices: the person picks the one that they like to look at.
+namespace sayhop_ui
+
+@derive(Copy, Eq) pub enum Shape { Sentence, Index, World }
+
+const SHAPES: [Shape; 3] = [.Sentence, .Index, .World]
+
+/// The word that travels to and from the agent.
+fn shape_word(x: Shape) -> str { match x { .Sentence => "sentence", .Index => "index", .World => "world" } }
+fn shape_name(s: State, x: Shape) -> str { match x { .Sentence => say(s, "The sentence"), .Index => say(s, "The index"), .World => say(s, "The world") } }
+fn shape_from(word: str) -> Shape {
+    for x in SHAPES { if shape_word(x) == word { return x } }
+    .Sentence
+}

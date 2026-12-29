@@ -1,6 +1,9 @@
 /// The life of the window: a normal one, that the person moves and closes. Closing it does not turn Sayhop off.
 namespace sayhop_ui
 
+/// The animations rest this long after the mouse leaves them.
+const REST: u64 = 4000000000
+
 fn run_window() -> u8 needs { std.sys.Stdio, std.sys.Env, ui.WindowHost } {
     let sh = ui.Window.open(WINDOW_W, WINDOW_H, "Sayhop", .Dark, .Standard {})
     if !sh.is_open() { return 2 }
@@ -13,35 +16,50 @@ fn run_window() -> u8 needs { std.sys.Stdio, std.sys.Env, ui.WindowHost } {
     let input = std.bytes.Bytes.new()
     let last = std.perf.now_ns()
     let limit = last + 150000000
+    let looked = last
     loop {
         // still when nothing moves: a window that is only open must not cost anything
-        let moves = s.page is .Looks || s.page is .General && s.kind != "idle"
+        if !scene.hovered().is_none() { looked = last }
+        let watched = last - looked < REST
+        let examples = watched && (s.open is .Look || s.shape is .Index && s.page is .Motion)
+        let moves = examples || s.kind != "idle" || watched && s.shape is .World
         let wait: u64 = if scene.wants_frame() || moves || limit > 0 { 16 } else { 1000 }
         if !sh.poll_inputs_with(wait, mut ev, mut scene, mut s, ui.OutlineText {}, draw_window, { mut st, move m, move cmds => st.clicked = .Some(m); move cmds }) { break }
         if s.clicked is .Some(m) {
             s.clicked = .None
+            looked = last
             let line = answer(mut s, m)
             if line != "" { std.sys.Stdio.write_out(line) catch { _ => return 0 } }
             scene.invalidate()
         }
+        if looked_at(scene.hovered()) is .Some(c) { if c != s.aim { s.aim = c; scene.invalidate() } }
         if feed(mut s, mut input) is .Some(new) { if new { scene.invalidate() } } else { break }
         let now = std.perf.now_ns()
         if forget(mut s, now) { scene.invalidate() }
-        move_voices(mut s, now - last, s.page is .Looks)
+        move_voices(mut s, now - last, examples)
         last = now
         if moves { scene.invalidate() }
         if wake is .Some(k) { let _ = k.rearm() }
         // a tiled desktop opens the window narrower. The smallest size is asked after that, and the scene is told, because the library does not
         if limit > 0 && now > limit {
             limit = 0
-            let _ = sh.set_min_size(WINDOW_W, WINDOW_H)
+            let _ = sh.set_min_size(LEAST_W, LEAST_H)
             let w = scene.slab.v.vw
             let h = scene.slab.v.vh
-            scene.input_with(mut s, .Resize { width: if w < WINDOW_W { WINDOW_W } else { w }, height: if h < WINDOW_H { WINDOW_H } else { h } }, draw_window, { mut st, move m, move cmds => st.clicked = .Some(m); move cmds })
+            scene.input_with(mut s, .Resize { width: if w < LEAST_W { LEAST_W } else { w }, height: if h < LEAST_H { LEAST_H } else { h } }, draw_window, { mut st, move m, move cmds => st.clicked = .Some(m); move cmds })
             scene.invalidate()
         }
         let kind = scene.step_host_with(s, mut sh, draw_window)
         if !(kind is .Idle) || sh.has_pending_submit() { let _ = sh.present(mut scene, kind, scene.wants_frame()) }
     }
     0
+}
+/// The word of the sentence under the mouse. The pointer stays with the last one.
+fn looked_at(id: ui.Id) -> Option<Choice> {
+    if id.is_none() { return .None }
+    for c in CHOICES {
+        let at = ui.key("root").child("say").child(choice_word(c))
+        if id == at.child("hit") || id == at.child("lower").child("caps") { return .Some(c) }
+    }
+    .None
 }

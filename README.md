@@ -48,11 +48,20 @@ A small arrow stays at the top of the screen, in the middle. It never takes the 
 | Know something | «what do I have tomorrow?», «where is the undo button?», «how much is a dollar in pesos?». The answer shows in a card under the arrow |
 | Fix it | «no, the other one» |
 | Change something | Put the mouse on the arrow and click the sliders that appear under it. A panel unfolds with the shortcuts and the four animations |
-| Change the language | Open the window, Language. See Languages |
-| Open the window | «Open Sayhop» in that panel, or start Sayhop again from your programs. It also has the microphone. Closing the window does not turn Sayhop off |
+| Open the window | «Open Sayhop» in that panel, or start Sayhop again from your programs. It also has the microphone and the language. Closing it does not turn Sayhop off |
 | Answer a question | Say «yes», or tap the talk key twice. Any other key is a no |
 
-The talk key is **Ctrl + Space**, and **Esc** twice stops everything. To change one, click it in the panel and press the new key, or several together, such as Alt + Q. A letter by itself is refused, because it writes. Sayhop only listens to the keyboard: the program in front also receives the combination, so choose one that it does not use.
+<img src="brand/windows.png" alt="The three shapes of the window: a sentence, an index and a world" width="100%">
+
+The window has three shapes, and the three signs at its top right corner change it:
+
+- **a sentence** that says how Sayhop works: click a word to change it;
+- **an index** with four big words: voice, keys, motion and language;
+- **a world**: the animation that you chose, as big as the window. Click it to talk.
+
+All three have the same choices, and the window keeps the one that you leave. It is still unless Sayhop listens or works, or the mouse is on an animation.
+
+The talk key is **Ctrl + Space**, and **Esc** twice stops everything. To change one, click it in the panel or in the window and press the new key, or several together, such as Alt + Q. A letter by itself is refused, because it writes. Sayhop only listens to the keyboard: the program in front also receives the combination, so choose one that it does not use.
 
 What you choose stays in `~/.config/sayhop/choices.json`. A variable of the table below wins over it.
 
@@ -90,7 +99,7 @@ More commands: `sayhop check` says what is missing, `sayhop log` shows the last 
 
 ### Languages
 
-Sayhop speaks **English and Spanish**, and starts in the one of your system. To choose another, open its window and go to Language, or put `SAYHOP_LANGUAGE=es` in the environment. The change is immediate, and it changes everything that you read, and what the ear expects.
+Sayhop speaks **English and Spanish**, and starts in the one of your system. To choose another, open its window, or put `SAYHOP_LANGUAGE=es` in the environment. The change is immediate, and it changes everything that you read, and what the ear expects.
 
 - The ear also understands other languages of the system, such as Portuguese or French, but the screens stay in English. Nobody has measured how well.
 - The words to stop, to say yes, and to send or delete something work in both languages at any time.
@@ -225,7 +234,7 @@ The questions were written while testing Jev, so other models may gain from thei
 | `agent/hearing/` | The ear, in Node: the microphone, who transcribes it (one class for each kind of provider) and the rule that says when an order ended |
 | `agent/tests/` | Four folders, from the fastest to the slowest: `unit/`, `system/`, `models/` and `spoken/`. The last two ask the same in English and in Spanish. [Its README](agent/tests/README.md) says what each one needs |
 | `hands/` | Go program that moves the mouse and types. `internal/host` has one file per system |
-| `ui/` | The arrow, the panel and the window, in Blood. Each animation is one `look_*.blood` |
+| `ui/` | The arrow, the panel and the window, in Blood. Each animation is one `look_*.blood`, and each shape of the window one `window_*.blood` |
 | `brand/` | Logo, pointer, icon, fonts and the [rules to use them](brand/README.md) |
 
 The style is the one of `ruff`, `prettier` and `gofmt`, and CI checks it.
@@ -263,4 +272,4 @@ So a feature written in `sayhop/` or in `engine/` works on every system without 
 Sayhop is free under the [MIT licence](LICENSE).
 
 `hands/` contains code from [fazai](https://github.com/nathabonfim59/fazai), MIT: see `hands/LICENSE.fazai`.
-The fonts [Funnel Display](https://github.com/Dicotype/Funnel) and [Mona Sans](https://github.com/github/mona-sans) use the SIL Open Font License: see `brand/fonts/`. `SayhopSans.ttf` is one weight cut from Mona Sans. Its name differs because that licence reserves the name "Mona".
+The fonts [Funnel Display](https://github.com/Dicotype/Funnel) and [Mona Sans](https://github.com/github/mona-sans) use the SIL Open Font License: see `brand/fonts/`. `SayhopSans.ttf` is one weight cut from Mona Sans, and `SayhopTitle.ttf` one from Funnel Display. The first one has another name because that licence reserves the name "Mona".

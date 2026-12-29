@@ -1,0 +1,136 @@
+/// The sentence: what can be changed is said by Sayhop about itself. A click on a word changes it.
+namespace sayhop_ui
+
+const SENTENCE_TOP: f32 = 92.0
+/// The biggest that fits.
+const SENTENCE_SIZES: [f32; 9] = [58.0, 54.0, 50.0, 47.0, 44.0, 40.0, 36.0, 31.0, 26.0]
+/// From one line to the next, for each point of the letter.
+const SENTENCE_LINE: f32 = 1.36
+
+fn big(s: State, size: f32) -> ui.Font { ui.Font { size_pt: size, face: if s.own_title { OWN_TITLE } else { letter_face(s.own_letter) } } }
+
+fn sentence_words(s: State) -> str { say(s, "Tap {talk} and I listen through {mic}. Ask for nothing in {mute} and I stop listening. Press {stop} twice and I stop everything. I move like {look} and I speak {speech}.") }
+
+/// The words of a choice, inside a sentence.
+fn choice_words(s: State, c: Choice) -> str {
+    match c {
+        .Mic => mic_name(s, 22),
+        .Mute => mute_words(s, s.facts.mute),
+        .Look => look_name(s, s.look),
+        .Speech => if s.facts.chosen == "" { say(s, "the language of the system") } else if s.facts.chosen == "es" { "español" } else { "English" },
+        _ => "",
+    }
+}
+/// The one in use. The list comes from the agent, and it may be shorter than what was chosen.
+fn mic_name(s: State, most: u64) -> str { if s.facts.mic > 0 && s.facts.mic < s.facts.mics.len() { fitted(s.facts.mics[s.facts.mic], most, false) } else { say(s, "the system microphone") } }
+fn mute_words(s: State, sec: u64) -> str { if sec % 60 != 0 { "${sec} s" } else if sec == 60 { say(s, "1 minute") } else { "${sec / 60} ${say(s, "minutes")}" } }
+
+/// Where everything goes, for one size of the letter.
+struct Sheet { size: f32, wide: Vec<f32>, at: Vec<Spot> }
+
+/// The size that looks best of those that fit: big letters, and lines that reach the other side.
+fn set(s: State, mut v: ui.View<Msg>, all: [Piece]) -> Sheet {
+    let most = v.width() - EDGE * 2.0
+    let room = v.height() - SENTENCE_TOP - 104.0
+    let best = laid(s, mut v, all, SENTENCE_SIZES[SENTENCE_SIZES.len() - 1], most)
+    let mark: f32 = 0.0
+    for size in SENTENCE_SIZES {
+        let one = laid(s, mut v, all, size, most)
+        let lines = one.at[one.at.len() - 1].line + 1
+        if lines.to_f32() * size * SENTENCE_LINE <= room {
+            let looks = size * std.f32.sqrt(shortest(one.at, one.wide) / most)
+            if looks > mark { mark = looks; best = one }
+        }
+    }
+    best
+}
+fn laid(s: State, mut v: ui.View<Msg>, all: [Piece], size: f32, most: f32) -> Sheet {
+    let wide: Vec<f32> = []
+    for p in all { wide.push(match p.choice { .None => v.measure_text(p.words, big(s, size)), .Talk | .Stop => caps_width(s, mut v, p.choice, size * 0.56), _ => v.measure_text(choice_words(s, p.choice), big(s, size)) }) }
+    let at = flow(all, wide, size * 0.25, most)
+    Sheet { size, wide, at }
+}
+
+fn sentence(s: State, mut v: ui.View<Msg>) {
+    let w = v.width()
+    let h = v.height()
+    let low: f32 = 300.0
+    placed(mut v, "light", 0.0, h - low) { mut v => v.canvas("sky", ui.Size { w, h: low }) { mut c, _ => sky(mut c, s.voice, w, low, 0.10) } }
+    let all = pieces(sentence_words(s))
+    let page = set(s, mut v, all)
+    let busy = !(s.open is .None) || s.facts.catching != ""
+    let step = page.size * SENTENCE_LINE
+    let goal: (f32, f32) = (EDGE, SENTENCE_TOP)
+    v.stack("say", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        for i in 0..all.len() {
+            let x = EDGE + page.at[i].x
+            let y = SENTENCE_TOP + page.at[i].line.to_f32() * step
+            let c = all[i].choice
+            if c is .None {
+                v.col_at("word", i, ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: x, right: 0.0, top: y, bottom: 0.0, specified: true } }) { mut v => v.text("letters", all[i].words.clone(), v.style(ui.Style { color: .Some(hex(if busy { 0x45454e } else { HUSH }, 1.0)), font: big(s, page.size) })) }
+            } else {
+                placed(mut v, choice_word(c), x, y) { mut v => choice_here(s, mut v, c, page.size, page.wide[i], busy) }
+            }
+        }
+    }
+    for i in 0..all.len() { if all[i].choice == s.aim { goal = (EDGE + page.at[i].x + page.wide[i] - 7.0, SENTENCE_TOP + page.at[i].line.to_f32() * step + page.size * 1.13) } }
+    talk_row(s, mut v)
+    hopper(mut v, if goal.0 > w - 34.0 { w - 34.0 } else { goal.0 }, goal.1, 1.5)
+}
+
+/// One word that can be changed. The line under the microphone moves with the voice.
+fn choice_here(s: State, mut v: ui.View<Msg>, c: Choice, size: f32, wide: f32, busy: bool) {
+    if c is .Talk || c is .Stop {
+        v.col("lower", ui.Box { w: .Hug, h: .Hug, pad: ui.Insets { left: 0.0, right: 0.0, top: size * 0.09, bottom: 0.0, specified: true } }) { mut v => caps(s, mut v, c, size * 0.56) }
+        return
+    }
+    let looked = v.is_hovered(v.scope_id().child("hit"))
+    let ink = if busy && s.open != c { 0x6b6b75 } else { WHITE }
+    v.stack("hit", ui.Box { w: .Fixed(wide), h: .Fixed(size * 1.36) }) { mut v =>
+        v.text("words", choice_words(s, c), v.style(ui.Style { color: .Some(hex(ink, 1.0)), font: big(s, size) }))
+        v.canvas("line", ui.Size { w: wide, h: size * 1.36 }) { mut c_, _ =>
+            let y = size * 1.2
+            let pen = ui.canvas.StrokeStyle { ink: hex(if looked || c is .Mic && s.mic { WHITE } else { 0x5a5a66 }, 1.0), width: if looked { 3.0 } else { 2.0 }, caps: 3 }
+            if c is .Mic { wave_line(mut c_, s.voice, wide, y, size * 0.13, pen) } else { c_.line(ui.canvas.Pt.new(1.5, y), ui.canvas.Pt.new(wide - 1.5, y), pen) }
+        }
+    }
+    v.on_click(.Choose(c))
+}
+fn wave_line(mut c: ui.canvas.Ctx, o: Voice, w: f32, y: f32, tall: f32, pen: ui.canvas.StrokeStyle) {
+    let steps: u64 = 60
+    let last = ui.canvas.Pt.new(1.5, y)
+    for i in 1..steps + 1 {
+        let k = i.to_f32() / steps.to_f32()
+        let to = ui.canvas.Pt.new(1.5 + (w - 3.0) * k, y + tall * o.loud * std.f32.sin(k * motion.TAU / 2.0) * std.f32.sin(k * w * 0.075 - o.clock * 3.4))
+        c.line(last, to, pen)
+        last = to
+    }
+}
+
+/// A light of sunset over the bottom edge. It has no edge: it goes away little by little. `rest`: how much stays without a voice.
+fn sky(mut c: ui.canvas.Ctx, o: Voice, w: f32, h: f32, rest: f32) {
+    let cols: u64 = 21
+    let force = rest + (1.0 - rest) * o.loud
+    let last: (f32, f32, ui.Color) = (0.0, 0.0, hex(ROSE, 1.0))
+    for i in 0..cols + 1 {
+        let k = i.to_f32() / cols.to_f32()
+        let x = w * k
+        let up = h * (0.34 + 0.62 * force) * (0.66 + 0.24 * std.f32.sin(k * 5.0 + o.clock * 0.9) + 0.10 * std.f32.sin(k * 13.0 - o.clock * 1.4))
+        let ink = sunset(clamp(k + 0.12 * std.f32.sin(o.clock * 0.35 + k * 3.0)))
+        if i > 0 {
+            for band in 0..3 {
+                let a = band.to_f32() / 3.0
+                let b = (band + 1).to_f32() / 3.0
+                let la = (1.0 - a) * (1.0 - a) * (0.34 + 0.6 * force)
+                let lb = (1.0 - b) * (1.0 - b) * (0.34 + 0.6 * force)
+                let p = ui.canvas.Pt.new(last.0, h - last.1 * a)
+                let q = ui.canvas.Pt.new(x, h - up * a)
+                let r = ui.canvas.Pt.new(x, h - up * b)
+                let t = ui.canvas.Pt.new(last.0, h - last.1 * b)
+                c.tri(p, q, r, last.2.scale_alpha(la), ink.scale_alpha(la), ink.scale_alpha(lb), 56)
+                c.tri(p, r, t, last.2.scale_alpha(la), ink.scale_alpha(lb), last.2.scale_alpha(lb), 56)
+            }
+        }
+        last = (x, up, ink)
+    }
+}

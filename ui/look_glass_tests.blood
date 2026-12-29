@@ -1,0 +1,16 @@
+namespace sayhop_ui
+
+fn outline_at(i: u64) -> (f32, f32) {
+    let (x, y, dx, dy) = rim_at(i)
+    (x + dx * 1.75, y + dy * 1.75)
+}
+
+test "the outline of the glass turns to one side only, but for the notch" {
+    for i in 0..RIM {
+        let (ax, ay) = outline_at(i)
+        let (bx, by) = outline_at(i + 1)
+        let (cx, cy) = outline_at(i + 2)
+        let turn = (bx - ax) * (cy - by) - (by - ay) * (cx - bx)
+        if (i + 1) % RIM == 10 { assert turn < 0.0 } else { assert turn > -0.01 }
+    }
+}

@@ -14,7 +14,7 @@ const AMBER: u32 = 0xffd27a
 const LETTER_PT: f32 = 13.5
 /// Mona Sans, when its file is there. Without it, the sans of the system.
 const OWN_SANS: u8 = 16
-/// Funnel Display, for the name and the titles.
+/// Funnel Display Bold, for the name and the titles.
 const OWN_TITLE: u8 = 17
 
 fn letter_face(own: bool) -> u8 { if own { OWN_SANS } else { ui.FACE_MEDIUM } }
@@ -35,6 +35,6 @@ fn sunset(t: f32) -> ui.Color { if t < 0.5 { mix(APRICOT, ROSE, t * 2.0) } else 
 fn load_letters(mut s: State, mut sh: ui.Window) needs { ui.WindowHost, std.sys.Env } {
     if std.sys.Env.arg(0) is .Some(fonts) {
         s.own_letter = sh.font(OWN_SANS, "${fonts}/SayhopSans.ttf", 0u8)
-        s.own_title = sh.font(OWN_TITLE, "${fonts}/FunnelDisplay.ttf", 0u8)
+        s.own_title = sh.font(OWN_TITLE, "${fonts}/SayhopTitle.ttf", 0u8)
     }
 }

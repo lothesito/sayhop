@@ -1,0 +1,71 @@
+/// The options of a choice, beside the word that opened them. A click outside hides them.
+namespace sayhop_ui
+
+const OPTION_ROW: f32 = 44.0
+
+struct Option_ { name: str, mine: bool, does: Msg }
+
+fn options_of(s: State, c: Choice) -> Vec<Option_> {
+    let out: Vec<Option_> = []
+    match c {
+        .Mic => { for i in 0..s.facts.mics.len() { out.push(Option_ { name: fitted(s.facts.mics[i], 44, false), mine: s.facts.mic == i, does: .Microphone(i) }) } },
+        .Mute => { for sec in MUTES { out.push(Option_ { name: mute_words(s, sec), mine: s.facts.mute == sec, does: .Mute(sec) }) } },
+        .Look => { for l in LOOKS { out.push(Option_ { name: look_name(s, l), mine: s.look == l, does: .Pick(l) }) } },
+        .Speech => { for l in LANGUAGES { out.push(Option_ { name: language_name(s, l), mine: s.facts.chosen == language_word(l), does: .Speak(l) }) } },
+        _ => (),
+    }
+    out
+}
+
+fn options(s: State, mut v: ui.View<Msg>) {
+    v.rect("outside", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(hex(NIGHT, 0.0)) }) })
+    v.on_click(.Leave)
+    let all = options_of(s, s.open)
+    let examples = s.open is .Look
+    let font = big(s, 20.0)
+    let wide: f32 = 0.0
+    for o in all { let w = v.measure_text(o.name, font); if w > wide { wide = w } }
+    wide += 72.0 + if examples { 108.0 } else { 0.0 }
+    let row: f32 = if examples { 54.0 } else { OPTION_ROW }
+    let tall = row * all.len().to_f32() + 20.0
+    let room = v.height() - 40.0
+    if tall > room { tall = room }
+    let (x, under, over) = option_place(s, mut v)
+    let left = if x + wide > v.width() - 20.0 { v.width() - 20.0 - wide } else if x < 16.0 { 16.0 } else { x }
+    let top = if under + tall < v.height() - 14.0 { under } else if over - tall > 14.0 { over - tall } else { v.height() - 14.0 - tall }
+    placed(mut v, "options", left, top) { mut v =>
+        let come = v.spring("come", 1.0, motion.SETTLE)
+        let ground = v.style(ui.Style { bg: .Some(hex(0x222228, 1.0)), radius: 18.0, border_w: 1.0, border: .Some(hex(WHITE, 0.09)), opacity: come, shadow_blur: 34.0, shadow_dy: 14.0, shadow_alpha: 0.6, clip_children: true })
+        v.scroll("list", ui.Box { w: .Fixed(wide), h: .Fixed(tall), pad: ui.Insets { left: 10.0, right: 10.0, top: 10.0, bottom: 10.0, specified: true }, style: ground }) { mut v =>
+            for i in 0..all.len() {
+                let o = all[i]
+                let line = v.style(ui.Style { bg: .Some(hex(WHITE, 0.0)), hover_bg: .Some(hex(WHITE, 0.07)), radius: 11.0, pad: ui.Insets { left: if examples { 8.0 } else { 16.0 }, right: 14.0, top: 0.0, bottom: 0.0, specified: true } })
+                v.row_at("option", i, ui.Box { w: .Fill, h: .Fixed(row), align: .Center, gap: 14.0, style: line }) { mut v =>
+                    if examples {
+                        let night = v.style(ui.Style { bg: .Some(hex(0x0e0e11, 1.0)), corners: .Capsule, clip_children: true })
+                        v.stack("example", ui.Box { w: .Fixed(100.0), h: .Fixed(PILL_H), style: night }) { mut v => v.canvas("light", ui.Size { w: 100.0, h: PILL_H }) { mut c, _ => paint_look(mut c, LOOKS[i], s.sample, 100.0, PILL_H, (100.0 - mark_width(LOOKS[i])) / 2.0) } }
+                    }
+                    v.text("name", o.name.clone(), v.style(ui.Style { color: .Some(hex(if o.mine { WHITE } else { DIM }, 1.0)), hover_color: .Some(hex(WHITE, 1.0)), inherit_hover: true, font }))
+                    v.space()
+                    if o.mine { v.canvas("mine", ui.Size { w: 10.0, h: 10.0 }) { mut c, _ => dot(mut c, 5.0, 5.0, 8.0, hex(ROSE, 1.0)) } }
+                }
+                v.on_click(o.does)
+                v.describe_radio(o.mine)
+            }
+        }
+    }
+}
+
+/// Where the word is: its left, and the heights under it and over it.
+fn option_place(s: State, mut v: ui.View<Msg>) -> (f32, f32, f32) {
+    if s.shape is .World { return (v.width(), v.height(), world_row_y(s, mut v, s.open) - 6.0) }
+    let all = pieces(sentence_words(s))
+    let page = set(s, mut v, all)
+    for i in 0..all.len() {
+        if all[i].choice == s.open {
+            let y = SENTENCE_TOP + page.at[i].line.to_f32() * page.size * SENTENCE_LINE
+            return (EDGE + page.at[i].x - 16.0, y + page.size * 1.36 + 6.0, y - 8.0)
+        }
+    }
+    (EDGE, SENTENCE_TOP, SENTENCE_TOP)
+}

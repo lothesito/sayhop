@@ -166,6 +166,7 @@ python3 -m unittest discover -s tests/unit -t .                   # 20 s, no scr
 node --test --test-force-exit tests/unit/hearing/*.test.mjs       # the ear
 ruff check . && ruff format --check .                             # the style. For .mjs, prettier; for hands/, gofmt
 (cd ../hands && go vet ./... && go test ./...)
+(cd ../ui && blood check . && blood test flow_tests.blood state_tests.blood look_glass_tests.blood)   # the screens
 python3 -m tests.models --language en                             # the questions, with the real models. It costs cents
 ```
 
