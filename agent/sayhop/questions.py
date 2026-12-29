@@ -77,9 +77,7 @@ NOT_OPEN = "Ninguna: la frase nombra otro programa o un sitio web, o con estas v
 NONE = "Ninguno: nombra otro que no está en esta lista, o lo que pide es un sitio web."
 
 HERE = "Hacer algo dentro de la ventana actual: tocar, abrir, escribir, elegir, marcar o buscar algo que hay en ella."
-MESSAGE = (
-    "Decirle, escribirle o mandarle algo a una persona, sin abrir ni nombrar otro programa, y la ventana actual es de un chat o de correo."
-)
+MESSAGE = "Decirle, escribirle o mandarle algo a una persona, sin abrir ni nombrar otro programa, y la ventana actual es de un chat o de correo. No sirve si pide un correo y la ventana actual es de un chat."
 NOTHING = "Nada: la frase no es un pedido para la computadora, o pide NO hacer algo."
 BUILT_IN = dict(
     web="Abrir un sitio web, o buscar algo en internet y ver los resultados, aunque diga con qué navegador: «ve a youtube», «abre la página de El Comercio», «busca en Google cómo hacer pan». No sirve para buscar algo de la persona: una carpeta, un archivo, un correo, un chat, o algo que está en la ventana actual.",
