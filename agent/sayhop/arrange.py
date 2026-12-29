@@ -3,6 +3,7 @@
 import time
 
 from engine.privacy import is_private
+from language import say
 from platforms import here
 
 from . import questions as Q
@@ -21,7 +22,7 @@ class Arrange:
         self.desktop = here.desktop
         self.does = {
             "cerrar": self._close,
-            **{k: lambda w, f=f: f(w) and "Listo" for k, f in (self.desktop.window_actions() if self.desktop else {}).items()},
+            **{k: lambda w, f=f: f(w) and say("Done") for k, f in (self.desktop.window_actions() if self.desktop else {}).items()},
         }
         self.many = bool(self.desktop and self.desktop.spaces())  # workspaces that can be chosen by number
         if self.many:
@@ -62,27 +63,27 @@ class Arrange:
     def go(self, route, about, allow):
         """`about`: the answers to `questions`. `allow(question)` asks the person. Returns what to tell them."""
         if route == "ir_espacio":
-            return self.desktop.go_to_space(self._space(about)) and "Listo"
+            return self.desktop.go_to_space(self._space(about)) and say("Done")
         w = self._window(about, CLEAR_TO_CLOSE if route == "cerrar" else CLEAR)
         if route == "mandar":
-            return self.desktop.send_to_space(w, self._space(about)) and f"Mandé {w.name}"
-        if route == "cerrar" and is_private(w.app) and not allow(f"¿Cierro «{w.name}»?"):
-            return "No la cerré"  # a terminal may be in the middle of something
+            return self.desktop.send_to_space(w, self._space(about)) and say("Sent {}", w.name)
+        if route == "cerrar" and is_private(w.app) and not allow(say("Do I close «{}»?", w.name)):
+            return say("I did not close it")  # a terminal may be in the middle of something
         return self.does[route](w)
 
     def _window(self, about, enough):
         choice, sure = about["sobre"]
         if sure < enough:
-            raise Unclear("No entendí qué ventana")
+            raise Unclear(say("I did not understand which window"))
         w = self.desktop.focused() if choice == "esta" else self.desktop.find(int(choice[1:]))
         if not w:
-            raise Unclear("No hay ninguna ventana activa" if choice == "esta" else "Esa ventana ya no está")
+            raise Unclear(say("There is no window in front" if choice == "esta" else "That window is not there any more"))
         return w
 
     def _space(self, about):
         choice, sure = about.get("espacio", ("ninguno", 0))
         if choice == "ninguno" or sure < CLEAR:
-            raise Unclear("No entendí qué espacio")
+            raise Unclear(say("I did not understand which workspace"))
         now = next((s.number for s in self.desktop.spaces() if s.focused), 1)
         return max(1, {"siguiente": now + 1, "anterior": now - 1}.get(choice) or int(choice[1:]))
 
@@ -93,6 +94,6 @@ class Arrange:
         end = time.time() + CLOSES
         while self.desktop.find(w.id):
             if time.time() > end:
-                raise Unclear(f"{w.name} sigue abierta: mira si pregunta algo")
+                raise Unclear(say("{} is still open: look if it asks something", w.name))
             time.sleep(0.05)
-        return f"Cerré {w.name}"
+        return say("Closed {}", w.name)

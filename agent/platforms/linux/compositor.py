@@ -3,6 +3,8 @@
 import json
 import subprocess
 
+from language import say
+
 from ..base import Desktop
 from . import free_area, pictures
 
@@ -28,7 +30,7 @@ class Compositor(Desktop):
 
     def workspace_actions(self):
         """Actions on windows and workspaces, by the names of sayhop/questions.py."""
-        return dict(captura=lambda: pictures.save() and "Listo, quedó guardada")
+        return dict(captura=lambda: pictures.save() and say("Done, it is saved"))
 
 
 class Placed(Compositor):

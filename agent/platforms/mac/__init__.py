@@ -1,5 +1,7 @@
 """macOS 15 or later, on Apple Silicon."""
 
+import AppKit
+
 from ..base import Platform
 from . import ax, checks, system
 from .windows import MacDesktop
@@ -10,11 +12,11 @@ class MacPlatform(Platform):
     talk_key = 59, 49  # virtual key codes: Control + Space
     stop_key = (53,)
     shortcut_keys = {
-        54: "Comando derecho",
-        61: "Opción derecha",
-        62: "Control derecho",
+        54: "Right Command",
+        61: "Right Option",
+        62: "Right Control",
         63: "Fn",
-        57: "Bloq Mayús",
+        57: "Caps Lock",
         53: "Esc",
         **dict(
             zip(
@@ -24,12 +26,12 @@ class MacPlatform(Platform):
             )
         ),
     }
-    modifiers = {59: "Control", 58: "Opción", 55: "Comando", 56: "Mayús"}
+    modifiers = {59: "Control", 58: "Option", 55: "Command", 56: "Shift"}
     other_keys = {
-        49: "Espacio",
+        49: "Space",
         48: "Tab",
         36: "Enter",
-        51: "Borrar",
+        51: "Delete",
         126: "↑",
         125: "↓",
         123: "←",
@@ -84,6 +86,10 @@ class MacPlatform(Platform):
 
     def open_url(self, url, browser=None):
         browser.visit(url) if browser else system.open_url(url)
+
+    def language(self):
+        """The first one of the settings: an app that the person opens gets no variables."""
+        return (AppKit.NSLocale.preferredLanguages() or [super().language()])[0]
 
     def recorder(self, hands, microphone=""):
         return [hands, "-microfono", *(["-dispositivo", microphone] if microphone else [])]

@@ -1,5 +1,7 @@
 """sway, and i3-like compositors that answer to swaymsg."""
 
+from language import say
+
 from ..base import Output, Space, Window
 from .compositor import Placed, ask, short, tell
 
@@ -78,7 +80,7 @@ class Sway(Placed):
         return tell("swaymsg", f"[con_id={win.id}] move container to workspace number {number}")
 
     def workspace_actions(self):
-        do = lambda c: lambda: tell("swaymsg", c) and "Listo"
+        do = lambda c: lambda: tell("swaymsg", c) and say("Done")
         return {
             **super().workspace_actions(),
             **dict(

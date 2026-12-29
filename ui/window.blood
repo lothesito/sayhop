@@ -14,7 +14,7 @@ pub fn draw_window(s: State, mut v: ui.View<Msg>) {
         let ground = v.style(ui.Style { bg: .Some(hex(0x1f1f24, 1.0)), radius: 16.0, pad: ui.Insets { left: 26.0, right: 26.0, top: 24.0, bottom: 20.0, specified: true } })
         v.col("frame", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 0.0, right: 10.0, top: 10.0, bottom: 10.0, specified: true } }) { mut v =>
             v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 14.0, style: ground }) { mut v =>
-                v.text("title", page_name(s.page), v.style(title_letter(s, 22.0)))
+                v.text("title", page_name(s, s.page), v.style(title_letter(s, 22.0)))
                 match s.page {
                     .General => general(s, mut v),
                     .Shortcuts => keys_list(s, mut v),
@@ -25,7 +25,7 @@ pub fn draw_window(s: State, mut v: ui.View<Msg>) {
     }
 }
 
-fn page_name(p: Page) -> str { match p { .General => "General", .Shortcuts => "Atajos", .Looks => "Animación" } }
+fn page_name(s: State, p: Page) -> str { match p { .General => say(s, "General"), .Shortcuts => say(s, "Shortcuts"), .Looks => say(s, "Animation") } }
 
 fn side(s: State, mut v: ui.View<Msg>) {
     let top: f32 = 18.0 + if std.os.target_os() == MACOS { MAC_BUTTONS } else { 0.0 }
@@ -35,9 +35,9 @@ fn side(s: State, mut v: ui.View<Msg>) {
             v.text("sayhop", "Sayhop", v.style(title_letter(s, 18.0)))
         }
         let pages: [Page; 3] = [.General, .Shortcuts, .Looks]
-        for i in 0..3 { side_row(s, mut v, i, page_name(pages[i]), s.page == pages[i], .Go(pages[i])) }
+        for i in 0..3 { side_row(s, mut v, i, page_name(s, pages[i]), s.page == pages[i], .Go(pages[i])) }
         v.col("space", ui.Box { w: .Fill, h: .Fill }) { mut v => () }
-        side_row(s, mut v, 9, "Salir de Sayhop", false, .Quit)
+        side_row(s, mut v, 9, say(s, "Quit Sayhop"), false, .Quit)
     }
 }
 fn side_row(s: State, mut v: ui.View<Msg>, i: u64, words: str, on: bool, move m: Msg) {
@@ -52,24 +52,31 @@ fn general(s: State, mut v: ui.View<Msg>) {
     v.row("now", ui.Box { w: .Fill, h: .Fixed(56.0), align: .Center, style: night, gap: 6.0, pad: ui.Insets { left: 14.0, right: 12.0, top: 0.0, bottom: 0.0, specified: true } }) { mut v =>
         v.canvas("light", ui.Size { w: 128.0, h: PILL_H }) { mut c, _ => paint_look(mut c, s.look, s.voice, 128.0, PILL_H, (128.0 - mark_width(s.look)) / 2.0) }
         v.row("words", ui.Box { w: .Fill, h: .Hug, style: v.style(ui.Style { clip_children: true }) }) { mut v => v.text("said", now_words(s), v.style(letter(s, tint(s), 13.5))) }
-        word_button(s, mut v, "talk", if s.mic { "Cerrar" } else { "Hablar" }, !s.mic, .Hug, if s.mic { .Stop } else { .Talk })
+        word_button(s, mut v, "talk", if s.mic { say(s, "Close") } else { say(s, "Talk") }, !s.mic, .Hug, if s.mic { .Stop } else { .Talk })
     }
-    section(s, mut v, "mic-name", "Micrófono")
+    section(s, mut v, "mic-name", say(s, "Microphone"))
     v.scroll("mics", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
         for i in 0..s.facts.mics.len() { mic_row(s, mut v, i) }
     }
-    section(s, mut v, "mute-name", "Cerrar el micrófono si no pides nada en")
+    section(s, mut v, "mute-name", say(s, "Close the microphone if you ask for nothing in"))
     v.row("mutes", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
         for i in 0..3 {
             let sec = MUTES[i]
             v.row_at("mute", i, ui.Box { w: .Hug, h: .Hug }) { mut v => word_button(s, mut v, "minutes", "${sec / 60} min", s.facts.mute == sec, .Hug, .Mute(sec)) }
         }
     }
+    section(s, mut v, "language-name", say(s, "Language"))
+    v.row("languages", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+        for i in 0..3 {
+            let l = LANGUAGES[i]
+            v.row_at("language", i, ui.Box { w: .Hug, h: .Hug }) { mut v => word_button(s, mut v, "name", language_name(s, l), s.facts.chosen == language_word(l), .Hug, .Speak(l)) }
+        }
+    }
 }
 
 fn now_words(s: State) -> str {
     if !s.text.is_empty() { return s.text.clone() }
-    if s.kind == "listen" || s.kind == "hear" { "Te escucho" } else if s.kind == "work" || s.kind == "aside" { "Trabajando" } else { "Micrófono cerrado" }
+    if s.kind == "listen" || s.kind == "hear" { say(s, "I am listening") } else if s.kind == "work" || s.kind == "aside" { say(s, "Working") } else { say(s, "Microphone closed") }
 }
 
 fn mic_row(s: State, mut v: ui.View<Msg>, i: u64) {

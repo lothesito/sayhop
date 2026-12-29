@@ -1,0 +1,18 @@
+[
+  {"id": "short", "say": "Abre Google."},
+  {"id": "hesitating", "say": "Este, oye, ¿puedes ir a WhatsApp?"},
+  {"id": "a_name", "say": "Mándale un hola a Rosa Medina por Slack."},
+  {"id": "numbers", "say": "Abre la calculadora y suma ciento veintitrés más cuarenta y cinco.", "also": ["Abre la calculadora y suma 123 más 45."]},
+  {"id": "a_phone", "say": "Llama al novecientos once, dos, tres, cuatro.", "also": ["Llama al 911234.", "Llama al 911 234."]},
+  {"id": "two_steps", "say": "Busca vuelos a Lisboa y dile a Ana cuál es el más barato.", "also": ["Busca vuelos a Lisboa y dile a Anna cuál es el más barato."]},
+  {"id": "a_correction", "say": "Abre Spotify... no, mejor abre YouTube."},
+  {"id": "a_site", "say": "Entra a GitHub y revisa mis pull requests."},
+  {"id": "a_date", "say": "Cambia la reunión del martes quince al jueves diecisiete.", "also": ["Cambia la reunión del martes 15 al jueves 17."]},
+  {"id": "a_question", "say": "¿Qué tengo mañana por la tarde?"},
+  {"id": "quiet_word", "say": "Sí, envíalo."},
+  {"id": "stop", "say": "Para, para, no lo mandes."},
+  {"id": "programs", "say": "Pasa a Thunderbird y luego abre LibreOffice Calc."},
+  {"id": "dictation", "say": "Escribe que la entrega se movió para el viernes a las cuatro y media.", "also": ["Escribe que la entrega se movió para el viernes a las 4:30."]},
+  {"id": "settings", "say": "Prende el modo oscuro y baja el brillo."},
+  {"id": "long", "say": "Oye, necesito que busques el correo de la universidad, lo abras y me digas cuándo empieza el curso."}
+]

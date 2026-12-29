@@ -9,7 +9,7 @@ const FULL_H: f32 = 62.0
 const PILL_H: f32 = 40.0
 const STOP_ROOM: f32 = 40.0
 
-fn label(s: State) -> str { if s.text.is_empty() && s.kind == "listen" { "Te escucho" } else { s.text.clone() } }
+fn label(s: State) -> str { if s.text.is_empty() && s.kind == "listen" { say(s, "I am listening") } else { s.text.clone() } }
 /// «aside»: it works, but the agent reads the window from its picture, and the words would cover part of it.
 fn is_small(s: State) -> bool { !s.unfolded && (s.kind == "idle" || s.kind == "aside" || s.kind == "") }
 /// Nothing to say, and a window that wants the whole screen: like the bars of the desktop, it goes away.

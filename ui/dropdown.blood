@@ -13,11 +13,11 @@ fn dropdown(s: State, mut v: ui.View<Msg>) {
                 v.row("title", ui.Box { w: .Fill, h: .Hug }) { mut v => v.text("name", "Sayhop", v.style(title_letter(s, 17.0))) }
                 cross(mut v, .Fold)
             }
-            section(s, mut v, "keys-name", "Atajos")
+            section(s, mut v, "keys-name", say(s, "Shortcuts"))
             keys_list(s, mut v)
-            section(s, mut v, "looks-name", "Animación")
+            section(s, mut v, "looks-name", say(s, "Animation"))
             looks_grid(s, mut v)
-            word_button(s, mut v, "open", "Abrir Sayhop", false, .Fill, .Open)
+            word_button(s, mut v, "open", say(s, "Open Sayhop"), false, .Fill, .Open)
         }
     }
 }

@@ -21,7 +21,7 @@ export function peakOf(frame) {
 export function record(command, { onFrame, onEnd = () => {}, onError }) {
   const recorder = spawn(command[0], command.slice(1), { stdio: ['ignore', 'pipe', 'ignore'] });
   let rest = Buffer.alloc(0);
-  recorder.on('error', () => onError('no pude abrir el micrófono'));
+  recorder.on('error', () => onError('the microphone could not be opened'));
   recorder.on('close', onEnd);
   recorder.stdout.on('data', (data) => {
     rest = Buffer.concat([rest, data]);

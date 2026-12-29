@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Container, Iterable, Iterator
@@ -298,6 +299,10 @@ class Platform(ABC):
     def microphones(self) -> list[tuple[str, str]]:
         """(identifier for `recorder`, name). Empty when only the settings of the system can choose."""
         return []
+
+    def language(self) -> str:
+        """The one in which the person reads, as the system writes it: «es_MX.UTF-8», «en-US»."""
+        return next((told for name in ("LC_ALL", "LC_MESSAGES", "LANG") if (told := os.environ.get(name))), "")
 
     def missing_permissions(self, hands: str, ask: bool = False) -> list[str]:
         """Names of what the person still has to allow in the settings of the system. With `ask`, the system shows its own questions."""

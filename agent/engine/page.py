@@ -6,6 +6,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, NamedTuple
 
+from language import say
 from PIL import ImageDraw
 from platforms import here
 
@@ -110,7 +111,7 @@ class Page:
 
         Says whether it went to another window."""
         if self.tree is None:
-            raise Unreadable("No puedo leer esta ventana")
+            raise Unreadable(say("I cannot read this window"))
         w, old = self.desktop.focused(), self.tree.win
         if w and w.id == old.id:
             if self.screen.stale(w):
@@ -121,7 +122,11 @@ class Page:
         if not w or not (w.pid == old.pid or alive and w.id not in self._known):
             if not alive and any(x.id == self.tree.parent for x in windows):
                 self.desktop.focus(self.tree.parent)  # back to where the person was, not to whatever window is next
-            raise Closed("Cambió la ventana activa y me detuve") if alive else Closed("Listo, la ventana se cerró", fine=True)
+            raise (
+                Closed(say("Another window came to the front, and I stopped"))
+                if alive
+                else Closed(say("Done, the window closed"), fine=True)
+            )
         publishes = self.tree.published()
         w = self._enter()
         self._known |= {x.id for x in windows}
@@ -168,7 +173,7 @@ class Page:
                 break
             except Moved:
                 if last:
-                    raise Closed("La ventana activa cambió varias veces y me detuve") from None
+                    raise Closed(say("The window in front changed several times, and I stopped")) from None
         if shot:
             self._look(self.picture() if shot.exception() else shot.result())
         return self.text

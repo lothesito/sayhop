@@ -1,0 +1,23 @@
+[
+  {"id": "tab_open", "say": "abre WhatsApp", "browser": null, "tab": "whatsapp"},
+  {"id": "tab_open_hesitating", "say": "Este, oye, ¿puedes ir a WhatsApp?", "browser": null, "tab": "whatsapp"},
+  {"id": "tab_mail", "say": "abre mi Gmail", "browser": null, "tab": "gmail"},
+  {"id": "tab_another_one", "say": "abre otra pestaña de WhatsApp", "browser": null, "tab": null},
+  {"id": "tab_youtube", "say": "abre YouTube", "browser": null, "tab": "youtube"},
+  {"id": "tab_is_not_a_search", "say": "busca videos de perros en YouTube", "browser": null, "tab": null},
+  {"id": "tab_video", "say": "vuelve al video del ceviche en YouTube", "browser": null, "tab": "recipe"},
+  {"id": "tab_is_another_search", "say": "busca en Google el clima de Lima", "browser": null, "tab": null},
+  {"id": "tab_newspaper", "say": "abre El Comercio", "browser": null, "tab": "news"},
+  {"id": "browser_named", "say": "abre YouTube en Chromium", "browser": "chromium", "tab": null},
+  {"id": "browser_named_first", "say": "oye, métete a Chromium, quiero que abra Netflix", "browser": "chromium", "tab": null},
+  {"id": "browser_brave", "say": "en Brave ábreme Netflix", "browser": "brave", "tab": null},
+  {"id": "browser_as_it_sounds", "say": "abre WhatsApp en cromium porfa", "browser": "chromium", "tab": null},
+  {"id": "follows_open_it_there", "say": "Ah, sí, o sea, anda Chromium y ábrelo desde ahí, porfa.", "before": ["abre signos", "Abrí signoz.io"], "follows": true},
+  {"id": "follows_the_other_one", "say": "no, en el otro navegador", "before": ["abre signos", "Abrí signoz.io"], "follows": true},
+  {"id": "follows_not_there", "say": "no, no, ahí no, era en Chromium", "before": ["abre signos", "Abrí signoz.io"], "follows": true},
+  {"id": "follows_close_that", "say": "cierra eso", "before": ["abre signos", "Abrí signoz.io"], "follows": true},
+  {"id": "new_program", "say": "abre Spotify", "before": ["abre signos", "Abrí signoz.io"], "follows": false},
+  {"id": "new_search", "say": "busca en Google cómo hacer pan", "before": ["abre signos", "Abrí signoz.io"], "follows": false},
+  {"id": "new_volume", "say": "sube el volumen", "before": ["abre signos", "Abrí signoz.io"], "follows": false},
+  {"id": "new_editor", "say": "abre el editor de texto y escribe hola", "before": ["abre signos", "Abrí signoz.io"], "follows": false}
+]

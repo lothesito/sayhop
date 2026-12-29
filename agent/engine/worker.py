@@ -6,6 +6,8 @@ import re
 from collections import Counter
 from typing import NamedTuple
 
+from language import say
+
 from . import choose, plan, sight
 from .changes import NOTHING, without_piece
 from .choose import REASONS, Chooser
@@ -16,7 +18,7 @@ from .plan import Planner
 from .risk import Risk
 from .touch import UNREACHABLE, Touch
 from .tree import ROW
-from .words import BIN, COUNTER, DANGER, SEARCH, STARTS, bare, forbidden, mentions, number_in_words, plain, says_a_number
+from .words import BIN, COUNTER, DANGER, SEARCH, STARTS, TAKES_DIGITS, bare, forbidden, mentions, number_in_words, plain, says_a_number
 
 # How sure Jev has to be. Below each one, the planner decides.
 FIRST = 0.7  # of the first element
@@ -29,33 +31,14 @@ MAYBE_FINISHED = 0.4  # above this it is not clear, if it also picks an element
 
 STEPS = 20  # of Jev
 ROUNDS = 14  # of the planner
-NOT_FOUND = MISSING + "no lo veo en esta pantalla"
 ENDS = {
-    choose.NOT_FOR_ME: IGNORED,
-    choose.DO_NOT: IGNORED,
-    choose.CUT: CUT,
-    choose.MISSING: NOT_FOUND,
-    choose.AMBIGUOUS: ASK + "hay más de una opción, ¿cuál?",
+    choose.NOT_FOR_ME: lambda: IGNORED,
+    choose.DO_NOT: lambda: IGNORED,
+    choose.CUT: lambda: CUT,
+    choose.MISSING: lambda: MISSING + say("it is not on this screen"),
+    choose.AMBIGUOUS: lambda: ASK + say("there is more than one option: which one?"),
 }
 SAID = {plan.IGNORE: IGNORED, plan.WAIT: CUT}
-NUMBERS_ONLY = (
-    "fecha",
-    "dia",
-    "ano",
-    "hora",
-    "telef",
-    "celular",
-    "numero",
-    "monto",
-    "importe",
-    "precio",
-    "cantidad",
-    "total",
-    "dni",
-    "codigo",
-    "dd",
-    "mm",
-)
 
 
 class Doubt(Exception):
@@ -161,7 +144,7 @@ class Worker:
             page.tree.maybe_menu = change != NOTHING
         if fail == UNREACHABLE:
             return None
-        return fail or (DONE if change != NOTHING else f"{ASK}hice clic ahí y no veo ningún cambio")
+        return fail or (DONE if change != NOTHING else ASK + say("I clicked there and nothing changed"))
 
     def _look(self, phrase):
         page, before = self.page, self.glance
@@ -234,7 +217,7 @@ class Worker:
             done.append(f"{told} → {change}"[:260])
             order.notes.append(done[-1])
             if risky:
-                return self._after_risk(told, change)
+                return self._after_risk(e, change)
             if right and change == NOTHING:
                 raise Doubt("no menu in sight")
             if not e.editable and change == NOTHING and not closed and (over := page.closers(e)):  # maybe a window covers it
@@ -275,7 +258,7 @@ class Worker:
             raise Doubt("it is not clear that it is finished")
         if done or sure < REFUSE:
             raise Doubt(what)
-        return ENDS[what]
+        return ENDS[what]()
 
     def _element(self, choice, done):
         e = self.page.els.get(choice.element)
@@ -287,17 +270,17 @@ class Worker:
 
     @staticmethod
     def _text(e, dictated):
-        text, name = dictated.text_for(e), plain(e.name)
+        text = dictated.text_for(e)
         if not text:
             raise Doubt("no clear text")
-        if number_in_words(text) and (any(word in name for word in NUMBERS_ONLY) or any(c.isdigit() for c in name)):
+        if number_in_words(text) and TAKES_DIGITS.search(plain(e.name)):
             raise Doubt("a number in words")
         return text
 
     @staticmethod
-    def _after_risk(told, change):
+    def _after_risk(e, change):
         """What sends, pays or deletes is the end: nothing is touched after it."""
-        return DONE if change != NOTHING else f"{ASK}hice {told} y no veo ningún cambio"
+        return DONE if change != NOTHING else ASK + say("I pressed «{}» and nothing changed", e.name or e.owner)
 
     # --- the planner
     def _plan(self, order):
@@ -308,7 +291,7 @@ class Worker:
             state = self.page.text, order.told[-1] if order.told else ""
             seen[state] += 1
             if seen[state] > 2:
-                return ASK + "me quedé sin saber cómo seguir"
+                return ASK + say("I do not know how to go on")
             left = self._round(order)
             if left.end or left.last == plan.READY:
                 return left.end or DONE
@@ -317,11 +300,11 @@ class Worker:
             if left.last == plan.LOOK:
                 self.page.settle()
             elif silent:
-                return ASK + "no supe qué hacer"
+                return ASK + say("I did not know what to do")
             else:
                 silent = True  # the model said nothing: it is asked again
                 seen[state] -= 1
-        return ASK + "son demasiados pasos, ¿seguimos?"
+        return ASK + say("it takes too many steps. Do I go on?")
 
     def _round(self, order):
         """Does one plan, line by line while it is written."""
@@ -419,7 +402,7 @@ class Worker:
         change = page.change(before, self.touch.last)
         order.notes.append(f"{told} → {change}")
         if risky or sends:
-            return self._after_risk(told, change), True
+            return self._after_risk(e, change), True
         if onto and page.opened_menu(before):
             return "", False  # it asks what to do with it, and the plan was made before seeing that
         return "", writes or not few and change != NOTHING

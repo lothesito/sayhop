@@ -61,7 +61,7 @@ func (h *linux) Type(ctx context.Context, text string) (bool, error) {
 		return false, err
 	}
 	if !whole && strings.Trim(text, plain) != "" {
-		return false, errors.New("el campo no acepta texto con símbolos")
+		return false, errors.New("the field takes no text with symbols")
 	}
 	return whole, h.in.Type(ctx, text)
 }

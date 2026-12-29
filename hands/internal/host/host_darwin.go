@@ -108,7 +108,7 @@ func wait(ctx context.Context, d time.Duration) error {
 
 func (m *mac) point(ctx context.Context, p desktop.Point) error {
 	if !p.Finite() {
-		return errors.New("punto inválido")
+		return errors.New("that point does not exist")
 	}
 	// Menus and lists react to the pointer before the click. The first move only tells a program that the
 	// pointer came in; it takes a second one, as from a real hand, to tell it where it is.
@@ -129,7 +129,7 @@ func (m *mac) Pointer(context.Context) (desktop.Point, bool) {
 func (m *mac) Move(_ context.Context, way iter.Seq[desktop.Point]) error {
 	for p := range way {
 		if !p.Finite() {
-			return errors.New("punto inválido")
+			return errors.New("that point does not exist")
 		}
 		C.sh_move(C.double(p.X), C.double(p.Y))
 	}
@@ -197,12 +197,12 @@ func (m *mac) Keys(ctx context.Context, names []string) error {
 			flags |= f
 		} else if k, found = fixed[n]; !found {
 			if k, found = m.letters[n]; !found {
-				return fmt.Errorf("tecla desconocida %q", n)
+				return fmt.Errorf("unknown key %q", n)
 			}
 		}
 	}
 	if !found {
-		return errors.New("falta la tecla")
+		return errors.New("it does not say which key")
 	}
 	return m.press(ctx, k.code, flags|k.flags)
 }
@@ -219,7 +219,7 @@ func (m *mac) GoToEnd(ctx context.Context) error   { return m.Keys(ctx, []string
 
 func (m *mac) Type(ctx context.Context, text string) (bool, error) {
 	if bool(C.sh_secure_input()) {
-		return false, errors.New("hay un campo de contraseña activo")
+		return false, errors.New("there is a password field in front")
 	}
 	for _, units := range pieces(text) {
 		C.sh_text((*C.uint16_t)(unsafe.Pointer(&units[0])), C.int(len(units)))
@@ -265,7 +265,7 @@ func Watch(key func(code int, down bool)) error {
 	}()
 	select {
 	case <-refused:
-		return errors.New("macOS no deja ver el teclado: permite Sayhop en Ajustes › Privacidad y seguridad › Accesibilidad")
+		return errors.New("macOS does not let Sayhop see the keyboard: allow it in System Settings › Privacy & Security › Accessibility")
 	case <-time.After(300 * time.Millisecond):
 		return nil
 	}

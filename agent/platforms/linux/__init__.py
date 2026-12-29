@@ -27,28 +27,28 @@ class LinuxPlatform(Platform):
     talk_key = 29, 57  # evdev codes: Ctrl + Space
     stop_key = (1,)
     shortcut_keys = {
-        97: "Ctrl derecho",
-        100: "Alt derecho",
-        126: "Super derecho",
-        127: "Menú",
-        58: "Bloq Mayús",
-        70: "Bloq Despl",
-        119: "Pausa",
+        97: "Right Ctrl",
+        100: "Right Alt",
+        126: "Right Super",
+        127: "Menu",
+        58: "Caps Lock",
+        70: "Scroll Lock",
+        119: "Pause",
         110: "Insert",
         1: "Esc",
-        275: "Mouse atrás",
-        276: "Mouse adelante",
+        275: "Mouse back",
+        276: "Mouse forward",
         **{58 + n: f"F{n}" for n in range(1, 11)},
         87: "F11",
         88: "F12",
         **{170 + n: f"F{n}" for n in range(13, 25)},
     }
-    modifiers = {29: "Ctrl", 56: "Alt", 125: "Super", 42: "Mayús"}
+    modifiers = {29: "Ctrl", 56: "Alt", 125: "Super", 42: "Shift"}
     other_keys = {
-        57: "Espacio",
+        57: "Space",
         15: "Tab",
         28: "Enter",
-        14: "Retroceso",
+        14: "Backspace",
         103: "↑",
         108: "↓",
         105: "←",

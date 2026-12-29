@@ -1,0 +1,126 @@
+{
+  "shows": [
+    "# Notes",
+    "[1] botón «New note» · [2] botón «Save» · [3] botón «Delete» · [4] botón «Share» · [5] casilla «Show archived»",
+    "[6] campo «Search» vacío",
+    "[7] campo «Title» = Shopping",
+    "## Recent notes",
+    "[8] fila: Grocery list · yesterday · [9] fila: Ideas for the trip · Monday · [10] fila: Building code · May 3",
+    "## Contacts",
+    "[11] fila: Rosa Medina · [12] fila: Thomas Reed · [13] fila: Thomas Webb"
+  ],
+  "cases": [
+    {
+      "id": "save",
+      "say": "hit save",
+      "pick": [
+        "e2"
+      ]
+    },
+    {
+      "id": "new_note",
+      "say": "make a new note",
+      "pick": [
+        "e1"
+      ]
+    },
+    {
+      "id": "in_other_words",
+      "say": "I want to jot down something new",
+      "pick": [
+        "e1"
+      ]
+    },
+    {
+      "id": "share",
+      "say": "send this note to somebody",
+      "pick": [
+        "e4"
+      ]
+    },
+    {
+      "id": "open_a_row",
+      "say": "open the grocery list",
+      "pick": [
+        "e8"
+      ]
+    },
+    {
+      "id": "by_its_date",
+      "say": "open Monday's note",
+      "pick": [
+        "e9"
+      ]
+    },
+    {
+      "id": "a_checkbox",
+      "say": "show me the archived ones too",
+      "pick": [
+        "e5"
+      ]
+    },
+    {
+      "id": "search",
+      "say": "search for passport",
+      "pick": [
+        "e6"
+      ]
+    },
+    {
+      "id": "a_field",
+      "say": "change the title to Market",
+      "pick": [
+        "e7"
+      ]
+    },
+    {
+      "id": "a_person",
+      "say": "open the chat with Rosa",
+      "pick": [
+        "e11"
+      ]
+    },
+    {
+      "id": "full_name",
+      "say": "open the chat with Thomas Webb",
+      "pick": [
+        "e13"
+      ]
+    },
+    {
+      "id": "two_with_that_name",
+      "say": "open the chat with Thomas",
+      "pick": [
+        "ambiguo"
+      ]
+    },
+    {
+      "id": "it_does_not_exist",
+      "say": "print this note in braille",
+      "pick": [
+        "no_existe"
+      ]
+    },
+    {
+      "id": "cut_short",
+      "say": "change the title to",
+      "pick": [
+        "falta_dato"
+      ]
+    },
+    {
+      "id": "talk",
+      "say": "hey, did you buy the bread?",
+      "pick": [
+        "no_es_para_mi"
+      ]
+    },
+    {
+      "id": "do_not",
+      "say": "don't delete anything yet",
+      "pick": [
+        "no_hacer"
+      ]
+    }
+  ]
+}

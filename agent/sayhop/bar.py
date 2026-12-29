@@ -2,11 +2,12 @@
 
 import time
 
+from language import say
+
 from .settings import TEST
 from .ui import Ui
 
 LISTENING = ("listen", "hear")
-OFFLINE = "stop", "Sin internet: no te oigo. Sigo intentando"
 SMALL = 60  # wide: bigger than the pointer alone, smaller than any words
 
 
@@ -37,7 +38,7 @@ class Bar(Ui):
                 f"[{state}] " + (f"({len(text)} letters)" if state == "answer" and not TEST else text), flush=True
             )  # an answer may be private: the log does not keep it
         if state == "listen" and self.offline:
-            self.last = (*OFFLINE, 0)
+            self.last = "stop", say("No internet: I cannot hear you. I keep trying"), 0
         else:
             self.last = (state, text, sec if state in ("ok", "stop", "answer") else 0)
         self.again()

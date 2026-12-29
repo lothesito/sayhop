@@ -15,6 +15,7 @@ from engine.patience import unless
 from engine.screen import Closed, Screen, Unreadable
 from engine.words import is_stop
 from engine.worker import Worker
+from language import say
 from platforms import here
 
 from .ahead import Ahead
@@ -22,16 +23,13 @@ from .arrange import Unclear
 from .ear import Ear, Heard
 from .judge import Judge
 from .meanwhile import Meanwhile
-from .report import NOT_AN_ORDER, report
+from .report import not_an_order, report, stopped
 from .routes import Routes, opens_something
 from .settings import ASK_FOR, PATIENCE, SURE
 from .steps import Steps
 
 WARM = 3  # seconds before opening new connections
 TO_SCROLL = 0.5  # how sure it has to be: scrolling loses nothing
-STOPPED = "stop", "Me detuve"
-LEFT = "stop", "Lo dejé a medias: la persona pidió otra cosa"
-YES = " Di que sí tocando dos veces la tecla de hablar"
 
 
 class Session:
@@ -122,12 +120,12 @@ class Session:
 
     def _allow_button(self, name):
         """Before a button that sends, pays or deletes something that the person did not ask for."""
-        yes = self._allow(f"¿Toco «{name[:40]}»? Di «sí»")
+        yes = self._allow(say("Do I press «{}»? Say «yes»", name[:40]))
         self.bar("work", self.worker.last.phrase)
         return yes
 
     def _allow_window(self, question):
-        return self._allow(question + YES)
+        return self._allow(say("{} To say yes, tap the talk key twice", question))
 
     def _allow(self, question):
         """Without an answer it is a no."""
@@ -154,7 +152,7 @@ class Session:
             self.why = str(x)
         except Exception as x:
             print("read:", type(x).__name__, str(x)[:200], flush=True)
-            self.why = "No pude leer esta ventana"
+            self.why = say("I could not read this window")
         self.reading = round((time.time() - began) * 1000)
 
     def read_now(self):
@@ -239,12 +237,16 @@ class Session:
             self.ahead.go()
         heard = self._listen(phrase or self.ear.held())
         if not heard.text:
-            return self.bar("stop", "No te oí. Intenta otra vez") if (by_key or self.unheard) and not self.bar.offline else self.bar.rest()
+            return (
+                self.bar("stop", say("I did not hear you. Try again"))
+                if (by_key or self.unheard) and not self.bar.offline
+                else self.bar.rest()
+            )
         self.busy = True
         self.meanwhile.begin(heard.text, phrase)
         self.bar("work", heard.text)
         if is_stop(heard.text):
-            return self.bar(*STOPPED)
+            return self.bar(*stopped())
         self.ahead.go(heard.text)
         way = self.routes.answer(heard.text)
         self._clock(heard)
@@ -252,10 +254,10 @@ class Session:
         def touched():
             return self.hands.halted.is_set() or by_key and self.hands.when * 1000 > heard.ended  # a key pressed after the order
 
-        told = STOPPED if touched() else self.steps.run(heard, touched) if self.steps.wants(way) else self.do(way, heard.text, heard)
+        told = stopped() if touched() else self.steps.run(heard, touched) if self.steps.wants(way) else self.do(way, heard.text, heard)
         if self.left:  # the piece already shows the new one
-            return self.steps.finished(heard.text, LEFT)
-        if not told or told == NOT_AN_ORDER and not by_key:  # with the microphone open, most talk is not for the computer
+            return self.steps.finished(heard.text, ("stop", say("I left it unfinished: you asked for something else")))
+        if not told or told == not_an_order() and not by_key:  # with the microphone open, most talk is not for the computer
             return self.bar.rest()
         self.ear.heard = time.time()
         self.steps.finished(heard.text, told)
@@ -268,7 +270,7 @@ class Session:
             return told
         self.advised.add(page.tree.win.app)
         state, text, *_ = told
-        return state, f"{text}. Cierra {self.routes.called(page.tree.win)} y ábrelo otra vez: así veo sus botones", 10
+        return state, say("{}. Close {} and open it again: then I can see its buttons", text, self.routes.called(page.tree.win)), 10
 
     def _listen(self, phrase):
         """Shows the words as they are said, until the order ends. Everything else is worked out meanwhile."""
@@ -321,10 +323,10 @@ class Session:
             if done:
                 return self._go_on(way, phrase, heard, before, done)
             if not opens and (way.to in self.routes.actions or self.routes.arrange.handles(way.to)):
-                return "stop", "No pude hacerlo", 5
+                return "stop", say("I could not do it"), 5
         self.ahead.ready()
         if self.hands.halted.is_set():
-            return STOPPED
+            return stopped()
         self.ahead.stop()
         if self.why:
             return "stop", self.why, 6
@@ -332,9 +334,9 @@ class Session:
 
     def _go_on(self, way, phrase, heard, before, done):
         """The program is open, and there is something to do in it."""
-        self.bar("work", done + ". Sigo…")
+        self.bar("work", f"{done}. {say('I am going on…')}")
         if not self.wait_window(before, way):
-            return STOPPED if self.hands.person.is_set() else ("stop", done + ", pero no vi su ventana")
+            return stopped() if self.hands.person.is_set() else ("stop", say("{}, but I did not see its window", done))
         self.spoken = self.spoken or phrase  # the note below is not theirs: with it, sending looked like something nobody asked for
         phrase = f"{phrase} ({done[0].lower() + done[1:]}: eso ya está hecho, falta lo demás)"
         self.routes.think(phrase)
@@ -343,7 +345,7 @@ class Session:
         if not opens_something(way.to) and self._leaves(way):  # «open it and make it full screen», «open it and play something»
             return self.do(way, phrase, heard)
         if self.hands.halted.is_set():
-            return STOPPED
+            return stopped()
         return ("stop", self.why, 6) if self.why else self._act(phrase, heard)
 
     def _leaves(self, way):
@@ -400,4 +402,4 @@ class Session:
             self.page.close()
         if self.ear.open and time.time() - self.ear.heard > self.choices.mute:
             self.microphone(False)
-            self.bar("stop", "Cerré el micrófono: hace rato que no me pides nada", 5)
+            self.bar("stop", say("I closed the microphone: you have not asked for anything in a while"), 5)

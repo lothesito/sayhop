@@ -1,5 +1,6 @@
 """The window that has the focus: its size, its place on the desktop and its picture. Nothing moves or resizes it."""
 
+from language import say
 from platforms import here
 
 from .privacy import is_private
@@ -42,7 +43,7 @@ class Screen:
         """Works on the focused window from now on."""
         w = self.desktop.focused()
         if not w:
-            raise Unreadable("No hay ninguna ventana activa")
+            raise Unreadable(say("There is no window in front"))
         self._refuse_private(w)
         self.win = w = self.desktop.settled(w)
         self._refuse_private(w)
@@ -56,7 +57,7 @@ class Screen:
     @staticmethod
     def _refuse_private(w):
         if is_private(w.app):
-            raise Unreadable(f"No toco {w.name}: puede mostrar claves o ejecutar comandos")
+            raise Unreadable(say("I do not touch {}: it may show passwords or run commands", w.name))
 
     def stale(self, w):
         """Something moved it."""

@@ -26,7 +26,7 @@ ROLES = (*NEEDED, "speech")  # the last one only makes the voices of the tests
 CONFIG = os.path.expanduser("~/.config/sayhop/")
 OPENROUTER = dict(
     url="https://openrouter.ai/api/v1", key_env="OPENROUTER_API_KEY", key_file=CONFIG + "openrouter.key", openrouter=True
-)  # ai-provider-exception: the owner of this project chose OpenRouter as its default — @lothesito 2026-12-27
+)  # only the default: see AGENTS.md for any other
 IDLE = 20  # seconds that an unused connection is trusted
 BROKEN = (OSError, http.client.HTTPException)
 
@@ -88,11 +88,15 @@ def check_keys(roles=NEEDED):
         key(role)
 
 
-def hearing():
-    """Settings for hearing/ear.mjs."""
+def hearing(language):
+    """Settings for hearing/ear.mjs. `language`: two letters, unless the file of the person says another."""
     c = config("hear")
     return dict(
-        url=c["url"], api=c["api"], modelo=c.get("model") or "elevenlabs/scribe-v3-live", idioma=c.get("language", "es"), llave=key("hear")
+        url=c["url"],
+        api=c["api"],
+        modelo=c.get("model") or "elevenlabs/scribe-v3-live",
+        idioma=c.get("language") or language,
+        llave=key("hear"),
     )
 
 

@@ -1,0 +1,593 @@
+{
+ "programs": {
+  "ableton-live": [
+   "Ableton Live",
+   "Digital Audio Workstation"
+  ],
+  "akregator": [
+   "Akregator",
+   "Feed Reader"
+  ],
+  "alacritty": [
+   "Alacritty",
+   "Terminal Emulator"
+  ],
+  "anki": [
+   "Anki",
+   "Flashcard Study Tool"
+  ],
+  "ardour": [
+   "Ardour",
+   "Digital Audio Workstation"
+  ],
+  "ark": [
+   "Ark",
+   "Archive Manager"
+  ],
+  "audacity": [
+   "Audacity",
+   "Audio Editor"
+  ],
+  "baobab": [
+   "Baobab",
+   "Disk Usage Analyzer"
+  ],
+  "bitwarden": [
+   "Bitwarden",
+   "Password Manager"
+  ],
+  "blender": [
+   "Blender",
+   "3D Creation Suite"
+  ],
+  "bottles": [
+   "Bottles",
+   "Windows App Manager"
+  ],
+  "brave": [
+   "Brave",
+   "Web Browser"
+  ],
+  "calculator": [
+   "Calculator",
+   "Calculator"
+  ],
+  "calendar": [
+   "Calendar",
+   "Calendar"
+  ],
+  "calibre": [
+   "Calibre",
+   "E-book Manager"
+  ],
+  "camera": [
+   "Camera",
+   "Camera"
+  ],
+  "chromium": [
+   "Chromium",
+   "Web Browser"
+  ],
+  "claude": [
+   "Claude",
+   "AI Assistant"
+  ],
+  "clementine": [
+   "Clementine",
+   "Music Player"
+  ],
+  "clock": [
+   "Clock",
+   "Clock"
+  ],
+  "conky": [
+   "Conky",
+   "System Monitor"
+  ],
+  "cura": [
+   "Cura",
+   "3D Printing Slicer"
+  ],
+  "cursor": [
+   "Cursor",
+   "Code Editor"
+  ],
+  "darktable": [
+   "Darktable",
+   "Photo Editor"
+  ],
+  "dbeaver": [
+   "DBeaver",
+   "Database Manager"
+  ],
+  "discord": [
+   "Discord",
+   "Voice Chat"
+  ],
+  "docker-desktop": [
+   "Docker Desktop",
+   "Container Manager"
+  ],
+  "dolphin": [
+   "Dolphin",
+   "File Manager"
+  ],
+  "easy-effects": [
+   "Easy Effects",
+   "Audio Effects Manager"
+  ],
+  "element": [
+   "Element",
+   "Matrix Chat Client"
+  ],
+  "evince": [
+   "Evince",
+   "Document Viewer"
+  ],
+  "feishin": [
+   "Feishin",
+   "Music Player"
+  ],
+  "figma": [
+   "Figma",
+   "Design Tool"
+  ],
+  "filelight": [
+   "Filelight",
+   "Disk Usage Analyzer"
+  ],
+  "filezilla": [
+   "FileZilla",
+   "FTP Client"
+  ],
+  "firefox": [
+   "Firefox",
+   "Web Browser"
+  ],
+  "flameshot": [
+   "Flameshot",
+   "Screenshot Tool"
+  ],
+  "foliate": [
+   "Foliate",
+   "E-book Reader"
+  ],
+  "fonts": [
+   "Fonts",
+   "Font Manager"
+  ],
+  "freecad": [
+   "FreeCAD",
+   "3D CAD Modeler"
+  ],
+  "ghostty": [
+   "Ghostty",
+   "Terminal Emulator"
+  ],
+  "gimp": [
+   "GIMP",
+   "Image Editor"
+  ],
+  "gitkraken": [
+   "GitKraken",
+   "Git Client"
+  ],
+  "gparted": [
+   "GParted",
+   "Partition Editor"
+  ],
+  "gwenview": [
+   "Gwenview",
+   "Image Viewer"
+  ],
+  "handbrake": [
+   "HandBrake",
+   "Video Transcoder"
+  ],
+  "heroic": [
+   "Heroic",
+   "Game Launcher"
+  ],
+  "inkscape": [
+   "Inkscape",
+   "Vector Graphics Editor"
+  ],
+  "insomnia": [
+   "Insomnia",
+   "API Client"
+  ],
+  "jellyfin": [
+   "Jellyfin",
+   "Media Server"
+  ],
+  "joplin": [
+   "Joplin",
+   "Note Taking"
+  ],
+  "k3b": [
+   "K3b",
+   "Disc Burning"
+  ],
+  "kate": [
+   "Kate",
+   "Advanced Text Editor"
+  ],
+  "kcalc": [
+   "KCalc",
+   "Calculator"
+  ],
+  "kde-connect-sms": [
+   "KDE Connect SMS",
+   "SMS Messaging"
+  ],
+  "kdenlive": [
+   "Kdenlive",
+   "Video Editor"
+  ],
+  "keepassxc": [
+   "KeePassXC",
+   "Password Manager"
+  ],
+  "kitty": [
+   "Kitty",
+   "Terminal Emulator"
+  ],
+  "kolourpaint": [
+   "KolourPaint",
+   "Image Editor"
+  ],
+  "konsole": [
+   "Konsole",
+   "Terminal Emulator"
+  ],
+  "krita": [
+   "Krita",
+   "Digital Painting"
+  ],
+  "kwrite": [
+   "KWrite",
+   "Text Editor"
+  ],
+  "libreoffice-calc": [
+   "LibreOffice Calc",
+   "Spreadsheet Editor"
+  ],
+  "libreoffice-impress": [
+   "LibreOffice Impress",
+   "Presentation Editor"
+  ],
+  "libreoffice-writer": [
+   "LibreOffice Writer",
+   "Word Processor"
+  ],
+  "lutris": [
+   "Lutris",
+   "Game Launcher"
+  ],
+  "maps": [
+   "Maps",
+   "Map Viewer"
+  ],
+  "meld": [
+   "Meld",
+   "Diff Viewer"
+  ],
+  "mongodb-compass": [
+   "MongoDB Compass",
+   "Database Manager"
+  ],
+  "mpv": [
+   "MPV",
+   "Media Player"
+  ],
+  "mullvad-vpn": [
+   "Mullvad VPN",
+   "VPN Client"
+  ],
+  "neovim": [
+   "Neovim",
+   "Text Editor"
+  ],
+  "nextcloud": [
+   "Nextcloud",
+   "File Sync Client"
+  ],
+  "notes": [
+   "Notes",
+   "Note Taking"
+  ],
+  "obs-studio": [
+   "OBS Studio",
+   "Screen Recorder"
+  ],
+  "obsidian": [
+   "Obsidian",
+   "Note Taking"
+  ],
+  "okular": [
+   "Okular",
+   "Document Viewer"
+  ],
+  "ollama": [
+   "Ollama",
+   "AI Model Runner"
+  ],
+  "openrgb": [
+   "OpenRGB",
+   "RGB Lighting Control"
+  ],
+  "pavucontrol": [
+   "Pavucontrol",
+   "Volume Control"
+  ],
+  "pinta": [
+   "Pinta",
+   "Image Editor"
+  ],
+  "postman": [
+   "Postman",
+   "API Client"
+  ],
+  "printers": [
+   "Printers",
+   "Printer Manager"
+  ],
+  "prusaslicer": [
+   "PrusaSlicer",
+   "3D Printing Slicer"
+  ],
+  "qbittorrent": [
+   "qBittorrent",
+   "BitTorrent Client"
+  ],
+  "qt-designer": [
+   "Qt Designer",
+   "UI Designer"
+  ],
+  "remmina": [
+   "Remmina",
+   "Remote Desktop Client"
+  ],
+  "rhythmbox": [
+   "Rhythmbox",
+   "Music Player"
+  ],
+  "rider": [
+   "Rider",
+   "IDE"
+  ],
+  "rstudio": [
+   "RStudio",
+   "Data Science IDE"
+  ],
+  "shotcut": [
+   "Shotcut",
+   "Video Editor"
+  ],
+  "signal": [
+   "Signal",
+   "Messaging App"
+  ],
+  "slack": [
+   "Slack",
+   "Team Chat"
+  ],
+  "spectacle": [
+   "Spectacle",
+   "Screenshot Tool"
+  ],
+  "spotify": [
+   "Spotify",
+   "Music Streaming"
+  ],
+  "steam": [
+   "Steam",
+   "Game Launcher"
+  ],
+  "stremio": [
+   "Stremio",
+   "Media Streaming"
+  ],
+  "synaptic": [
+   "Synaptic",
+   "Package Manager"
+  ],
+  "tasks": [
+   "Task Manager",
+   "Task Manager"
+  ],
+  "telegram": [
+   "Telegram",
+   "Messaging App"
+  ],
+  "terminal": [
+   "Terminal",
+   "Terminal Emulator"
+  ],
+  "thunar": [
+   "Thunar",
+   "File Manager"
+  ],
+  "thunderbird": [
+   "Thunderbird",
+   "Email Client"
+  ],
+  "tor-browser": [
+   "Tor Browser",
+   "Web Browser"
+  ],
+  "transmission": [
+   "Transmission",
+   "BitTorrent Client"
+  ],
+  "typora": [
+   "Typora",
+   "Markdown Editor"
+  ],
+  "virtualbox": [
+   "VirtualBox",
+   "Virtual Machine Manager"
+  ],
+  "vlc": [
+   "VLC",
+   "Media Player"
+  ],
+  "vs-code": [
+   "VS Code",
+   "Code Editor"
+  ],
+  "wireshark": [
+   "Wireshark",
+   "Network Analyzer"
+  ],
+  "xournalpp": [
+   "Xournal++",
+   "Note Taking"
+  ],
+  "yakuake": [
+   "Yakuake",
+   "Terminal Emulator"
+  ],
+  "zathura": [
+   "Zathura",
+   "Document Viewer"
+  ],
+  "zed": [
+   "Zed",
+   "Code Editor"
+  ],
+  "zoom": [
+   "Zoom",
+   "Video Conferencing"
+  ],
+  "zotero": [
+   "Zotero",
+   "Reference Manager"
+  ],
+  "files": [
+   "Files",
+   "File Manager"
+  ],
+  "editor": [
+   "KWrite",
+   "Text Editor"
+  ],
+  "mousepad": [
+   "Mousepad",
+   "Text Editor"
+  ],
+  "vim": [
+   "Vim",
+   "Text Editor"
+  ],
+  "micro": [
+   "Micro",
+   "Text Editor"
+  ]
+ },
+ "few": [
+  "files",
+  "calculator",
+  "editor",
+  "firefox",
+  "libreoffice-writer",
+  "clock",
+  "slack",
+  "spotify",
+  "thunderbird",
+  "terminal"
+ ],
+ "windows": {
+  "assistant": [
+   "Chat",
+   "Chat"
+  ],
+  "spotify": [
+   "Spotify",
+   "Spotify"
+  ],
+  "firefox": [
+   "Firefox",
+   "Home"
+  ],
+  "slack": [
+   "Slack",
+   "general (Channel) - Shop - Slack"
+  ],
+  "discord": [
+   "Discord",
+   "#general | Shop - Discord"
+  ],
+  "telegram": [
+   "Telegram",
+   "Telegram"
+  ],
+  "signal": [
+   "Signal",
+   "Signal"
+  ],
+  "whatsapp": [
+   "Firefox",
+   "(3) WhatsApp — Mozilla Firefox"
+  ],
+  "youtube": [
+   "Firefox",
+   "YouTube — Mozilla Firefox"
+  ],
+  "kwrite": [
+   "KWrite",
+   "notes.txt — KWrite"
+  ],
+  "calculator": [
+   "Calculator",
+   "Calculator"
+  ],
+  "writer": [
+   "LibreOffice Writer",
+   "Untitled 1 — LibreOffice Writer"
+  ],
+  "thunderbird": [
+   "Thunderbird",
+   "Inbox - Mozilla Thunderbird"
+  ]
+ },
+ "tabs": {
+  "whatsapp": [
+   "(3) WhatsApp",
+   "https://web.whatsapp.com/"
+  ],
+  "gmail": [
+   "Inbox (12) - Gmail",
+   "https://mail.google.com/mail/u/0/#inbox"
+  ],
+  "youtube": [
+   "YouTube",
+   "https://www.youtube.com/"
+  ],
+  "recipe": [
+   "Lasagna recipe - YouTube",
+   "https://www.youtube.com/watch?v=a1"
+  ],
+  "motorbike": [
+   "used motorbike - Google Search",
+   "https://www.google.com/search?q=used+motorbike"
+  ],
+  "news": [
+   "The Guardian",
+   "https://www.theguardian.com/"
+  ],
+  "code": [
+   "Pull requests · ana/shop",
+   "https://github.com/ana/shop/pulls"
+  ],
+  "sheet": [
+   "Budget 2027 - Google Sheets",
+   "https://docs.google.com/spreadsheets/d/1"
+  ]
+ },
+ "browsers": [
+  "firefox",
+  "chromium",
+  "brave"
+ ]
+}
