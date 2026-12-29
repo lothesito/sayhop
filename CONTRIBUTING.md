@@ -12,7 +12,7 @@ For a big change, open an issue first, so that you do not work for nothing. Then
 
 ```bash
 gh repo fork lothesito/sayhop --clone && cd sayhop    # or the Fork button, and git clone of your copy
-./sayhop setup                                        # what is missing, and how to get it. Without a key it builds too
+./sayhop setup                                        # builds it. Without a key it ends by saying that the key is missing: enough to change the code
 git switch -c one-subject                             # change it, and check it with the commands of AGENTS.md
 git push -u origin one-subject && gh pr create        # the form asks what changes and how you checked it
 ```

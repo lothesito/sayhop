@@ -29,3 +29,4 @@ body:
     attributes:
       label: The version
       description: "`git rev-parse --short HEAD`, in the folder of Sayhop"
+    validations: { required: true }
