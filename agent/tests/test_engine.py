@@ -5,7 +5,7 @@ import threading
 import unittest
 from unittest import mock
 
-from engine import choose, plan, popup
+from engine import choose, plan, popup, sight
 from engine.changes import PIECE, difference, in_small, in_text, without_piece
 from engine.ledger import Ledger
 from engine.live import fits
@@ -15,12 +15,14 @@ from engine.page import Piece
 from engine.privacy import is_private
 from engine.screen import Screen
 from engine.touch import addition, in_one_line
+from engine.tree import BUTTON
 from engine.words import forbidden, is_stop
 from engine.worker import Worker
 from PIL import Image, ImageDraw
 from platforms import here
+from platforms.base import NotPublished
 
-from .window import Control, Screenful, Script
+from .window import Control, Screenful, Script, blue
 
 
 def button(name, x=10, y=100, **more):
@@ -122,6 +124,86 @@ class Slow(Case):
         menu = Control("push button", "Preferencias", (10, 10, 200, 30), does=opens)
         self.window(menu, picks=[("Preferencias", 0.95), ("terminado", 0.9, 0.95)])
         self.assertEqual((self.do("abre preferencias"), self.did), (DONE, [("Preferencias", 1)]))
+
+
+class AtSight(Case):
+    """A program that publishes nothing: there is only its picture."""
+
+    def blind(self, does=None, **sight):
+        target = button("Fotos", 300, 200, does=does)
+        target.on.add("checked")  # drawn in blue
+        self.window(target, picks=[("Fotos", 0.95), ("terminado", 0.9, 0.95)], sight=dict(esta=0.9, basta=0.9, peligro=0) | sight)
+        listed = mock.Mock(side_effect=lambda *a, **k: [(BUTTON, "Fotos", 350, 215)])
+        for patch in (mock.patch.object(here, "frame", side_effect=NotPublished), mock.patch("engine.live.eyes.look", listed)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        return listed
+
+    def test_one_click_needs_no_list(self):
+        listed = self.blind()
+        self.assertEqual((self.do("abre fotos"), self.did, self.script.pictures), (DONE, [("Fotos", 1)], 2))
+        self.assertFalse(listed.called)
+
+    def test_what_is_not_clear_goes_to_the_list(self):
+        for doubt in (dict(esta=0.1), dict(basta=0.1), dict(peligro=0.9)):
+            with self.subTest(doubt):
+                listed = self.blind(**doubt)
+                self.assertEqual((self.do("abre fotos"), self.did, self.script.pictures), (DONE, [("Fotos", 1)], 1))
+                self.assertTrue(listed.called)
+
+    def test_the_picture_stays_here_until_an_order_needs_it(self):
+        listed = self.blind()
+        self.worker.open()
+        self.worker.prepare("abre google", here=False)
+        self.assertEqual((self.script.pictures, listed.called), (0, False))
+
+    def test_it_looks_while_the_person_talks(self):
+        self.blind()
+        self.worker.open()
+        self.worker.prepare("abre fotos", here=True)
+        self.assertEqual((self.script.pictures, self.did), (2, []))
+        self.assertEqual((self.worker.do("Abre Fotos.").end, self.did, self.script.pictures), (DONE, [("Fotos", 1)], 2))
+
+    def test_it_looks_again_if_the_window_changed(self):
+        self.blind()
+        self.worker.open()
+        self.worker.prepare("abre fotos", here=True)
+        self.desk.root.kids[0].place = (500, 420, 100, 30)
+        self.assertEqual((self.worker.do("abre fotos").end, self.did, self.script.pictures), (DONE, [("Fotos", 1)], 4))
+
+    def test_the_list_does_not_wait_for_the_end_of_the_phrase(self):
+        listed = self.blind(basta=0.1)
+        self.worker.open()
+        self.worker.prepare("abre fotos", here=True)
+        self.assertTrue(listed.called)
+        self.assertEqual((self.worker.do("abre fotos").end, self.did, self.script.pictures), (DONE, [("Fotos", 1)], 1))
+
+    def test_it_says_when_nothing_happened(self):
+        self.blind(does=lambda control: None)
+        self.assertIn("no veo ningún cambio", self.do("abre fotos"))
+        self.assertEqual(self.did, [("Fotos", 1)])
+
+    def test_the_pointer_jumps_over_the_menu_that_it_may_have_opened(self):
+        """On its way to the next entry it would cross the one beside it, and open another menu."""
+        self.blind()
+        [self.do("abre fotos") for _ in range(2)]
+        clicks = [call.kwargs for call in self.worker.hands.call_args_list if call.kwargs["op"] == "clic"]
+        self.assertEqual([click.get("salta", False) for click in clicks], [False, True])
+
+    def test_a_small_button_of_a_wide_window(self):
+        """Jev lands a little beside it: a small part of the picture, which in a wide window is the next button. The closer look corrects it."""
+
+        def answer(path, body):
+            seen = blue(body)
+            beside = seen | dict(box={side: v + 0.015 for side, v in seen["box"].items()})
+            return dict(answers={id: dict(noul=float(id != "peligro")) for id in body["questions"]} | dict(donde=beside))
+
+        for x, y in ((3, 2), (900, 500), (1780, 1070), (611, 333)):
+            image = Image.new("RGB", (3616, 2176), "white")
+            ImageDraw.Draw(image).rectangle([2 * x, 2 * y, 2 * x + 48, 2 * y + 32], fill="blue")
+            with self.subTest(at=(x, y)), mock.patch("providers.lines", lambda role: mock.Mock(ask=answer)):
+                a, b = sight.find("abre fotos", image, 1808, lambda answer: None)
+                self.assertTrue(x < a < x + 24 and y < b < y + 16, (a, b))
 
 
 class Planner(Case):

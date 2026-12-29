@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from urllib.parse import quote
 
 from engine.privacy import is_private
+from engine.words import bare
 from platforms import here
 
 from . import questions as Q
@@ -76,6 +77,10 @@ class Thought:
         job.join(wait)
         return box[0] if box else None
 
+    @property
+    def thinking(self):
+        return self._way[0].is_alive()
+
     def way(self, wait):
         return self._answer(self._way, wait) or Way()
 
@@ -87,7 +92,7 @@ class Routes:
     def __init__(self, judge):
         self.judge = judge
         self.desktop = here.desktop
-        self.later = {}
+        self.later, self.latest = {}, None
         self.lock = threading.Lock()
         self.arrange = Arrange()
         self.actions = {"cerrar_aviso": self._close_dialog, **here.actions()}
@@ -136,10 +141,16 @@ class Routes:
 
     def think(self, phrase):
         """Starts to work out the route of a phrase in the background: the person may still be talking."""
+        key = bare(phrase)
         with self.lock:
-            if phrase not in self.later:
-                self.later[phrase] = Thought(phrase, self.route, self.judge.site)
-            return self.later[phrase]
+            if key not in self.later:
+                self.later[key] = self.latest = Thought(phrase, self.route, self.judge.site)
+            return self.later[key]
+
+    def early(self, phrase):
+        """With words that may still change: often they are the last ones. One phrase at a time."""
+        if not (self.latest and self.latest.thinking):
+            self.think(phrase)
 
     def answer(self, phrase, wait=4):
         return self.think(phrase).way(wait)

@@ -127,6 +127,40 @@ class SameQuestion(unittest.TestCase):
             self.assertEqual((asked, got), (["abre x"], ["web"] * 6))
 
 
+class WhileTalking(unittest.TestCase):
+    """Where an order goes is asked with the first words, and never waits for the window."""
+
+    def setUp(self):
+        self.asked, self.go = [], threading.Event()
+        r = self.routes = Routes.__new__(Routes)
+        r.lock, r.later, r.latest, r.judge = threading.Lock(), {}, None, mock.Mock()
+        r.route = lambda phrase: (self.asked.append(phrase), self.go.wait(5)) and Way("web", 1)
+        self.addCleanup(self.go.set)
+
+    def test_one_phrase_at_a_time(self):
+        [self.routes.early(words) for words in ("abre", "abre goo", "abre google")]
+        self.assertEqual(self.asked, ["abre"])
+
+    def test_the_last_words_are_not_asked_again_for_a_full_stop(self):
+        self.go.set()
+        self.routes.early("abre google")
+        self.assertEqual((self.routes.answer("Abre Google.").to, self.asked), ("web", ["abre google"]))
+
+    def seen(self, way, blind=True, wants=False):
+        s = Session.__new__(Session)
+        page = mock.Mock(blind=blind)
+        s.ear, s.worker = mock.Mock(), mock.Mock(page=page)
+        s.routes, s.steps = mock.Mock(answer=lambda words: Way(way, 1)), mock.Mock(wants=lambda way: wants)
+        s._think("x")
+        return page.see_all.called, s.worker.prepare.call_args.kwargs["here"]
+
+    def test_the_whole_window_is_only_seen_for_an_order_that_needs_it(self):
+        self.assertEqual(self.seen("web"), (False, False))
+        self.assertEqual(self.seen("aqui"), (False, True))  # one look may be enough
+        self.assertEqual(self.seen("aqui", blind=False), (True, True))
+        self.assertEqual(self.seen("web", wants=True), (True, False))
+
+
 class EarlySite(unittest.TestCase):
     """«abre Google»: where it goes and which site are asked at the same time, while the person may still be talking."""
 
@@ -269,7 +303,7 @@ class Answers(unittest.TestCase):
         self.told = 1
         s = self.s = SimpleNamespace(
             spoken="",
-            page=SimpleNamespace(tree=1, text="x"),
+            page=SimpleNamespace(tree=1, text="x", see_all=lambda: None),
             worker=mock.Mock(),
             ledger=mock.Mock(),
             desktop=SimpleNamespace(focused=lambda: now, windows=lambda: [now]),
@@ -411,6 +445,7 @@ class Early(unittest.TestCase):
         told = []
         s.bar = lambda *a: told.append(a)
         s.ahead = self.ahead
+        s.routes = mock.Mock()
         s.shown = None
         self.ahead.start()
         L = [

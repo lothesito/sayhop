@@ -124,7 +124,11 @@ function live(t) {
     constructor(url) {
       this.url = url;
       sockets.push(this);
-      setImmediate(() => this.says({ message_type: 'session_started' }));
+      setImmediate(() => (sockets.offline ? this.close() : this.says({ message_type: 'session_started' })));
+    }
+    close() {
+      this.readyState = 3;
+      this.onclose();
     }
     says(message) {
       return this.onmessage({ data: JSON.stringify(message) });
@@ -160,4 +164,55 @@ test('live: a late goodbye of the old connection does not close the new one', as
   sockets[0].onclose();
   it.send(Buffer.alloc(960), false);
   assert.equal(sockets[1].sent.length, 1);
+});
+
+test('live: between phrases, a moment of made-up silence keeps the connection', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e6 });
+  const { it, sockets } = live(t);
+  await it.connect();
+  const sent = [];
+  for (let second = 0; second < 25; second++) {
+    t.mock.timers.tick(1000);
+    it.rest();
+    sent.push(sockets[0].sent.length);
+  }
+  assert.deepEqual([sent[8], sent[9], sent[18], sent[19], sockets.length], [0, 1, 1, 2, 1]);
+  const [first] = sockets[0].sent;
+  assert.ok(!first.commit && Buffer.from(first.audio_base_64, 'base64').every((byte) => byte === 0));
+});
+
+test('live: a lost connection is made again before anybody talks', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e6 });
+  const { it, sockets } = live(t);
+  await it.connect();
+  sockets[0].close();
+  t.mock.timers.tick(1000);
+  await Promise.all([it.rest(), it.connect()]); // and somebody may talk meanwhile
+  it.send(Buffer.alloc(960), false);
+  assert.deepEqual([sockets.length, sockets[1].sent.length], [2, 1]);
+});
+
+test('live: after the computer slept, the old connection is not trusted', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e6 });
+  const { it, sockets } = live(t);
+  await it.connect();
+  t.mock.timers.tick(3600e3);
+  await it.connect();
+  it.send(Buffer.alloc(960), false);
+  assert.deepEqual([sockets.length, sockets[0].readyState, sockets[1].sent.length], [2, 3, 1]);
+});
+
+test('live: without a network it tries less and less often, and at once when somebody talks', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e6 });
+  const { it, sockets } = live(t);
+  sockets.offline = true;
+  for (let second = 0; second < 300; second++) {
+    t.mock.timers.tick(1000);
+    await it.rest();
+  }
+  assert.ok(sockets.length > 5 && sockets.length < 15, sockets.length);
+  sockets.offline = false;
+  const tries = sockets.length;
+  await it.connect();
+  assert.deepEqual([sockets.length, it.open], [tries + 1, true]);
 });

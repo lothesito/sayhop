@@ -1,8 +1,11 @@
 // Who turns the sound into text. Each kind of provider is a class with the same calls, and the rest of the ear does not know which one it is.
-import { MS } from './microphone.mjs';
+import { MS, SILENCE } from './microphone.mjs';
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const CONNECT = 5000; // milliseconds: more than this is not worth waiting
+const IDLE = 15000; // without sound for this long the service hangs up, and a new connection takes 2 to 3 seconds
+const REST = 10000; // so a moment of silence goes out before that. It is made here: nothing of the microphone
+const RARELY = 60000; // between tries, while there is no network
 
 class Transcriber {
   constructor(conf, words, tell) {
@@ -39,8 +42,36 @@ class Transcriber {
 
 /** An open connection that writes while the person talks: Scribe. */
 class Live extends Transcriber {
+  last = 0; // when something was sent
+  tried = 0;
+  failed = 0; // tries in a row
+
+  constructor(...all) {
+    super(...all);
+    setInterval(() => this.rest(), 1000).unref();
+  }
+
+  get open() {
+    return this.socket?.readyState === WebSocket.OPEN && Date.now() - this.last < IDLE; // the computer may have slept
+  }
+
+  /** Between phrases: keeps the connection, or makes it again before anybody talks. */
+  rest() {
+    const now = Date.now();
+    if (this.open) return now - this.last >= REST ? this.pass(SILENCE, false) : null;
+    return now - this.tried >= Math.min(RARELY, 1000 * 2 ** this.failed) ? this.connect() : null;
+  }
+
   async connect() {
-    if (this.socket?.readyState === WebSocket.OPEN) return;
+    if (this.open) return;
+    this.joining ??= this.join().finally(() => (this.joining = null));
+    await this.joining;
+    this.failed = this.open ? 0 : this.failed + 1;
+  }
+
+  async join() {
+    this.tried = Date.now();
+    this.socket?.close();
     const { url, modelo, idioma, llave } = this.conf;
     const query = `model=${modelo}&audio_format=pcm_24000&language_code=${idioma}&commit_strategy=manual`;
     const socket = new WebSocket(`wss://${new URL(url).host}/api/alpha/realtime?${query}`, {
@@ -49,17 +80,20 @@ class Live extends Transcriber {
     this.socket = socket;
     const started = new Promise((done) => {
       socket.onmessage = async ({ data }) => this.read(JSON.parse(data instanceof Blob ? await data.text() : data), done);
+      socket.onclose = () => {
+        if (this.socket === socket) this.socket = null;
+        done();
+      };
     });
-    socket.onclose = () => {
-      if (this.socket === socket) this.socket = null;
-    };
     await Promise.race([started, sleep(CONNECT)]);
   }
 
   read(message, started) {
     const kind = message.message_type || message.type;
-    if (kind === 'session_started') started();
-    else if (/error/i.test(kind)) {
+    if (kind === 'session_started') {
+      this.last = Date.now();
+      started();
+    } else if (/error/i.test(kind)) {
       this.fail(JSON.stringify(message));
       if (this.waiting) this.waiting--;
     } else if (/^partial_transcript/.test(kind)) this.words.guess(message.text);
@@ -67,6 +101,7 @@ class Live extends Transcriber {
   }
 
   pass(frame, pause) {
+    this.last = Date.now();
     this.socket?.send(
       JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: frame.toString('base64'), commit: pause, sample_rate: 24000 }),
     );

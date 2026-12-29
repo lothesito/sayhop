@@ -59,13 +59,14 @@ class Page:
         self.text, self.els, self.image = "", {}, None
         self.at = (0, 0)  # the last place that was touched
         self.popups = here.popups()
+        self.whole = False  # an order needs everything that the window shows, also what only its picture says
         self._known = set()  # ids of the windows that were open before
         self._used = None, 0  # id of the last window, and when
 
     # --- the window
     def open(self):
         """Works on the window that has the focus. Says whether the person was here a moment ago: then a menu may still be open."""
-        old, self.tree = self.tree, None
+        old, self.tree, self.whole = self.tree, None, False
         w = self._enter()
         same = w.id == self._used[0] and time.time() - self._used[1] <= FORGET
         self.tree = self._live(w)
@@ -95,7 +96,14 @@ class Page:
         return w
 
     def _live(self, w):
-        return Live(w, self.screen, self.picture, self.piece.aside, self.paid, self.popups)
+        tree = Live(w, self.screen, self.picture, self.piece.aside, self.paid, self.popups)
+        tree.whole = self.whole
+        return tree
+
+    @property
+    def blind(self):
+        """The program publishes nothing."""
+        return bool(self.tree) and not self.tree.published()
 
     def follow(self):
         """An action may open a dialog, which is another window. Only a new window or one of the same program is followed: never the one that was behind.
@@ -164,6 +172,18 @@ class Page:
         if shot:
             self._look(self.picture() if shot.exception() else shot.result())
         return self.text
+
+    def see_all(self):
+        """Also what only the picture says. It takes seconds, and the picture goes to a model."""
+        if not self.whole:
+            self.whole = self.tree.whole = True
+            self.tree.full or self.read()
+
+    def point_out(self, x, y, name):
+        """The element for a place of the picture."""
+        self.tree.point_out(x, y, name)
+        self.read(picture=False)
+        return next(iter(self.els.values()))
 
     def _look(self, image):
         self.image = image

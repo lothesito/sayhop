@@ -52,6 +52,10 @@ class Touch:
     def click(self, order, step, e, times=1, risky=False):
         return self._do(order, step, e, dict(op="clic"), times, risky)
 
+    def at_sight(self, order, step, e):
+        """What was found in the picture. It is already known that it does not send, pay or delete anything."""
+        return self._do(order, step, e, dict(op="clic"), safe=True)
+
     def write(self, order, step, e, text):
         op, erased = self._keep_text(order, e, in_one_line(text))
         fail = self._do(order, step, e, op)
@@ -103,13 +107,13 @@ class Touch:
 
     def _begin(self, e):
         self._menu = e if e.role == MENU else None
-        self.page.tree.touched = e.node
+        self.page.tree.touched, self.page.tree.maybe_menu = e.node, False
         self.last = Last(e.role, e.name, e.owner, e.checked)
         self.times = 0
 
     def _way(self, e):
         """How the pointer goes there when a menu is open: it must not cross the entry next to it, which would open another menu."""
-        if self.page.tree.popup:
+        if self.page.tree.popup or self.page.tree.maybe_menu:
             return dict(salta=True)  # read from a picture: only the words have a place, not the menu
         return dict(menu=[e.box[0], e.box[0] + e.box[2]]) if self._menu and e.role == MENU and e.box else {}
 

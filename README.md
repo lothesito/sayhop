@@ -78,9 +78,9 @@ More commands: `sayhop check` says what is missing, `sayhop log` shows the last 
 
 ### Privacy
 
-- With the microphone open, everything it hears goes to the `hear` provider. As soon as there are words, the window is read, even if the phrase turns out not to be an order. Phrases that are not orders are ignored, but they are sent. With the microphone closed, nothing is heard, read or sent.
+- With the microphone open, everything it hears goes to the `hear` provider. As soon as there are words, the window is read, even if the phrase turns out not to be an order. Phrases that are not orders are ignored, but they are sent. With the microphone closed, nothing is heard or read, and nothing of yours is sent: only 0.02 s of made-up silence every 10 s, which keeps the connection to the `hear` provider. That provider hangs up after 15 s without sound, and a new connection takes 2 to 3 s.
 - Each order sends your providers: your voice, the text of the focused window, and small crops of unnamed icons and rows. This includes private text on that window.
-- **When a program does not publish its buttons, a picture of its window goes to the `look` provider.** The names of your open apps and installed programs also go out.
+- **When a program does not publish its buttons, an order for its window sends a picture of it**, to the `decide` provider and, if that is not enough, to the `look` provider. An order for something else, such as «abre Google», sends no picture. The names of your open apps and installed programs also go out.
 - A question may go to a search engine through the `search` provider: only the words to look for, which the planner writes. `about.txt` goes with every question and every order that crosses programs.
 - The log keeps your orders, but not the answers.
 - Password fields: it never reads or types them.
@@ -94,7 +94,7 @@ voice audio -> Scribe v3 Live -> Jev 1.16 -> hands -> click or typing
 ```
 
 1. **Hearing.** Scribe only transcribes. It produces no sound and calls no tools.
-2. **Screen.** The accessibility tree becomes a list of elements with type, name, owner, state and value. What the tree does not say comes from a picture: Gemini 3.1 Flash Lite lists the controls it sees and where they are. It does not choose. Code adds what the page does not say: button colours, text of unnamed rows, windows that cover a target.
+2. **Screen.** The accessibility tree becomes a list of elements with type, name, owner, state and value. When a program publishes nothing and one click is enough, Jev finds the place in the picture, in two looks. For the rest, what the tree does not say comes from a picture: Gemini 3.1 Flash Lite lists the controls it sees and where they are. It does not choose. Code adds what the page does not say: button colours, text of unnamed rows, windows that cover a target.
 3. **Decision.** Jev picks one element, or a reason not to act. The element type sets the tool: a field means typing, anything else means a click.
 4. **Safety.** Jev rates the risk of every button while you speak. For a risky button, a second question checks if you asked for exactly that. If you did, it acts. If not, it asks.
 5. **Doubt.** When Jev is unsure, a planner (DeepSeek V4.1 Flash) takes over. Claude Haiku 5.5 joins if it takes more than 2.5 s.
@@ -129,7 +129,7 @@ With the talk key there is no silence to wait for: releasing the key ends the or
 
 A later recorded run (8 orders with a click, both kinds mixed) was slower: 1.6 s median, 8.2 s worst (first order in LibreOffice).
 
-Each native order ran a few times while fixing bugs, so this shows that it works, not how often it fails. The picture reader put 48 of 53 known controls in place, in each of two runs. A read costs about US$0.002.
+Each native order ran a few times while fixing bugs, so this shows that it works, not how often it fails. The picture reader put 48 of 53 known controls in place, in each of two runs. A read costs about US$0.002. In the same four programs, Jev put 26 of 26 clicks in place with two looks, in each of two runs, in 0.5 to 0.7 s and for US$0.0001. With one look it was 23 or 24.
 
 | Check | Result |
 |---|---|

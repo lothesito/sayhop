@@ -6,7 +6,8 @@ The operating system is behind `platforms/`, and the models are behind `provider
     screen, tree, live, popup, eyes, looks
                                       what the window shows
     page                              all of it together, and how it changes
-    choose, gesture, plan, risk       what to touch and how, how to go on in doubt, and what needs permission
+    choose, sight, gesture, plan, risk
+                                      what to touch and how, how to go on in doubt, and what needs permission
     touch                             the only place that uses the mouse and the keyboard
     worker                            one order, from the phrase to its result
 """
