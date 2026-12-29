@@ -92,6 +92,7 @@ test "an animation that is chosen in the panel of the piece shows itself too, on
     assert answer(mut s, .Pick(.Swarm)) == "look swarm\n"
     apply(mut s, told("swarm"), 2000)
     let _ = answer(mut s, .Fold)
+    assert !s.unfolded
     assert !is_small(s)
     assert label(s) == "Swarm"
 }
