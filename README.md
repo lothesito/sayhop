@@ -29,6 +29,7 @@ A small arrow stays at the top of the screen, in the middle. It never takes the 
 | Close the microphone | Click the ■, or tap the talk key again. It also closes after 3 minutes without orders |
 | Give one order | Hold the talk key while you talk. It is the fastest way: there is no silence to wait for |
 | Stop it | Say «para», press any key, or press Esc twice |
+| Ask for something else while it works | Say it. It leaves what it was doing and does that. «y…», «también» or «después» wait for it to end. What you say to somebody else changes nothing |
 | Know something | «¿qué tengo mañana?», «¿dónde está el botón de deshacer?», «¿a cuánto está el dólar?». The answer shows in a card under the arrow |
 | Fix it | «no, el otro» |
 | Change something | Put the mouse on the arrow and click the sliders that appear under it. A panel unfolds with the shortcuts and the four animations |
@@ -81,7 +82,7 @@ More commands: `sayhop check` says what is missing, `sayhop log` shows the last 
 
 ### Privacy
 
-- With the microphone open, everything it hears goes to the `hear` provider. As soon as there are words, the window is read, even if the phrase turns out not to be an order. Phrases that are not orders are ignored, but they are sent: the words also go to the `decide` provider, and to the `plan` provider, which writes the address in case you ask for a website. With the microphone closed, nothing is heard or read, and nothing of yours is sent: only 0.02 s of made-up silence every 10 s, which keeps the connection to the `hear` provider. That provider hangs up after 15 s without sound, and a new connection takes 2 to 3 s.
+- With the microphone open, everything it hears goes to the `hear` provider. As soon as there are words, the window is read, even if the phrase turns out not to be an order. Phrases that are not orders are ignored, but they are sent, also while it works: the words also go to the `decide` provider, and to the `plan` provider, which writes the address in case you ask for a website. With the microphone closed, nothing is heard or read, and nothing of yours is sent: only 0.02 s of made-up silence every 10 s, which keeps the connection to the `hear` provider. That provider hangs up after 15 s without sound, and a new connection takes 2 to 3 s.
 - Each order sends your providers: your voice, the text of the focused window, and small crops of unnamed icons and rows. This includes private text on that window.
 - **When a program does not publish its buttons, an order for its window sends a picture of it**, to the `decide` provider and, if that is not enough, to the `look` provider. An order for something else, such as «abre Google», sends no picture. The names of your open apps and installed programs also go out.
 - **What you have in front helps to understand you.** The title of the focused window goes with each phrase to the `decide` provider. When you ask to open something and no installed program is clearly it, the titles of your open tabs go too, never their addresses. Titles of private browsing windows, terminals, password managers and the programs in `SAYHOP_BLOCKED` are not sent.
@@ -109,6 +110,8 @@ voice audio -> Scribe v3 Live -> Jev 1.16 -> hands -> click or typing
 When it reads a window from its picture, the words would cover part of it: the piece shows them while you talk, and then folds into the small arrow until it has something to say.
 
 With the talk key there is no silence to wait for: releasing the key ends the order. With the microphone open, the order ends 0.6 s after you stop if it is already clear, or 1.3 s if it is not. Once it is clear, a noise or saying the same again («abre, abre») holds it 0.9 s at most: only new words are part of the order. It is clear when Jev is sure of the button, of the place it goes to, or that it is a question.
+
+**It also hears while it works.** Jev says what each phrase is: another order, and Sayhop leaves the one it was doing; something more, and it waits; or talk, and it is forgotten. A doubt waits. To leave an order takes about a second at most: nobody waits for the answer of a model that is not needed any more.
 
 ## Results
 

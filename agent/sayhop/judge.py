@@ -4,10 +4,11 @@ import providers
 from engine import models
 
 from . import questions as Q
+from .meanwhile import THEN
 from .settings import ALLOWED, SAID
 from .site import spoken
 
-OPENS, REPLACES, WHOLE, SAME_PAGE = 0.5, 0.7, 0.5, 0.5  # how sure it has to be
+OPENS, REPLACES, WHOLE, SAME_PAGE, MEANWHILE = 0.5, 0.7, 0.5, 0.5, 0.6  # how sure it has to be
 
 
 class Judge:
@@ -61,6 +62,12 @@ class Judge:
         answer = self.ask(dict(pestana=asked), frase=phrase)["pestana"]
         chosen, sure = answer["choice"], answer["probabilities"].get(answer["choice"], 0)
         return None if chosen == "ninguna" or sure < SAME_PAGE else tabs[int(chosen[1:])]
+
+    def meanwhile(self, phrase, doing):
+        """What a phrase is that was heard while the computer was `doing` something. A doubt waits: that loses nothing."""
+        answer = self.ask(dict(que=Q.MEANWHILE), frase=phrase, haciendo=doing)["que"]
+        what = answer["choice"]
+        return what if answer["probabilities"].get(what, 0) >= MEANWHILE else THEN
 
     def told(self, phrase, fact):
         return self._sure("dijo", Q.TOLD, frase=phrase, dato=fact) >= SAID

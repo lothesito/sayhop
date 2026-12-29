@@ -6,6 +6,7 @@ import time
 from typing import NamedTuple
 
 from engine.page import FORGET
+from engine.patience import Stopped
 from platforms import here
 
 from . import director, memory, web
@@ -84,6 +85,12 @@ class Steps:
     # --- one thing after another
     def run(self, heard, touched):
         """Returns what to tell the person. `touched()` says whether they want it to stop."""
+        try:
+            return self._run(heard, touched)
+        except Stopped:
+            return STOPPED
+
+    def _run(self, heard, touched):
         s, phrase = self.s, heard.text
         s.ahead.ready()
         if touched():
@@ -97,7 +104,7 @@ class Steps:
             s.page.tree and s.page.see_all()
             self._look(self.scene)
             try:
-                what, text = ready[1] if ready and ready[0] == self.scene else director.following(self.scene, s.ledger.paid)
+                what, text = ready[1] if ready and ready[0] == self.scene else self._next(self.scene)
             except director.NoAnswer:
                 return "stop", "No pude pensar el paso que sigue", 5
             ready = None
@@ -118,12 +125,15 @@ class Steps:
         scene = self._scene(phrase)
         self._look(scene)
         try:
-            self.first = scene, director.following(scene, s.ledger.paid)
-        except director.NoAnswer:
+            self.first = scene, self._next(scene)
+        except (director.NoAnswer, Stopped):
             return
         what, text = self.first[1]
         if what == "paso":
             s.routes.think(text)
+
+    def _next(self, scene):
+        return self.s.think(lambda: director.following(scene, self.s.ledger.paid))
 
     def _scene(self, phrase):
         return director.Scene(phrase, about=memory.read(), before=self.before())
@@ -160,7 +170,7 @@ class Steps:
         s, scene = self.s, self.scene
         s.bar("work", f"Busco: {text}")
         if web.available():
-            scene.found += (web.search(text, s.ledger.paid) or f"no se pudo buscar «{text}»") + "\n"
+            scene.found += (s.think(lambda: web.search(text, s.ledger.paid)) or f"no se pudo buscar «{text}»") + "\n"
             scene.done.append(f"buscar en internet «{text}»")
             return
         before = s.desktop.focused()

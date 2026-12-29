@@ -88,7 +88,7 @@ class Worker:
         self.risk = Risk(self.page, ledger)
         self.touch = Touch(self.page, hands, self.risk, judge, allow)
         self.chooser = Chooser(ledger)
-        self.planner = Planner(ledger)
+        self.planner = Planner(ledger, hands.person.is_set)
         self.last = None  # the order before, if it was in this window
         self.glance = None
 
@@ -134,7 +134,7 @@ class Worker:
         """Returns the order, with its end. `spoken` are the words of the person when the phrase is not theirs."""
         order = self.last = self._order(phrase, spoken)
         usd, self.ledger.errors = self.ledger.usd, order.errors
-        self.hands.person.clear()
+        self.hands.again()
         if self.page.follow() or not self.chooser.is_fresh(phrase):
             self.page.read()
         order.end = self.page.blind and not self.page.whole and self._at_sight(order) or self._with_all(order)

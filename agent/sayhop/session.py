@@ -11,6 +11,7 @@ from engine.ledger import Ledger
 from engine.looks import Looks
 from engine.order import ASK, DENIED
 from engine.page import Piece
+from engine.patience import unless
 from engine.screen import Closed, Screen, Unreadable
 from engine.words import is_stop
 from engine.worker import Worker
@@ -20,6 +21,7 @@ from .ahead import Ahead
 from .arrange import Unclear
 from .ear import Ear, Heard
 from .judge import Judge
+from .meanwhile import Meanwhile
 from .report import NOT_AN_ORDER, report
 from .routes import Routes, opens_something
 from .settings import ASK_FOR, PATIENCE, SURE
@@ -28,6 +30,7 @@ from .steps import Steps
 WARM = 3  # seconds before opening new connections
 TO_SCROLL = 0.5  # how sure it has to be: scrolling loses nothing
 STOPPED = "stop", "Me detuve"
+LEFT = "stop", "Lo dejé a medias: la persona pidió otra cosa"
 YES = " Di que sí tocando dos veces la tecla de hablar"
 
 
@@ -45,7 +48,8 @@ class Session:
         )
         self.steps = Steps(self)
         self.ahead = Ahead(self._read, self._think)
-        self.busy = self.asking = self.halted = False
+        self.busy = self.asking = False
+        self.meanwhile = Meanwhile(self.judge.meanwhile, self.leave)
         self.ear = Ear(bar.level, choices.microphone, self.network)
         self.ended = self.warmed = 0
         self.spoken = ""  # the words of the person, while a model writes the steps
@@ -59,15 +63,24 @@ class Session:
 
     # --- the ear and the person
     def listen(self, wake):
-        self.ear.start(self._while_busy, wake)
+        self.ear.start(self._at_pause, self.heard_all, wake)
 
-    def _while_busy(self, words):
+    def _at_pause(self, words):
+        """With what was said until now. The phrase may go on."""
         if not self.busy:
             threading.Thread(target=self._early, args=(words,), daemon=True).start()
         elif is_stop(words):
             self.halt()
         elif self.asking:
-            self.hands.send(op="parar")  # a new phrase answers the question: «no» for now, and the phrase says what to do
+            self.meanwhile.end()  # a new phrase answers the question: «no» for now, and the phrase says what to do
+            self.hands.send(op="parar")
+        else:
+            self.meanwhile.think(words)
+
+    def heard_all(self, phrase, words, cut):
+        """A whole phrase. `cut` by the talk key: then it is an order for sure."""
+        if not cut and not self.asking:
+            self.meanwhile.ended(phrase, words)
 
     def _early(self, words):
         """Starts with what was heard so far. When it is clear, a shorter silence ends the order."""
@@ -87,7 +100,22 @@ class Session:
             self.bar.rest()
 
     def halt(self):
-        self.halted = True
+        """The person wants everything to stop."""
+        self.meanwhile.forget()
+        self._stop()
+
+    def leave(self, words):
+        """Stops this order because there is another one."""
+        self.left = True
+        self.bar("work", words)
+        self._stop()
+
+    def think(self, work):
+        """What a model answers. Raises Stopped when the person stops the order: nobody waits for that answer."""
+        return unless(self.hands.halted.is_set, work)
+
+    def _stop(self):
+        self.hands.halted.set()
         self.ahead.cancel()
         self.hands.person.set()
         self.hands.send(op="parar")
@@ -189,14 +217,19 @@ class Session:
             threading.Thread(target=providers.lines(role).open, args=(2,), daemon=True).start()
 
     # --- one order
-    def order(self, by_key):
+    def order(self, phrase):
+        """`phrase` is what the ear is hearing with the microphone open, or None when the talk key is down."""
         try:
-            self._order(by_key)
+            self._order(phrase)
         finally:
+            self.meanwhile.end()
             self.ahead.cancel()
 
-    def _order(self, by_key):
-        self.halted, self.spoken, self.reading, self.shown = False, "", None, None
+    def _order(self, phrase):
+        by_key = not phrase
+        self.hands.halted.clear()
+        self.hands.again()
+        self.left, self.spoken, self.reading, self.shown = False, "", None, None
         self.bar("listen")
         self.judge.reset()
         self.routes.reset()
@@ -204,10 +237,11 @@ class Session:
         self.ahead.start()
         if by_key or not self.ear.live:
             self.ahead.go()
-        heard = self._listen()
+        heard = self._listen(phrase or self.ear.held())
         if not heard.text:
             return self.bar("stop", "No te oí. Intenta otra vez") if (by_key or self.unheard) and not self.bar.offline else self.bar.rest()
         self.busy = True
+        self.meanwhile.begin(heard.text, phrase)
         self.bar("work", heard.text)
         if is_stop(heard.text):
             return self.bar(*STOPPED)
@@ -216,11 +250,11 @@ class Session:
         self._clock(heard)
 
         def touched():
-            return self.halted or by_key and self.hands.when * 1000 > heard.ended  # a key pressed after the order
+            return self.hands.halted.is_set() or by_key and self.hands.when * 1000 > heard.ended  # a key pressed after the order
 
-        if touched():
-            return self.bar(*STOPPED)
-        told = self.steps.run(heard, touched) if self.steps.wants(way) else self.do(way, heard.text, heard)
+        told = STOPPED if touched() else self.steps.run(heard, touched) if self.steps.wants(way) else self.do(way, heard.text, heard)
+        if self.left:  # the piece already shows the new one
+            return self.steps.finished(heard.text, LEFT)
         if not told or told == NOT_AN_ORDER and not by_key:  # with the microphone open, most talk is not for the computer
             return self.bar.rest()
         self.ear.heard = time.time()
@@ -236,11 +270,11 @@ class Session:
         state, text, *_ = told
         return state, f"{text}. Cierra {self.routes.called(page.tree.win)} y ábrelo otra vez: así veo sus botones", 10
 
-    def _listen(self):
+    def _listen(self, phrase):
         """Shows the words as they are said, until the order ends. Everything else is worked out meanwhile."""
         began, self.unheard = None, False
         while True:
-            m = self.ear.next()
+            m = phrase.next()
             event, words = m["e"], m.get("texto")
             if event == "empieza":
                 began = m["t"]
@@ -277,7 +311,7 @@ class Session:
         """What ends in one program. Returns what to tell the person."""
         if self._leaves(way):
             before, opens = self.desktop.focused(), opens_something(way.to)
-            self.hands.person.clear()
+            self.hands.again()
             try:
                 done = self.routes.go(way, phrase, self.hands, self.page.tree and self.screen, self._allow_window)
             except Unclear as x:
@@ -289,7 +323,7 @@ class Session:
             if not opens and (way.to in self.routes.actions or self.routes.arrange.handles(way.to)):
                 return "stop", "No pude hacerlo", 5
         self.ahead.ready()
-        if self.halted:
+        if self.hands.halted.is_set():
             return STOPPED
         self.ahead.stop()
         if self.why:
@@ -307,7 +341,7 @@ class Session:
         way = self.routes.answer(phrase)
         if not opens_something(way.to) and self._leaves(way):  # «open it and make it full screen», «open it and play something»
             return self.do(way, phrase, heard)
-        if self.halted:
+        if self.hands.halted.is_set():
             return STOPPED
         return ("stop", self.why, 6) if self.why else self._act(phrase, heard)
 

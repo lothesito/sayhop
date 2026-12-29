@@ -76,8 +76,11 @@ def serve(session, keys, hands):
             continue
         if what == "deaf":
             sys.exit("Se cerró el oído.")
+        phrase = None if what == "key" else what
+        if phrase and not phrase.wanted():
+            continue
         try:
-            session.order(what == "key")
+            session.order(phrase)
         except Unreadable as x:
             session.bar("stop", str(x), 6)
         except Exception as x:

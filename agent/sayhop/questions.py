@@ -54,6 +54,16 @@ FOLLOWS = _yes_no(
     "Sí: corrige, rechaza, cambia o continúa lo anterior, o señala algo que solo se sabe por lo anterior: «no, en el otro», «ábrelo desde ahí», «no quería eso», «y ahora mándalo».",
     "No: es un pedido nuevo que se entiende solo, aunque sea en el mismo programa, o no es un pedido.",
 )
+# With the microphone open. 194 of 196 made-up phrases were right, and no talk left an order half done
+MEANWHILE = dict(
+    type="choice",
+    instructions="El micrófono de una computadora que se maneja con la voz está abierto, y oye también lo que la persona conversa con otros. En «haciendo» está lo que la computadora hace ahora mismo. Mientras tanto se oye esta frase, escrita por un transcriptor que se equivoca con los nombres. ¿Qué es?",
+    criteria=dict(
+        cambia="Otro pedido para la computadora, o una corrección de lo que está haciendo: algo que se hace en ella, como abrir, buscar, escribir, mostrar, tocar música o responder una pregunta.",
+        sigue="Un agregado a lo que está haciendo: «y…», «también», «después», «cuando termines».",
+        nada="Nada para ella: una conversación, un comentario sobre lo que hace, algo que solo puede hacer una persona, una palabra suelta, o lo mismo que ya está haciendo, repetido o para apurarla.",
+    ),
+)
 TAB = "La persona pide abrir un sitio web, y ya tiene abiertas estas pestañas en su navegador. ¿Con cuál queda hecho todo lo que pide, solo con pasar a ella? La frase viene de un transcriptor que escribe los nombres como le suenan: compara cómo suenan."
 NEW_TAB = "Con ninguna: pide buscar algo que no se ve en estas pestañas, aunque el sitio ya esté abierto, o pide otro sitio, la portada de un buscador, una pestaña nueva, u otra página, video, producto o cuenta."
 SITE = dict(type="extract_text", instructions="Nombre o dirección del sitio web que la persona quiere abrir. Nulo si no lo dijo.")

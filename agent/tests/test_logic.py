@@ -116,11 +116,11 @@ class NoNetwork(unittest.TestCase):
 
     def test_the_ear_tells_it(self):
         ear, heard = Ear.__new__(Ear), []
-        ear._said, ear.network = queue.Queue(), heard.append
+        ear._held, ear.network = queue.Queue(), heard.append
         ear.process = SimpleNamespace(stdout=['{"e": "red", "hay": false}', '{"e": "red", "hay": true}'])
-        ear._read(lambda words: None, lambda what: None)
+        ear._read(None, None, lambda what: None)
         self.assertEqual(heard, [False, True])
-        self.assertEqual(ear._said.get()["e"], "final", "only that it ended")
+        self.assertEqual(ear.held().next()["e"], "final", "only that it ended")
 
 
 class Clear(unittest.TestCase):
@@ -630,6 +630,7 @@ class Answers(unittest.TestCase):
             wait_page=lambda *a: True,
             do=lambda way, text, heard: self.did.append(text) or ("ok", "Listo"),
             point=lambda n: self.did.append(n) or True,
+            think=lambda work: work(),
         )
         self.steps = Steps(s)
 
@@ -825,8 +826,7 @@ class Early(unittest.TestCase):
             dict(e="texto", texto="abre la caja", t=4),
             dict(e="final", texto=" abre la caja", fin_voz=4, t=5),
         ]
-        s.ear = SimpleNamespace(next=lambda: L.pop(0))
-        self.assertEqual(s._listen(), Heard("abre la caja", 4, 5))
+        self.assertEqual(s._listen(SimpleNamespace(next=lambda: L.pop(0))), Heard("abre la caja", 4, 5))
         self.assertEqual(told, [("hear", "abre"), ("hear", "abre la caja"), ("hear", "abre la caja")])
         self.assertFalse(self.read.is_set())
         self.assertEqual(self.did, ["read"])

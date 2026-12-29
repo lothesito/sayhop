@@ -129,6 +129,7 @@ def sent(to, *words, times=1, file="sent"):
     return check
 
 
+SUM = "suma siete más ocho en la calculadora y anota el resultado en el editor de texto"
 CASES = dict(
     # written is not sent
     chat=(
@@ -253,11 +254,24 @@ CASES = dict(
         {},
         [
             (
-                "suma siete más ocho en la calculadora y anota el resultado en el editor de texto",
+                SUM,
                 lambda w: bool(re.search(r"\b15\b", texts(w))) and "Lista de prueba" in texts(w),
             )
         ],
     ),
+    # said while it works, with the microphone open: another order leaves that one, and talk with somebody else changes nothing
+    change=(
+        ["kclock"],
+        {},
+        [
+            (SUM + " || Abre Google.", page_in_front),
+            (
+                SUM + " || abre el editor de texto y escribe que mañana hay reunión a las nueve",
+                lambda w: "reuni" in texts(niri("focused-window")).lower() and not re.search(r"\b15\b", texts(niri("focused-window"))),
+            ),
+        ],
+    ),
+    talk=(["kwrite", F + "/notas.txt"], {}, [(SUM + " || Pásame la sal, porfa.", lambda w: bool(re.search(r"\b15\b", texts(w))))]),
     # the data is in one window and goes to another that is not open yet
     carry=(
         ["dolphin", "--new-window", F],
@@ -477,6 +491,7 @@ def main(names):
                 time.sleep(0.5)
                 m.close()
             for i, (f, check, *yes) in enumerate(orders):
+                assert OPEN or " || " not in f, "it needs the microphone open"
                 assert niri("focused-window")["id"] not in start, "another window has the focus"
                 OPEN or key("abajo")
                 time.sleep(0.1)
@@ -485,7 +500,8 @@ def main(names):
                     ["pacat", "--device=" + SINK, "--raw", "--format=s16le", "--rate=24000", "--channels=1", "--latency-msec=20"],
                     input=voices.said(f),
                 )
-                first = began + len(voices.said(f.split(" | ")[0])) / 48000
+                before, gap, last = f.rpartition(" || ")
+                first = began + len(voices.said(before + gap + last.split(" | ")[0])) / 48000
                 OPEN or key("arriba")
                 LAST[0] = ""
                 l = until("[ok]", "[stop]", "[ask]", "[answer]")

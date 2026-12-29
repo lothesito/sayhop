@@ -78,7 +78,7 @@ More than this is slow, in seconds: `hear` 1.5, `decide` 1, `extract` 2, `plan` 
 - Write the test first, and see it fail. From `agent/`:
 
 ```bash
-python3 -m unittest tests.test_logic tests.test_engine tests.test_contract tests.test_dialects tests.test_trial tests.test_atspi
+python3 -m unittest tests.test_logic tests.test_engine tests.test_contract tests.test_dialects tests.test_trial tests.test_atspi tests.test_meanwhile
 node --test tests/ending.test.mjs tests/room.test.mjs tests/ear.test.mjs
 ruff check . && ruff format --check .
 ```

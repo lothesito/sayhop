@@ -12,6 +12,7 @@ from typing import NamedTuple
 import providers
 
 from . import models
+from .patience import Stopped, take
 from .words import plain
 
 PATIENCE = 2.5  # seconds before the second one starts
@@ -172,13 +173,13 @@ def split_lines(events, paid):
 
 
 class Planner:
-    def __init__(self, ledger):
-        self.ledger = ledger
+    def __init__(self, ledger, stopped=lambda: False):
+        self.ledger, self.stopped = ledger, stopped
 
     def plan(self, text, before, done, phrase, gestures=False):
         """The lines of the plan, while it is written: the first click does not wait for the last one."""
         ask = lambda role, model: self._write(role, models.writing(model, messages(model, text, before, done, phrase, gestures)))
-        race = _Race(self.ledger)
+        race = _Race(self.ledger, self.stopped)
         race.enter("plan", lambda: ask("plan", models.PLANNER))
         return race.winner(lambda: race.enter("backup", lambda: ask("backup", models.BACKUP)))
 
@@ -206,8 +207,8 @@ class _Race:
 
     ENDED, NOTHING = object(), object()
 
-    def __init__(self, ledger):
-        self.ledger = ledger
+    def __init__(self, ledger, stopped):
+        self.ledger, self.stopped = ledger, stopped
         self.said = queue.Queue()
         self.running = 0
 
@@ -231,7 +232,9 @@ class _Race:
         winner, called, end = None, False, time.perf_counter() + 25
         while time.perf_counter() < end:
             try:
-                name, line = self.said.get(timeout=20 if called or winner else PATIENCE)
+                name, line = take(self.said, self.stopped, 20 if called or winner else PATIENCE)
+            except Stopped:
+                return
             except queue.Empty:
                 if called or winner:
                     return
