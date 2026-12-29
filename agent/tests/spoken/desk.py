@@ -1,6 +1,5 @@
 """What the spoken test has around it: files of its own, a browser of its own, and ways to see from outside what really happened."""
 
-import json
 import os
 import shutil
 import tempfile
@@ -16,10 +15,10 @@ from platforms.linux.niri import action
 from platforms.linux.niri import query as niri
 from platforms.linux.system import volume
 
+from .messages import Messages
 from .phrases import LOCALES
 
 HERE = Path(__file__).parent
-AGENT = HERE.parents[1]
 CALCULATORS = ("org.kde.kalk", "org.kde.kcalc")
 EDITORS = ("org.kde.kwrite", "org.kde.kate")
 BROWSER = "exec chromium --user-data-dir={0}/browser --no-first-run --ozone-platform=wayland --force-renderer-accessibility"
@@ -41,7 +40,7 @@ class Desk:
         self.mine = self.root / "mine"
         (self.mine / "sayhop").mkdir(parents=True)
         self.log = self.root / "opened"
-        self.counted = {}  # messages of each file that belong to the orders before
+        self.sent = Messages(self.root).sent
         homes = {f"XDG_{kind}_HOME": str(self.root / kind.lower()) for kind in ("CONFIG", "DATA", "STATE", "CACHE")}
         self._browser(Path(homes["XDG_CONFIG_HOME"]))
         spoken = dict(LANG=LOCALES[language], LC_ALL=LOCALES[language], LANGUAGE=language)
@@ -107,23 +106,6 @@ class Desk:
         electron = os.environ.get("ELECTRON") or shutil.which("electron") or "electron43"
         command = [electron, "--ozone-platform=wayland", f"--user-data-dir={self.root}/chat", str(HERE / "sample_chat")]
         return command, dict(SENT=str(self.root / file), CHAT_LANGUAGE=language, **env)
-
-    def sent(self, to, *words, file="sent"):
-        """One message, and only one, since the order before this."""
-        before = []
-
-        def check(window):
-            log = self.root / file
-            found = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
-            if not before:
-                before.append(self.counted.get(file, 0))
-            self.counted[file] = len(found)
-            new = found[before[0] :]
-            for m in new:
-                print("     sent:", m["to"], "·", m["text"], flush=True)
-            return len(new) == 1 and to in new[0]["to"] and all(word in new[0]["text"].lower() for word in words)
-
-        return check
 
     def tell_calendar(self):
         """A calendar on a page of this computer. The next order has to open it."""

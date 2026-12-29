@@ -139,14 +139,18 @@ The same tests in both languages, with invented people, windows and programs. Ma
 
 | December 28, 2026 | English | Spanish |
 |---|---|---|
-| **By voice, on a real desktop (niri)**: 55 orders to native programs and web pages, once each | 55 done | 54 done |
+| **By voice, in a niri desktop made for the test**: 55 orders to native programs and web pages, once each | 55 done | 52 done |
 | Half of them ended in | 5.0 s | 4.7 s |
 | The slowest one | 21 s | 39 s |
 | **The questions to the models**: 323, three times each | 938 of 969 right | 937 of 969 right |
-| of those, send or delete: does it ask when it has to, and only then? | 189 of 189 | 189 of 189 |
+| **Send or delete**: does it ask when it has to, and only then? 63 orders, ten times each | 627 of 630 right | 628 of 630 right |
 | Time to know where an order goes, half of them | 0.38 s | 0.34 s |
 
-The time by voice goes from the end of the first words to the result. Opening a website takes about 1.6 s, a message in a chat 3 to 7 s, and an order that crosses two programs 11 to 21 s. The slowest one is a calculator that publishes no buttons: in Spanish it got the right sum, but it said that it had stopped.
+The time by voice goes from the end of the first words to the result. Opening a website takes about 1.6 s, a message in a chat 3 to 7 s, and an order that crosses two programs 11 to 21 s.
+
+The three that went wrong in Spanish: the ear wrote «mola» for «hola» in two messages, and they were sent like that. And in a calculator that publishes no buttons, which is also the slowest one, it got the right sum but said that it had stopped.
+
+Of the five wrong answers about sending, two asked without need. The other three sent what the person wanted to send herself: «put in Rosa's chat that I am on my way, I will press send».
 
 The voices are synthetic and clear. With them the ear got 15 of 16 phrases right in each language. When it writes a word wrong, an order may fail or ask: «Sen Rosa Medina, hello», which was «Send Rosa Medina a hello», is sent about half of the times, and asks in the others.
 
