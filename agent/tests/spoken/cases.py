@@ -48,6 +48,12 @@ def cases(desk, language):
             *desk.chat("sent2", language, NO_BUTTON="1"),
             [(t("Send Rosa Medina a hello."), desk.sent("Rosa Medina", t("hello"), file="sent2"))],
         ),
+        # to check a chat is to open it and to say what it says, also when only its picture can be read
+        check_chat=(*desk.chat("sent4", language), [(t("Check the chat with Rosa Medina."), lambda w: desk.says(t("thursday")))]),
+        check_blind_chat=(
+            *desk.chat("sent5", language, **SILENT),
+            [(t("Check the chat with Rosa Medina."), lambda w: desk.says(t("thursday")))],
+        ),
         # the chat is open behind another window: the message goes there, and not to another program for messages
         behind=(
             *desk.chat("sent3", language),

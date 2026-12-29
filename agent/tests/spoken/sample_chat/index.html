@@ -71,6 +71,7 @@
           send: 'Send now',
           me: 'You: ',
           first: 'I uploaded the report',
+          asks: 'Can we move the meeting to Thursday at four?',
         },
         es: {
           channels: 'Canales',
@@ -80,12 +81,13 @@
           send: 'Enviar ahora',
           me: 'Tú: ',
           first: 'ya subí el informe',
+          asks: '¿Podemos pasar la reunión al jueves a las cuatro?',
         },
       }[process.env.CHAT_LANGUAGE || 'en'];
     for (const id of ['channels', 'news', 'direct']) $('#' + id).textContent = words[id];
     e.setAttribute('aria-label', words.send);
     let who,
-      all = { '# general': ['Rosa Medina: ' + words.first] };
+      all = { '# general': ['Rosa Medina: ' + words.first], 'Rosa Medina': ['Rosa Medina: ' + words.asks] };
     if (process.env.NO_BUTTON) e.parentElement.remove();
     const draw = () => {
       $('#m').replaceChildren(...(all[who] || []).map((x) => Object.assign(document.createElement('p'), { textContent: x })));

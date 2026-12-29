@@ -129,8 +129,13 @@ class Routes:
                 names.setdefault(p.name, p)
         return list(names.values())
 
+    def named(self, w):
+        """The name of the program of a window, for the person to read."""
+        p = self.known.get(w.app.lower())
+        return p.name if p else w.name
+
     def called(self, w):
-        """How a person calls a window: a program may say «kwrite» of itself and be the text editor for everybody else."""
+        """How a person calls a window, for a model: a program may say «kwrite» of itself and be the text editor for everybody else."""
         p = self.known.get(w.app.lower())
         return w.name if not p else f"{p.name} ({p.about[:60]})" if p.about else p.name
 

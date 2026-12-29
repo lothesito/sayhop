@@ -4,6 +4,7 @@
 ORDERS = {
     "Send Rosa Medina a hello.": "Mándale un hola a Rosa Medina.",
     "Text anybody that I just got here.": "Escríbele a cualquiera que ya llegué.",
+    "Check the chat with Rosa Medina.": "Revisa el chat de Rosa Medina.",
     "Open the calculator.": "Abre la calculadora.",
     "Open Google.": "Abre Google.",
     "Open YouTube.": "Abre YouTube.",
@@ -69,6 +70,7 @@ SHOWN = {
     "meeting": "reuni",
     "hello": "hola",
     "got here": "llegué",
+    "thursday": "jueves",
     "cooking": "cocina",
     "motorbike": "moto",
     "undo": "deshacer",

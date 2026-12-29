@@ -110,7 +110,7 @@ Sayhop speaks **English and Spanish**, and starts in the one of your system. To 
 - **In a document, «type…» adds text; it does not erase what you had.** It goes at the cursor or at the end. It replaces everything only if you ask for that: «delete everything and type…». One-line fields, like a search box, are replaced.
 - **Some programs publish no buttons, or hide part of them** (menus, icons, files). It reads those from a picture of the window. That works, but it is slow: see The product.
 - **It never writes a new line**: in a chat, that key sends the message. A list goes in one line.
-- **On Linux, reopen Slack and other Electron or Chromium apps after `sayhop start`** to make them fast. They only publish their buttons if accessibility was on when they opened. Firefox needs no restart. Sayhop tells you when one of them has to be opened again.
+- **On Linux, reopen Slack and other Electron or Chromium apps after `sayhop start`** to make them fast. They only publish their buttons if accessibility was on when they opened. Firefox needs no restart. Quit them first: closing the window leaves some of them in the tray. Sayhop tells you once when restarting one would make it faster.
 - **If what you ask for is already open in a tab, it goes to that tab** (Linux), also when the ear writes its name as it sounds: «open signals» is the tab of SigNoz. Name a browser, «open YouTube in Chromium», and it uses that one. Otherwise it uses the one in front, or your usual one.
 - **It remembers the last three orders and how they ended**, so «no, not there, open it in Chromium» makes sense.
 

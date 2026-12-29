@@ -264,13 +264,19 @@ class Session:
         self.bar(*self.advise(told))
 
     def advise(self, told):
-        """A program that was open before Sayhop may publish nothing, and then everything in it is slower. It is said once."""
+        """A program that was open before Sayhop may publish nothing, and then everything in it is slower. It is said once, and never beside an answer."""
         page = self.page
-        if not page.tree or not page.blind or page.tree.win.app in self.advised or not here.opened_too_early(page.tree.win):
+        if (
+            told[0] != "ok"
+            or not page.tree
+            or not page.blind
+            or page.tree.win.app in self.advised
+            or not here.opened_too_early(page.tree.win)
+        ):
             return told
         self.advised.add(page.tree.win.app)
         state, text, *_ = told
-        return state, say("{}. Close {} and open it again: then I can see its buttons", text, self.routes.called(page.tree.win)), 10
+        return state, say("{}. If you restart {}, I will be faster next time", text, self.routes.named(page.tree.win)), 10
 
     def _listen(self, phrase):
         """Shows the words as they are said, until the order ends. Everything else is worked out meanwhile."""

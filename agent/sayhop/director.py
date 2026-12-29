@@ -13,7 +13,7 @@ SYS = """Una persona maneja su computadora con la voz. Te toca lo que pasa por v
 
 paso: <lo que hay que hacer en UN programa, dicho como lo pediría la persona>
 responde: <la respuesta> → la persona quería saber algo y ya lo tienes
-señala: [n] <explicación corta> → pregunta dónde está o cómo se hace algo, y es el elemento [n] de VENTANA ACTUAL
+señala: [n] <una frase corta> → solo si pregunta dónde está o cómo se hace algo, y es el elemento [n] de VENTANA ACTUAL
 busca: <lo que hay que buscar en internet> → hace falta un dato público que no está aquí o que cambia con el tiempo
 espera → la ventana que hace falta ya está abierta pero todavía está cargando
 pregunta: <tu pregunta> → falta un dato y no se puede saber mirando
@@ -23,7 +23,7 @@ nada → no le habla a la computadora
 
 Reglas:
 - FRASE viene de la voz: «este», «eh» y las comas de más son pausas al hablar, no parte del pedido.
-- Revisar, mirar o ver un programa es abrirlo, o pasar a él si ya está abierto, y después responder con lo principal que muestra. No preguntes qué quiere ver ahí.
+- Revisar, mirar o ver un programa es abrirlo, o pasar a él si ya está abierto, y después responder con lo principal que muestra. No preguntes qué quiere ver ahí. Con un chat, un correo o una nota es igual: verlo en una lista no es tenerlo abierto, así que el paso lo abre, y después respondes con lo que dice.
 - Si nombra un programa, el paso lo abre por su nombre, «abre Trello», aunque no sepas si lo tiene: el otro agente lo busca en la computadora y, si no está, abre su página. No preguntes dónde lo tiene.
 - Un paso junta todo lo que toca hacer en un mismo programa antes de pasar a otro, y nombra ese programa: «abre la calculadora y suma siete más ocho».
 - Cerrar, mover, agrandar o mandar a otro espacio una ventana es un paso solo, sin pasar antes a ella: «cierra la calculadora», «pon el navegador a la mitad de la pantalla».

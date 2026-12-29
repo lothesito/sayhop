@@ -57,3 +57,30 @@ test "without a list of microphones it is the one of the system" {
     s.facts.mic = 7
     assert mic_name(s, 24) == "the system microphone"
 }
+
+fn told(look: str) -> str {
+    let open = "{"
+    let close = "}"
+    "${open}\"facts\": ${open}\"look\": \"${look}\", \"shape\": \"index\", \"talk\": \"\", \"stop\": \"\", \"catching\": \"\", \"note\": \"\", \"mics\": [], \"mic\": 0, \"mute\": 180, \"language\": \"en\", \"chosen\": \"\"${close}${close}"
+}
+
+test "the piece shows an animation when it is chosen in the window, and then rests" {
+    let s = at_rest("")
+    apply(mut s, told("glass"), 1000)
+    assert is_small(s)  // how it was when it started
+    apply(mut s, told("swarm"), 2000)
+    assert !is_small(s)
+    assert label(s) == "Swarm"
+    assert !forget(mut s, 3000)
+    assert forget(mut s, 2001 + TRIAL)
+    assert is_small(s)
+}
+
+test "an animation that is chosen while it listens changes there, without its name" {
+    let s = at_rest("")
+    apply(mut s, told("glass"), 1000)
+    s.kind = "listen"
+    apply(mut s, told("trail"), 2000)
+    assert s.look == .Trail
+    assert label(s) == "I am listening"
+}

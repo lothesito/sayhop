@@ -32,7 +32,7 @@ fn run_piece() -> u8 needs { std.sys.Stdio, std.sys.Env, ui.WindowHost, ui.Wayla
         if feed(mut s, mut input) is .Some(new) { if new { scene.invalidate() } } else { break }
         let now = std.perf.now_ns()
         if forget(mut s, now) { scene.invalidate() }
-        move_voices(mut s, now - last, s.unfolded)
+        move_voices(mut s, now - last, s.unfolded || is_trial(s))
         last = now
         if is_moving(s) { scene.invalidate() }
         if wake is .Some(k) { let _ = k.rearm() }
