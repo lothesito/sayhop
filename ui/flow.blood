@@ -12,20 +12,31 @@ pub struct Piece { words: str, choice: Choice, tied: bool }
 /// Where a piece goes: its line, and how far from the left.
 @derive(Copy) pub struct Spot { line: u64, x: f32 }
 
+/// The hole that is written first, and where. None when there is none.
+fn first_hole(words: str) -> (Choice, u64) {
+    let best: (Choice, u64) = (.None, words.len())
+    for c in CHOICES {
+        let hole = "{${choice_word(c)}}"
+        if words.contains(hole) {
+            let at = words.find(hole) catch { _ => 0 }
+            if at < best.1 { best = (c, at) }
+        }
+    }
+    best
+}
+
 fn pieces(sentence: str) -> Vec<Piece> {
     let out: Vec<Piece> = []
     for word in sentence.split(" ") {
         let rest = "${word}"
         let tied = false
-        for c in CHOICES {
-            let hole = "{${choice_word(c)}}"
-            if rest.contains(hole) {
-                let at = rest.find(hole) catch { _ => 0 }
-                if at > 0 { out.push(Piece { words: rest[0..at].clone(), choice: .None, tied }); tied = true }
-                out.push(Piece { words: "", choice: c, tied })
-                tied = true
-                rest = rest[at + hole.len()..rest.len()].clone()
-            }
+        loop {
+            let (c, at) = first_hole(rest)
+            if c is .None { break }
+            if at > 0 { out.push(Piece { words: rest[0..at].clone(), choice: .None, tied }); tied = true }
+            out.push(Piece { words: "", choice: c, tied })
+            tied = true
+            rest = rest[at + choice_word(c).len() + 2..rest.len()].clone()
         }
         if rest.len() > 0 { out.push(Piece { words: rest.clone(), choice: .None, tied }) }
     }

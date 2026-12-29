@@ -38,3 +38,12 @@ test "the shortest line decides how full it looks, and the last one does not cou
     assert shortest(got, wide) == 45.0
     assert shortest(flow(pieces("aa"), [20.0], 5.0, 46.0), [20.0]) == 20.0
 }
+
+test "two holes in the same word come out in the order they are written" {
+    let got = pieces("say {mic}/{talk}.")
+    assert got.len() == 5
+    assert got[1].choice == .Mic
+    assert got[2].words == "/"
+    assert got[3].choice == .Talk
+    assert got[4].words == "."
+}

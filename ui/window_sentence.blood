@@ -14,13 +14,15 @@ fn sentence_words(s: State) -> str { say(s, "Tap {talk} and I listen through {mi
 /// The words of a choice, inside a sentence.
 fn choice_words(s: State, c: Choice) -> str {
     match c {
-        .Mic => if s.facts.mic == 0 { say(s, "the system microphone") } else { fitted(s.facts.mics[s.facts.mic], 22, false) },
+        .Mic => mic_name(s, 22),
         .Mute => mute_words(s, s.facts.mute),
         .Look => look_name(s, s.look),
         .Speech => if s.facts.chosen == "" { say(s, "the language of the system") } else if s.facts.chosen == "es" { "español" } else { "English" },
         _ => "",
     }
 }
+/// The one in use. The list comes from the agent, and it may be shorter than what was chosen.
+fn mic_name(s: State, most: u64) -> str { if s.facts.mic > 0 && s.facts.mic < s.facts.mics.len() { fitted(s.facts.mics[s.facts.mic], most, false) } else { say(s, "the system microphone") } }
 fn mute_words(s: State, sec: u64) -> str { if sec % 60 != 0 { "${sec} s" } else if sec == 60 { say(s, "1 minute") } else { "${sec / 60} ${say(s, "minutes")}" } }
 
 /// Where everything goes, for one size of the letter.

@@ -52,7 +52,7 @@ fn spanish(words: str) -> str {
         "To say yes, tap the one to talk twice. Click a key to change it." => "Para decir que sí, toca dos veces la de hablar. Haz clic en una tecla para cambiarla.",
         "Stop, twice" => "Parar, dos veces",
         "Listens through" => "Oye por",
-        "Stops listening after" => "Deja de oír a los",
+        "Stops listening after" => "Deja de oír tras",
         "Speaks" => "Habla",
         "Language" => "Idioma",
         "System" => "Sistema",

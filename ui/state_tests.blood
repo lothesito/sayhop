@@ -42,3 +42,18 @@ test "the words that travel come back as the same thing" {
     for l in LANGUAGES { assert language_from(language_word(l)) == l }
     assert shape_from("round") == .Sentence
 }
+
+test "a new shape also gives up a shortcut that waits for its keys" {
+    let s = at_rest("talk")
+    assert answer(mut s, .Show(.World)) == "catch none\nshape world\n"
+}
+
+test "without a list of microphones it is the one of the system" {
+    let s = at_rest("")
+    assert mic_name(s, 24) == "the system microphone"
+    s.facts.mics = ["System default", "Headset"]
+    s.facts.mic = 1
+    assert mic_name(s, 24) == "Headset"
+    s.facts.mic = 7
+    assert mic_name(s, 24) == "the system microphone"
+}

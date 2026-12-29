@@ -20,7 +20,7 @@ fn world(s: State, mut v: ui.View<Msg>) {
     // its name, as big as fits beside the choices
     let name = look_name(s, s.look)
     let fits = (w - EDGE * 2.0 - 300.0) / tight_width(s, mut v, name, 100.0) * 100.0
-    let size = if fits > 118.0 { 118.0 } else { fits }
+    let size = std.f32.clamp(fits, 24.0, 118.0)  // a tiled desktop opens it very narrow for an instant
     placed(mut v, "called ${look_word(s.look)}", EDGE - size * 0.05, h - 70.0 - size * 1.12) { mut v =>
         let come = v.spring("come", 1.0, motion.REFLOW)
         v.col("rise", ui.Box { w: .Hug, h: .Hug, pad: ui.Insets { left: 0.0, right: 0.0, top: 30.0 * (1.0 - come), bottom: 0.0, specified: true }, style: v.style(ui.Style { opacity: come }) }) { mut v => tight(s, mut v, name, size, WHITE) }
@@ -62,7 +62,7 @@ fn world_row(s: State, mut v: ui.View<Msg>, c: Choice) {
         } else {
             v.row("hit", ui.Box { w: .Hug, h: .Fill, align: .Center, gap: 9.0 }) { mut v =>
                 v.text("what", what, v.style(letter(s, 0xd5d5dc, 13.0)))
-                let words = match c { .Mic => fitted(s.facts.mics[s.facts.mic], 24, false), .Mute => mute_words(s, s.facts.mute), _ => language_name(s, language_from(s.facts.chosen)) }
+                let words = match c { .Mic => mic_name(s, 24), .Mute => mute_words(s, s.facts.mute), _ => language_name(s, language_from(s.facts.chosen)) }
                 v.text("is", words, v.style(ui.Style { color: .Some(hex(0xe4e4e9, 1.0)), hover_color: .Some(hex(0xffffff, 1.0)), inherit_hover: true, font: big(s, 17.0) }))
             }
             v.on_click(.Choose(c))

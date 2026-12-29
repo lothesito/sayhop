@@ -34,7 +34,7 @@ jobs:
       - name: Install, as a person would
         run: ./sayhop setup < /dev/null || true   # it ends with an error because there is no key
       - name: Unit tests of the screens
-        run: cd ui && blood test flow_tests.blood state_tests.blood
+        run: cd ui && blood test flow_tests.blood state_tests.blood look_glass_tests.blood
       - name: The command speaks the language of the system
         run: |
           ./sayhop status | tee /dev/stderr | grep -qx "It is off."

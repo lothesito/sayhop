@@ -10,7 +10,6 @@ const LIGHT: [f32; 3] = [-0.42, -0.62, 0.66]
 
 /// The outline at `i`: a corner of the pointer and the way out from it. Five steps round each tip, one at the notch.
 fn rim_at(i: u64) -> (f32, f32, f32, f32) {
-    if i % RIM == 5 { return (19.0 - 11.2, 10.2 - 11.2, 0.936, 0.351) }
     let j = i % RIM
     if j == 10 { return (12.6 - 11.2, 12.6 - 11.2, 0.777, 0.777) }
     let (x, y, from, to, k): (f32, f32, f32, f32, f32) = if j < 5 { (-6.2, -6.2, 2.79, 5.06, j.to_f32() / 4.0) } else if j < 10 { (7.8, -1.0, -1.22, 1.21, (j - 5).to_f32() / 4.0) } else { (-1.0, 7.8, 0.36, 2.79, (j - 11).to_f32() / 4.0) }
@@ -71,8 +70,11 @@ fn glass_wall(mut c: ui.canvas.Ctx, o: Voice, x: f32, y: f32, k: f32) {
         let q = corner(i + 1, 0, 1.0, lean, yaw, size, at, o.done)
         let r = corner(i + 1, 0, -1.0, lean, yaw, size, at, o.done)
         let s = corner(i, 0, -1.0, lean, yaw, size, at, o.done)
-        fill(mut c, p, q, r)
-        fill(mut c, p, r, s)
+        // it goes from the front to the back, so the part that is seen turns like the back
+        if facing(p, q, r) < 0.0 || facing(p, r, s) < 0.0 {
+            fill(mut c, p, q, r)
+            fill(mut c, p, r, s)
+        }
     }
 }
 /// How it is turned, how big it is and where.

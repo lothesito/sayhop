@@ -61,7 +61,7 @@ fn answer(mut s: State, m: Msg) -> str {
         .Quit => "quit\n",
         .Choose(c) => { s.open = if s.open == c { .None } else { c }; if s.facts.catching != "" { "catch none\n" } else { "" } },
         .Leave => if s.facts.catching != "" { "catch none\n" } else { "" },
-        .Show(x) => { s.shape = x; "shape ${shape_word(x)}\n" },
+        .Show(x) => { s.shape = x; "${if s.facts.catching != "" { "catch none\n" } else { "" }}shape ${shape_word(x)}\n" },
         .Pick(look) => { s.look = look; "look ${look_word(look)}\n" },
         .Catch(which) => match which { .None => "catch none\n", .Talk => "catch talk\n", .Stop => "catch stop\n" },
         .Microphone(i) => "mic ${i}\n",

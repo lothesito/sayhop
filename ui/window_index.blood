@@ -16,7 +16,7 @@ fn index(s: State, mut v: ui.View<Msg>) {
     let widest: f32 = 1.0
     for p in PAGES { let w = tight_width(s, mut v, page_name(s, p), 100.0); if w > widest { widest = w } }
     let fits = (v.width() - EDGE * 2.0 - DETAIL_W - 22.0 - STEP_IN) / widest * 100.0
-    let size = if fits > 82.0 { 82.0 } else { fits }
+    let size = std.f32.clamp(fits, 24.0, 82.0)  // a tiled desktop opens it very narrow for an instant
     let top = index_top(mut v)
     let step = size * 1.06
     let at: f32 = 0.0
