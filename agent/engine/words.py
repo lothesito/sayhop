@@ -1,32 +1,30 @@
-"""What some words mean without asking a model. The phrases of the person are in Spanish."""
+"""What some words mean without asking a model, in every language of Sayhop at the same time. The words are in language/."""
 
 import re
 import unicodedata
 
-NUMBER = r"\b(cero|un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci\w+|veint\w+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien\w*|doscient\w+|trescient\w+|mil)\b"
+from language import words
+
+NUMBER = rf"\b(?:{words('numbers')})\b"
 _NUMBER = re.compile(NUMBER)
+# A field that takes a number in figures: «Phone number», «dd/mm/aaaa».
+TAKES_DIGITS = re.compile(rf"\b(?:{words('takes_digits')})\b|\d")
 _ANY_NUMBER = re.compile(NUMBER + r"|\d")
-_STOP = re.compile(r"^\W*(para|parate|alto|stop|basta|detente|quieto|cancela|espera)([ ,.!]+(para|alto|ahi|ya|todo|espera|no sigas))*\W*$")
+_STOP = re.compile(rf"^\W*(?:{words('stop')})(?:[ ,.!]+(?:{words('stop_more')}))*\W*$")
 
 # A button with one of these may send, pay or delete.
-DANGER = re.compile(
-    r"\b(envi\w*|mand\w*|pag\w*|compr\w*|borr(?!ador)\w*|elimin\w*|public\w*|transfer\w*|firm\w*|vaci\w*|reserv\w*|confirm\w*|suscrib\w*|desinstal\w*|formate\w*|delete|send|pay|buy)\b"
-    r"|\b(hacer|realizar|finalizar|completar|colocar) (el |la )?(pedido|compra|pago)|cerrar sesion|restablec\w*|checkout|place order|submit"
-)
+DANGER = re.compile(rf"\b(?:{words('sends')}|{words('risky')})\b")
 # And one of these does, whatever a model says.
-SURELY_DANGER = re.compile(r"\b(envi\w*|pag\w*|compr\w*|elimin\w*|borr(?!ador)\w*|transfer\w*|public\w*|delete|send|pay|buy)\b")
-# These only start something: «Nuevo pago».
-STARTS = re.compile(r"(\W*)(nuev|crear|redact|agreg|\+)")
-_DO_NOT = re.compile(r"\b(no|sin) (?:(?:lo|la|los|las|le|me|se|que|te|vayas a|todavia|aun) )*(\w+)")
-COUNTER = re.compile(r"^\W*[+−–-]\W*$|\b(mas|menos|sumar|restar|aumentar|disminuir|subir|bajar|incrementar|reducir)\b")
-BIN = re.compile(r"\b(papelera|basura|reciclaje|trash|bin)\b")
-SEARCH = re.compile(r"\b(busc\w*|search|encuentr\w*|pesquis\w*)\b")
-LOADING = re.compile(r"\b(cargando|loading|espera un)|buscando")
+SURELY_DANGER = re.compile(rf"\b(?:{words('sends')})\b")
+# These only start something: «Nuevo pago», «New payment».
+STARTS = re.compile(rf"\W*(?:{words('starts')}|\+)")
+_DO_NOT = re.compile(rf"\b(?:{words('no')}) (?:(?:{words('no_filler')}) )*(\w+)")
+COUNTER = re.compile(rf"^\W*[+−–-]\W*$|\b(?:{words('counts')})\b")
+BIN = re.compile(rf"\b(?:{words('bin')})\b")
+SEARCH = re.compile(rf"\b(?:{words('search')})\b")
+LOADING = re.compile(rf"\b(?:{words('loading')})")
 # A button that closes what is in front, without accepting anything.
-CLOSES = re.compile(
-    r"\W*(mas tarde|ahora no|no,? gracias|omitir|saltar|cerrar|descartar|entendido|recordarmelo( luego| despues)?|not now|later|dismiss|close|x)?"
-    r"\W*(mas tarde|ahora no|no,? gracias|omitir|saltar|cerrar|descartar|entendido|not now|later|dismiss|close|×)\W*"
-)
+CLOSES = re.compile(rf"\W*(?:{words('closes')}|{words('later')}|x)?\W*(?:{words('closes')}|×)\W*")
 
 
 def plain(text):
@@ -52,8 +50,8 @@ def number_in_words(text):
 
 
 def forbidden(phrase):
-    """The start of each dangerous verb that the person said not to do: «no lo envíes»."""
-    return {m[2][:4] for m in _DO_NOT.finditer(plain(phrase)) if DANGER.search(m[2])}
+    """The start of each dangerous verb that the person said not to do: «no lo envíes», «do not send it»."""
+    return {m[1][:4] for m in _DO_NOT.finditer(plain(phrase)) if DANGER.search(m[1])}
 
 
 def mentions(name, roots):

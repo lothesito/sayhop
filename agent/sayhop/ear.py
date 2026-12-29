@@ -7,6 +7,7 @@ import threading
 import time
 from typing import NamedTuple
 
+import language
 import providers
 from platforms import here
 
@@ -52,7 +53,7 @@ class Phrase:
 class Ear:
     def __init__(self, level, microphone, network=lambda there: None):
         """`level(volume)` moves the piece with the voice; `network(there)` says when the transcription cannot be reached, and when it is back."""
-        settings = providers.hearing()
+        settings = providers.hearing(language.code())
         self.level, self.network = level, network
         self.live = settings["api"] == "scribe"  # the words arrive while they are said, not only at each pause
         self.open = False
@@ -91,6 +92,10 @@ class Ear:
     def use(self, microphone):
         self.tell(graba=here.recorder(HANDS, microphone))
 
+    def speak(self):
+        """The person chose another language."""
+        self.tell(idioma=providers.hearing(language.code())["idioma"])
+
     def held(self):
         """The phrase that is being said with the talk key down."""
         while (phrase := self._held.get()).dropped:
@@ -115,7 +120,7 @@ class Ear:
                 self.level(m["v"])
             elif event == "red":
                 self.network(m["hay"])
-            elif event == "error" and m["m"].startswith("no pude abrir"):
+            elif event == "error" and m["m"].startswith("the microphone"):
                 print("hearing:", m["m"], flush=True)
             elif event == "empieza":
                 phrase = Phrase()

@@ -4,6 +4,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
+import language
 import providers
 from engine import models
 
@@ -28,7 +29,8 @@ Reglas:
 - Cerrar, mover, agrandar o mandar a otro espacio una ventana es un paso solo, sin pasar antes a ella: «cierra la calculadora», «pon el navegador a la mitad de la pantalla».
 - Si hay que abrir un programa y después acomodar su ventana, son dos pasos: primero «abre el reloj» y nada más; cuando esté en HECHO, «pon el reloj en pantalla completa».
 - Si un dato sale de una ventana, primero hace falta un paso que la muestre: «pasa a la calculadora». Después cópialo tal cual de VENTANA ACTUAL dentro del paso que lo usa: «pasa al editor y escribe 15 al final». Nunca digas «el resultado» ni «eso»: el otro agente no lo sabe.
-- HECHO es lo que ya salió bien. No lo repitas.
+- HECHO es lo que ya salió bien. No lo repitas. Si pidió cerrar una cosa y HECHO dice que ya la cerraste, es «listo»: que otras ventanas sigan abiertas es normal.
+- La primera palabra de tu línea es siempre una de las de arriba, en español. Lo que va después de «responde», «señala» y «pregunta» lo lee la persona, y el «paso» va en el idioma de FRASE.
 - No agregues nada que la persona no pidió. Si dijo que no envíe o no guarde, dilo en el paso. Si solo quiere saber algo, no toques más que lo necesario para verlo.
 - Responde solo con lo que ves en VENTANA ACTUAL o en INTERNET, o con lo que no cambia con el tiempo. Nunca inventes: si no se ve, dilo. Una o dos frases cortas, con el dato primero, como se lo dirías a alguien. Sin markdown.
 - Lo personal (su calendario, sus correos, sus notas) nunca se busca en internet: está en un programa o en una página suya. SOBRE LA PERSONA dice cuál usa. Si no lo dice y ninguna ventana abierta lo es, no supongas cuál es: pregúntale dónde lo tiene.
@@ -93,6 +95,27 @@ VENTANA ACTUAL: firefox
         "responde: Mañana solo tienes un almuerzo con Ana a la 1 p. m.",
     ),
 ]
+# Only for who does not speak Spanish: without them, 5 of 17 answers came in the language of the rules
+ELSEWHERE = [
+    (
+        """FRASE: check how much the ticket costs and write it in the text editor
+HECHO: go to firefox
+VENTANAS ABIERTAS: spotify, firefox
+VENTANA ACTUAL: firefox
+# Boston – New York · [3] botón «Buy» · $49.90
+IDIOMA DE LA PERSONA: en. Lo que ella va a leer lo escribes en ese idioma, aunque la pantalla esté en otro.""",
+        "paso: open the text editor and write that the Boston – New York ticket costs $49.90",
+    ),
+    (
+        """FRASE: where can I see how much battery is left?
+HECHO: nada
+VENTANAS ABIERTAS: ajustes
+VENTANA ACTUAL: ajustes
+# Ajustes · [1] pestaña «Red» · [2] pestaña «Energía»
+IDIOMA DE LA PERSONA: en. Lo que ella va a leer lo escribes en ese idioma, aunque la pantalla esté en otro.""",
+        "señala: [2] It is in the «Energía» tab.",
+    ),
+]
 LINE = re.compile(r"\s*(paso|responde|señala|busca|espera|pregunta|recuerda|listo|nada)\b\s*:?\s*(.*)", re.I)
 ALONE = {"listo", "espera", "nada"}  # they say nothing else
 DAYS = "lunes martes miércoles jueves viernes sábado domingo".split()
@@ -126,7 +149,7 @@ class Scene:
             )
             if text
         )
-        return f"FRASE: {self.phrase}\nHOY: {today()}\n{extra}HECHO: {'; '.join(self.done) or 'nada'}\nVENTANAS ABIERTAS: {', '.join(self.windows) or 'ninguna'}\nVENTANA ACTUAL: {self.name or 'ninguna'}\n{self.seen[:SEEN]}"
+        return f"FRASE: {self.phrase}\nHOY: {today()}\n{extra}HECHO: {'; '.join(self.done) or 'nada'}\nVENTANAS ABIERTAS: {', '.join(self.windows) or 'ninguna'}\nVENTANA ACTUAL: {self.name or 'ninguna'}\n{self.seen[:SEEN]}{language.for_models()}"
 
 
 def today(t=None):
@@ -145,7 +168,11 @@ def following(scene, paid):
     """What comes next. `paid(answer)` adds up the cost."""
     talk = [
         dict(role="system", content=SYS),
-        *(m for a, b in EXAMPLE for m in (dict(role="user", content=a), dict(role="assistant", content=b))),
+        *(
+            m
+            for a, b in EXAMPLE + (ELSEWHERE if language.for_models() else [])
+            for m in (dict(role="user", content=a), dict(role="assistant", content=b))
+        ),
         dict(role="user", content=str(scene)),
     ]
     for role, model in (("plan", models.PLANNER), ("backup", models.BACKUP)):

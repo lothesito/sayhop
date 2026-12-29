@@ -12,7 +12,7 @@ namespace sayhop_ui
     Shut
     /// The window.
     Open, Go(Page), Quit
-    Pick(Look), Catch(Shortcut), Microphone(u64), Mute(u64)
+    Pick(Look), Catch(Shortcut), Microphone(u64), Mute(u64), Speak(Language)
 }
 
 pub struct State {
@@ -24,7 +24,7 @@ pub struct State {
     voice: Voice = Voice {}
     /// A voice that is not real, for the examples of the animations.
     sample: Voice = Voice {}
-    facts: Facts = Facts { look: "", talk: "", stop: "", catching: "", note: "", mics: [], mic: 0, mute: 0 }
+    facts: Facts = Facts { look: "", talk: "", stop: "", catching: "", note: "", mics: [], mic: 0, mute: 0, language: "", chosen: "" }
     unfolded: bool = false
     page: Page = .General
     /// A full screen window is under it.
@@ -56,5 +56,6 @@ fn answer(mut s: State, m: Msg) -> str {
         .Catch(which) => match which { .None => "catch none\n", .Talk => "catch talk\n", .Stop => "catch stop\n" },
         .Microphone(i) => "mic ${i}\n",
         .Mute(sec) => "mute ${sec}\n",
+        .Speak(l) => if l is .System { "language system\n" } else { "language ${language_word(l)}\n" },
     }
 }

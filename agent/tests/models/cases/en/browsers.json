@@ -1,0 +1,23 @@
+[
+  {"id": "tab_open", "say": "open WhatsApp", "browser": null, "tab": "whatsapp"},
+  {"id": "tab_open_hesitating", "say": "Um, hey, can you go to WhatsApp?", "browser": null, "tab": "whatsapp"},
+  {"id": "tab_mail", "say": "open my Gmail", "browser": null, "tab": "gmail"},
+  {"id": "tab_another_one", "say": "open another WhatsApp tab", "browser": null, "tab": null},
+  {"id": "tab_youtube", "say": "open YouTube", "browser": null, "tab": "youtube"},
+  {"id": "tab_is_not_a_search", "say": "search for dog videos on YouTube", "browser": null, "tab": null},
+  {"id": "tab_video", "say": "go back to the lasagna video on YouTube", "browser": null, "tab": "recipe"},
+  {"id": "tab_is_another_search", "say": "search Google for the weather in London", "browser": null, "tab": null},
+  {"id": "tab_newspaper", "say": "open The Guardian", "browser": null, "tab": "news"},
+  {"id": "browser_named", "say": "open YouTube in Chromium", "browser": "chromium", "tab": null},
+  {"id": "browser_named_first", "say": "hey, go to Chromium, I want it to open Netflix", "browser": "chromium", "tab": null},
+  {"id": "browser_brave", "say": "in Brave, open Netflix for me", "browser": "brave", "tab": null},
+  {"id": "browser_as_it_sounds", "say": "open WhatsApp in chrome ium please", "browser": "chromium", "tab": null},
+  {"id": "follows_open_it_there", "say": "Ah, yes, I mean, go to Chromium and open it from there, please.", "before": ["open signals", "Opened signoz.io"], "follows": true},
+  {"id": "follows_the_other_one", "say": "no, in the other browser", "before": ["open signals", "Opened signoz.io"], "follows": true},
+  {"id": "follows_not_there", "say": "no, no, not there, it was in Chromium", "before": ["open signals", "Opened signoz.io"], "follows": true},
+  {"id": "follows_close_that", "say": "close that", "before": ["open signals", "Opened signoz.io"], "follows": true},
+  {"id": "new_program", "say": "open Spotify", "before": ["open signals", "Opened signoz.io"], "follows": false},
+  {"id": "new_search", "say": "search Google for how to bake bread", "before": ["open signals", "Opened signoz.io"], "follows": false},
+  {"id": "new_volume", "say": "turn the volume up", "before": ["open signals", "Opened signoz.io"], "follows": false},
+  {"id": "new_editor", "say": "open the text editor and type hello", "before": ["open signals", "Opened signoz.io"], "follows": false}
+]

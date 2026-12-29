@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 
 from engine.privacy import is_hidden, is_private
 from engine.words import bare
+from language import say
 from platforms import here
 
 from . import questions as Q
@@ -16,7 +17,7 @@ from .settings import MANY, SURE
 WAIT = 4  # seconds for an answer
 PLAYS = "suena_"  # and the name of the program that plays
 CLEAR = 0.9  # which program it is, without a second question
-SERVES = 0.5  # an open window is enough for the order
+SERVES = 0.5  # an open window is enough for the order, and so are the programs of the last question together
 TABS = 80  # open pages, for the model to choose
 GROUP = 90  # Jev takes a limited number of options per question, so the programs go in groups
 
@@ -302,13 +303,17 @@ class Routes:
             return "web", 1
         if len(finalists) == 1 and finalists[0][0] >= CLEAR:
             return finalists[0][1], 1
-        v, k = self._final(phrase, [k for _, k in finalists], asked)
+        v, k = self._final(phrase, {k: v for v, k in finalists}, asked)
         return ("web", 1) if k == "ninguno" or k[0] == "t" else (k, int(v >= 0.35))  # with two calculators either one will do
 
-    def _final(self, phrase, keys, asked):
+    def _final(self, phrase, first, asked):
         """Certainties from different groups do not compare: two calculators in one group share the votes. The best of each group meet in one question,
-        with the pages that are open: «abre Signos» is the page of SigNoz and not the program Signal."""
-        pages = {f"t{i}": Q.tab(t.title) for i, t in enumerate(self._tabs(self.browsers)[: GROUP - len(keys)])}
+        with the pages that are open: «abre Signos» is the page of SigNoz and not the program Signal.
+
+        `first`: the votes of each one in its group. With seven text editors nobody has many votes here, and «none» may have more than each of them.
+        So what counts is if they have most of them together, and then both questions choose. With the same answers of the model, «open the text editor
+        and write…» was right 24 of 24 times, and 7 when the most voted one won; 154 other phrases, 4 times each, 591 and 588 of 616."""
+        pages = {f"t{i}": Q.tab(t.title) for i, t in enumerate(self._tabs(self.browsers)[: GROUP - len(first)])}
 
         def what(k):
             if is_window(k):
@@ -316,12 +321,15 @@ class Routes:
             p = self.programs[int(k[1:])]
             return p.name + (f": {p.about[:90]}" if p.about else "")
 
-        which = dict(type="choice", instructions=Q.WHICH_FINAL, criteria={**{k: what(k) for k in keys}, **pages, "ninguno": Q.NONE})
+        which = dict(type="choice", instructions=Q.WHICH_FINAL, criteria={**{k: what(k) for k in first}, **pages, "ninguno": Q.NONE})
         answers = self.judge.ask(dict(cual=which, **asked), frase=phrase)
         if serves := self._serves(answers):  # here the names of all the programs do not distract from it
             return 1, serves
-        a = answers["cual"]
-        return a["probabilities"].get(a["choice"], 0), a["choice"]
+        choice, votes = answers["cual"]["choice"], answers["cual"]["probabilities"]
+        together = sum(votes.get(k, 0) for k in first)
+        if together >= SERVES:
+            return together, max(first, key=lambda k: first[k] * votes.get(k, 0))
+        return votes.get(choice, 0), choice
 
     # --- do it
     def go(self, way, phrase, hands, screen, allow):
@@ -332,17 +340,17 @@ class Routes:
         if route in self.actions:
             return self.actions[route]()
         if is_window(route):
-            return self.desktop.focus(int(route[1:])) and "Cambié de ventana"
+            return self.desktop.focus(int(route[1:])) and say("Switched window")
         if is_program(route):
             return self._open(self.programs[int(route[1:])])
         if route == "web":
             thought = self.think(phrase)
             if (tab := thought.tab()) and tab.show():
-                return "Pasé a la pestaña " + (f"de {site.called(tab.url)}" if tab.url else "que ya tenías abierta")
+                return say("Switched to the tab of {}", site.called(tab.url)) if tab.url else say("Switched to the tab that you had open")
             if not (url := thought.site()):
                 return None
             here.open_url(url, self._browser(way))
-            return f"Abrí {site.called(url)}"
+            return say("Opened {}", site.called(url))
         if route.startswith(PLAYS):
             play = here.players().get(route.removeprefix(PLAYS))
             return play and play()
@@ -355,13 +363,13 @@ class Routes:
             atras=dict(op="tecla", teclas=here.back_keys),
             enter=dict(op="tecla", teclas=["enter"]),
         )
-        return hands(**orders[route])["ok"] and "Listo"
+        return hands(**orders[route])["ok"] and say("Done")
 
     def _open(self, program):
         w = next((w for w in self.desktop.windows() if program.owns(w)), None)
         if w:
-            return self.desktop.focus(w.id) and f"Pasé a {program.name}"
-        return program.launch() and f"Abrí {program.name}"
+            return self.desktop.focus(w.id) and say("Switched to {}", program.name)
+        return program.launch() and say("Opened {}", program.name)
 
     def _close_dialog(self):
         if not (w := self.desktop.focused()):
@@ -371,4 +379,4 @@ class Routes:
         time.sleep(0.3)
         if before and not self.desktop.find(w.id):
             self.desktop.focus(before.id)  # back to where the person was
-        return done and "Listo"
+        return done and say("Done")

@@ -4,13 +4,15 @@ import os
 import signal
 import threading
 
+import language
+from language import say
 from platforms import here
 
 from . import shortcut
 from .choices import LOOKS
 from .ui import Ui
 
-NAMES = dict(talk="Hablar", stop="Parar todo")
+NAMES = dict(talk=lambda: say("Talk"), stop=lambda: say("Stop everything"))
 
 
 class Panel:
@@ -24,6 +26,7 @@ class Panel:
             catch=self.catch,
             mic=self.microphone,
             mute=self.mute,
+            language=self.speak,
             open=lambda _: self.open(),
             quit=lambda _: os.kill(os.getpid(), signal.SIGTERM),
         )
@@ -46,9 +49,11 @@ class Panel:
             stop=shortcut.name(mine.stop),
             catching=self.catching,
             note=self.note,
-            mics=[n or "El del sistema" for _, n in self.microphones],
+            mics=[n or say("System default") for _, n in self.microphones],
             mic=ids.index(mine.microphone) if mine.microphone in ids else 0,
             mute=round(mine.mute),
+            language=language.code(),
+            chosen=mine.language,
         )
 
     def show(self):
@@ -68,10 +73,21 @@ class Panel:
         id = self.microphones[int(i)][0]
         self.choices.keep(microphone=id)
         self.session.ear.use(id)
+        self.listen_again()
+        self.show()
+
+    def speak(self, code):
+        """Two letters, or «system»."""
+        self.choices.keep(language="" if code == "system" else code)
+        self.session.ear.speak()
+        self.listen_again()
+        self.show()
+
+    def listen_again(self):
+        """What changes in the ear changes the next time that it opens."""
         if self.session.ear.open:
             self.session.microphone(False)
             self.session.microphone(True)
-        self.show()
 
     def catch(self, which):
         """`which`: the shortcut that waits for its keys, or «none»."""
@@ -91,7 +107,7 @@ class Panel:
         if why := shortcut.problem(codes):
             self.note = why
         elif codes == getattr(self.choices, other):
-            self.note = f"Ese atajo ya es el de «{NAMES[other]}»"
+            self.note = say("That shortcut is already the one of «{}»", NAMES[other]())
         else:
             self.choices.keep(**{which: codes})
             self.catching = self.note = ""

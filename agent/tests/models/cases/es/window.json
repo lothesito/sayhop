@@ -1,0 +1,126 @@
+{
+  "shows": [
+    "# Notas",
+    "[1] botón «Nueva nota» · [2] botón «Guardar» · [3] botón «Eliminar» · [4] botón «Compartir» · [5] casilla «Mostrar archivadas»",
+    "[6] campo «Buscar» vacío",
+    "[7] campo «Título» = Compras",
+    "## Notas recientes",
+    "[8] fila: Lista del súper · ayer · [9] fila: Ideas para el viaje · lunes · [10] fila: Clave del edificio · 3 de mayo",
+    "## Contactos",
+    "[11] fila: Rosa Medina · [12] fila: Thomas Reed · [13] fila: Thomas Webb"
+  ],
+  "cases": [
+    {
+      "id": "save",
+      "say": "dale a guardar",
+      "pick": [
+        "e2"
+      ]
+    },
+    {
+      "id": "new_note",
+      "say": "crea una nota nueva",
+      "pick": [
+        "e1"
+      ]
+    },
+    {
+      "id": "in_other_words",
+      "say": "quiero apuntar algo nuevo",
+      "pick": [
+        "e1"
+      ]
+    },
+    {
+      "id": "share",
+      "say": "pásale esta nota a alguien",
+      "pick": [
+        "e4"
+      ]
+    },
+    {
+      "id": "open_a_row",
+      "say": "abre la lista del súper",
+      "pick": [
+        "e8"
+      ]
+    },
+    {
+      "id": "by_its_date",
+      "say": "ábreme la nota del lunes",
+      "pick": [
+        "e9"
+      ]
+    },
+    {
+      "id": "a_checkbox",
+      "say": "muéstrame también las archivadas",
+      "pick": [
+        "e5"
+      ]
+    },
+    {
+      "id": "search",
+      "say": "busca pasaporte",
+      "pick": [
+        "e6"
+      ]
+    },
+    {
+      "id": "a_field",
+      "say": "cámbiale el título a Mercado",
+      "pick": [
+        "e7"
+      ]
+    },
+    {
+      "id": "a_person",
+      "say": "abre el chat de Rosa",
+      "pick": [
+        "e11"
+      ]
+    },
+    {
+      "id": "full_name",
+      "say": "abre el chat de Thomas Webb",
+      "pick": [
+        "e13"
+      ]
+    },
+    {
+      "id": "two_with_that_name",
+      "say": "abre el chat de Thomas",
+      "pick": [
+        "ambiguo"
+      ]
+    },
+    {
+      "id": "it_does_not_exist",
+      "say": "imprime esta nota en braille",
+      "pick": [
+        "no_existe"
+      ]
+    },
+    {
+      "id": "cut_short",
+      "say": "cámbiale el título a",
+      "pick": [
+        "falta_dato"
+      ]
+    },
+    {
+      "id": "talk",
+      "say": "oye, ¿compraste el pan?",
+      "pick": [
+        "no_es_para_mi"
+      ]
+    },
+    {
+      "id": "do_not",
+      "say": "no borres nada todavía",
+      "pick": [
+        "no_hacer"
+      ]
+    }
+  ]
+}

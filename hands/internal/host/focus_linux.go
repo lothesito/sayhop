@@ -32,7 +32,7 @@ func newFocus() (focusSource, error) {
 		c, err := net.Dial("unix", s)
 		return &sway{c}, err
 	}
-	return nil, errors.New("no hay una sesión de niri, sway o Hyprland")
+	return nil, errors.New("there is no session of niri, sway or Hyprland")
 }
 
 func soon() time.Time { return time.Now().Add(time.Second) }

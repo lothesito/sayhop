@@ -8,6 +8,7 @@ from pathlib import Path
 
 import AppKit
 import Quartz
+from language import say
 
 from ..base import Program
 
@@ -29,7 +30,7 @@ def _media(key, times=1):
                     AppKit.NSEventTypeSystemDefined, (0, 0), state << 8, 0, 0, None, 8, key << 16 | state << 8, -1
                 )
                 Quartz.CGEventPost(Quartz.kCGHIDEventTap, e.CGEvent())
-        return "Listo"
+        return say("Done")
 
     return press
 
@@ -40,7 +41,7 @@ def _shortcut(key, flags):
             e = Quartz.CGEventCreateKeyboardEvent(None, key, down)
             Quartz.CGEventSetFlags(e, flags)
             Quartz.CGEventPost(Quartz.kCGHIDEventTap, e)
-        return "Listo"
+        return say("Done")
 
     return press
 
@@ -51,10 +52,9 @@ def _space(arrow):
 
 
 def _picture():
-    return (
-        _run("screencapture", "-x", str(Path.home() / "Pictures" / time.strftime("Sayhop %Y-%m-%d %H-%M-%S.png"))).returncode == 0
-        and "Listo, quedó guardada"
-    )
+    return _run(
+        "screencapture", "-x", str(Path.home() / "Pictures" / time.strftime("Sayhop %Y-%m-%d %H-%M-%S.png"))
+    ).returncode == 0 and say("Done, it is saved")
 
 
 def volume():
@@ -69,8 +69,10 @@ def _change_volume(by):
         if before is None:
             return None
         if by > 0 and before >= 0.995:
-            return "El volumen ya está al máximo"
-        return _run("osascript", "-e", f"set volume output volume {round(100 * min(1, max(0, before + by)))}").returncode == 0 and "Listo"
+            return say("The volume is already at its highest")
+        return _run("osascript", "-e", f"set volume output volume {round(100 * min(1, max(0, before + by)))}").returncode == 0 and say(
+            "Done"
+        )
 
     return change
 
@@ -87,7 +89,7 @@ def actions():
         musica_anterior=_media(PREVIOUS),
         espacio_abajo=_space(RIGHT),
         espacio_arriba=_space(LEFT),
-        ver_todo=lambda: _run("open", "-a", "Mission Control").returncode == 0 and "Listo",
+        ver_todo=lambda: _run("open", "-a", "Mission Control").returncode == 0 and say("Done"),
         captura=_picture,
         bloquear=_shortcut(Q, Quartz.kCGEventFlagMaskControl | Quartz.kCGEventFlagMaskCommand),
     )

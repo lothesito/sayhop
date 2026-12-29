@@ -7,17 +7,17 @@ from typing import NamedTuple
 
 from engine.page import FORGET
 from engine.patience import Stopped
+from language import say
 from platforms import here
 
 from . import director, memory, web
-from .report import NOT_AN_ORDER, steps
+from .report import not_an_order, steps, stopped
 from .routes import opens_something
 from .settings import MANY, SETTLE, STEPS
 from .site import address
 
 TALK = 3  # exchanges that are remembered
 LOADING = 1.2  # seconds more for a window that is still empty
-STOPPED = "stop", "Me detuve"
 
 
 class Told(NamedTuple):
@@ -63,6 +63,8 @@ class Steps:
         last = self.talk and self._recent()
         if last and isinstance(last[-1], Told) and (last[-1].asked or way.to == "aqui"):
             return True
+        if way.to in self.s.routes.actions:  # the volume, or the dialog that is open: nothing from before is missing
+            return False
         return way.follows >= MANY and not (way.to == "aqui" and self.s.worker.last)  # the engine knows what it did in this same window
 
     def _recent(self):
@@ -88,13 +90,13 @@ class Steps:
         try:
             return self._run(heard, touched)
         except Stopped:
-            return STOPPED
+            return stopped()
 
     def _run(self, heard, touched):
         s, phrase = self.s, heard.text
         s.ahead.ready()
         if touched():
-            return STOPPED
+            return stopped()
         s.ahead.stop()
         s.worker.chooser.forget()
         s.spoken = phrase  # the permission to send or pay comes only from the words of the person
@@ -106,16 +108,16 @@ class Steps:
             try:
                 what, text = ready[1] if ready and ready[0] == self.scene else self._next(self.scene)
             except director.NoAnswer:
-                return "stop", "No pude pensar el paso que sigue", 5
+                return "stop", say("I could not think of the next step"), 5
             ready = None
             if touched():
-                return STOPPED
+                return stopped()
             print("step:", what, text if what in ("paso", "busca") else f"({len(text)} letters)", flush=True)
             if end := self.DO[what](self, text):
                 return end
             if touched():
-                return STOPPED
-        return "stop", "Eran demasiados pasos y me detuve", 5
+                return stopped()
+        return "stop", say("It took too many steps, and I stopped"), 5
 
     def prepare(self, phrase):
         """Thinks the first step while the person may still be talking. It counts only if the phrase ends there and nothing changed on screen."""
@@ -155,7 +157,7 @@ class Steps:
             s.read_now()
         state, said, *_ = s.do(way, text, self.heard) or ("ok", "")
         if state != "ok":
-            return state, (f"Hice {len(scene.done)} de los pasos. " if scene.done else "") + said, 7
+            return state, (say("I did {} of the steps. ", len(scene.done)) if scene.done else "") + said, 7
         scene.done.append(text)
         if opens_something(way.to):
             s.wait_window(before, way)
@@ -168,7 +170,7 @@ class Steps:
 
     def _search(self, text):
         s, scene = self.s, self.scene
-        s.bar("work", f"Busco: {text}")
+        s.bar("work", say("Looking up: {}", text))
         if web.available():
             scene.found += (s.think(lambda: web.search(text, s.ledger.paid)) or f"no se pudo buscar «{text}»") + "\n"
             scene.done.append(f"buscar en internet «{text}»")
@@ -190,7 +192,7 @@ class Steps:
 
     def _point(self, text):
         if (m := re.match(r"\[(\d+)\]\s*(.*)", text)) and self.s.point(int(m[1])):
-            text = m[2] or "Es aquí"
+            text = m[2] or say("It is here")
         return self._tell(re.sub(r"\[\d+\]\s*", "", text))
 
     def _answer(self, text):
@@ -203,7 +205,7 @@ class Steps:
         return "ok", steps(len(self.scene.done))
 
     def _nothing(self, _):
-        return NOT_AN_ORDER
+        return not_an_order()
 
     DO = dict(
         paso=_step,

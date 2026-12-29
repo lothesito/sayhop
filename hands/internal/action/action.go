@@ -18,7 +18,7 @@ import (
 // Text and keys reach a program by different ways: without a pause the text can arrive first.
 const settle = 80 * time.Millisecond
 
-var errWindow = errors.New("cambió la ventana activa")
+var errWindow = errors.New("another window came to the front")
 
 type Runner struct {
 	Host   host.Host
@@ -53,7 +53,7 @@ func (r *Runner) Do(o protocol.Order) protocol.Fields {
 
 func (r *Runner) act(o protocol.Order, f protocol.Fields) error {
 	if id, err := r.Host.Focused(); err != nil || id != r.window || r.window == 0 {
-		return fmt.Errorf("la ventana activa no es la permitida (%v)", err)
+		return fmt.Errorf("the window in front is not the allowed one (%v)", err)
 	}
 	ctx, cancel, end := r.Person.Begin()
 	defer end()
@@ -91,7 +91,7 @@ func (r *Runner) watch(ctx context.Context, cancel context.CancelCauseFunc) func
 func (r *Runner) perform(ctx context.Context, o protocol.Order, f protocol.Fields) error {
 	p := desktop.Point{X: o.X, Y: o.Y}
 	if o.Op == "arrastrar" && len(o.Hasta) != 2 {
-		return errors.New("falta hasta dónde arrastrar")
+		return errors.New("it does not say where to drag to")
 	}
 	switch o.Op {
 	case "clic", "arrastrar", "mover", "scroll", "texto":

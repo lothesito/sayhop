@@ -1,0 +1,43 @@
+/// What the screens say, in each language. The code says it in English; what has no translation here stays in English.
+/// The messages of the agent arrive already translated (../agent/language).
+namespace sayhop_ui
+
+@derive(Copy, Eq) pub enum Language { System, English, Spanish }
+const LANGUAGES: [Language; 3] = [.System, .English, .Spanish]
+/// The word that goes to the agent. Nothing is the one of the system.
+fn language_word(l: Language) -> str { match l { .System => "", .English => "en", .Spanish => "es" } }
+/// Each one by its own name, for who cannot read the one on screen.
+fn language_name(s: State, l: Language) -> str { match l { .System => say(s, "System"), .English => "English", .Spanish => "Español" } }
+
+fn say(s: State, words: str) -> str { if s.facts.language == "es" { spanish(words) } else { words.clone() } }
+
+fn spanish(words: str) -> str {
+    match words {
+        "Talk" => "Hablar",
+        "hold or tap" => "mantén o toca",
+        "Stop everything" => "Parar todo",
+        "twice" => "dos veces",
+        "Say yes" => "Decir que sí",
+        "Click a shortcut to change it" => "Haz clic en un atajo para cambiarlo",
+        "Press the key, or the combination, and let go" => "Presiona la tecla, o la combinación, y suéltala",
+        "Press…" => "Presiona…",
+        "Shortcuts" => "Atajos",
+        "Animation" => "Animación",
+        "Horizon" => "Horizonte",
+        "Glass" => "Vidrio",
+        "Trail" => "Estela",
+        "Swarm" => "Enjambre",
+        "Open Sayhop" => "Abrir Sayhop",
+        "General" => "General",
+        "Quit Sayhop" => "Salir de Sayhop",
+        "Close" => "Cerrar",
+        "Microphone" => "Micrófono",
+        "Close the microphone if you ask for nothing in" => "Cerrar el micrófono si no pides nada en",
+        "Language" => "Idioma",
+        "System" => "Sistema",
+        "I am listening" => "Te escucho",
+        "Working" => "Trabajando",
+        "Microphone closed" => "Micrófono cerrado",
+        _ => words.clone(),
+    }
+}

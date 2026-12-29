@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import time
 
+from language import say
+
 from ..base import Program
 
 _SINK = "@DEFAULT_AUDIO_SINK@"
@@ -18,7 +20,7 @@ def _run(*command):
 
 
 def _do(*command):
-    return lambda: _run(*command).returncode == 0 and "Listo"
+    return lambda: _run(*command).returncode == 0 and say("Done")
 
 
 @functools.cache
@@ -55,7 +57,7 @@ def _louder():
     for _ in range(2):
         _run(*_VOLUME, "5%+")
         time.sleep(0.35)
-    return volume() > before and "Listo" or before >= 0.995 and "El volumen ya está al máximo"
+    return volume() > before and say("Done") or before >= 0.995 and say("The volume is already at its highest")
 
 
 def actions():
@@ -86,7 +88,7 @@ def _play(id):
     _run("playerctl", "-p", id, "play")
     for _ in range(10):
         if _run("playerctl", "-p", id, "status").stdout.strip() == "Playing":
-            return "Listo"
+            return say("Done")
         time.sleep(0.1)
     return None
 

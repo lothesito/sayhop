@@ -1,0 +1,593 @@
+{
+ "programs": {
+  "ableton-live": [
+   "Ableton Live",
+   "Estación de audio digital"
+  ],
+  "akregator": [
+   "Akregator",
+   "Lector de fuentes RSS"
+  ],
+  "alacritty": [
+   "Alacritty",
+   "Emulador de terminal"
+  ],
+  "anki": [
+   "Anki",
+   "Aplicación de tarjetas didácticas"
+  ],
+  "ardour": [
+   "Ardour",
+   "Estación de audio digital"
+  ],
+  "ark": [
+   "Ark",
+   "Gestor de archivos comprimidos"
+  ],
+  "audacity": [
+   "Audacity",
+   "Editor de audio"
+  ],
+  "baobab": [
+   "Baobab",
+   "Analizador de uso de disco"
+  ],
+  "bitwarden": [
+   "Bitwarden",
+   "Gestor de contraseñas"
+  ],
+  "blender": [
+   "Blender",
+   "Suite de creación 3D"
+  ],
+  "bottles": [
+   "Bottles",
+   "Gestor de aplicaciones Windows"
+  ],
+  "brave": [
+   "Brave",
+   "Navegador web"
+  ],
+  "calculator": [
+   "Calculadora",
+   "Calculadora"
+  ],
+  "calendar": [
+   "Calendario",
+   "Calendario"
+  ],
+  "calibre": [
+   "Calibre",
+   "Gestor de biblioteca de libros electrónicos"
+  ],
+  "chromium": [
+   "Chromium",
+   "Navegador web"
+  ],
+  "claude": [
+   "Claude",
+   "Asistente de inteligencia artificial"
+  ],
+  "clementine": [
+   "Clementine",
+   "Reproductor de música"
+  ],
+  "conky": [
+   "Conky",
+   "Monitor del sistema"
+  ],
+  "cura": [
+   "Cura",
+   "Software de corte 3D"
+  ],
+  "cursor": [
+   "Cursor",
+   "Editor de código"
+  ],
+  "camera": [
+   "Cámara",
+   "Aplicación de cámara"
+  ],
+  "darktable": [
+   "Darktable",
+   "Editor de fotografía"
+  ],
+  "dbeaver": [
+   "DBeaver",
+   "Gestor de bases de datos"
+  ],
+  "discord": [
+   "Discord",
+   "Aplicación de chat y voz"
+  ],
+  "docker-desktop": [
+   "Docker Desktop",
+   "Gestor de contenedores"
+  ],
+  "dolphin": [
+   "Dolphin",
+   "Gestor de archivos"
+  ],
+  "easy-effects": [
+   "Easy Effects",
+   "Procesador de audio"
+  ],
+  "element": [
+   "Element",
+   "Cliente de mensajería"
+  ],
+  "evince": [
+   "Evince",
+   "Visor de documentos PDF"
+  ],
+  "feishin": [
+   "Feishin",
+   "Reproductor de música"
+  ],
+  "figma": [
+   "Figma",
+   "Herramienta de diseño de interfaz"
+  ],
+  "filelight": [
+   "Filelight",
+   "Analizador de uso de disco"
+  ],
+  "filezilla": [
+   "FileZilla",
+   "Cliente FTP"
+  ],
+  "firefox": [
+   "Firefox",
+   "Navegador web"
+  ],
+  "flameshot": [
+   "Flameshot",
+   "Herramienta de captura de pantalla"
+  ],
+  "foliate": [
+   "Foliate",
+   "Lector de libros electrónicos"
+  ],
+  "freecad": [
+   "FreeCAD",
+   "Modelado 3D paramétrico"
+  ],
+  "fonts": [
+   "Fuentes",
+   "Gestor de fuentes"
+  ],
+  "tasks": [
+   "Gestor de tareas",
+   "Gestor de tareas"
+  ],
+  "ghostty": [
+   "Ghostty",
+   "Emulador de terminal"
+  ],
+  "gimp": [
+   "GIMP",
+   "Editor de imágenes"
+  ],
+  "gitkraken": [
+   "GitKraken",
+   "Cliente Git"
+  ],
+  "gparted": [
+   "GParted",
+   "Editor de particiones"
+  ],
+  "gwenview": [
+   "Gwenview",
+   "Visor de imágenes"
+  ],
+  "handbrake": [
+   "HandBrake",
+   "Transcodificador de video"
+  ],
+  "heroic": [
+   "Heroic",
+   "Lanzador de juegos"
+  ],
+  "printers": [
+   "Impresoras",
+   "Configuración de impresoras"
+  ],
+  "inkscape": [
+   "Inkscape",
+   "Editor de gráficos vectoriales"
+  ],
+  "insomnia": [
+   "Insomnia",
+   "Cliente de API"
+  ],
+  "jellyfin": [
+   "Jellyfin",
+   "Servidor de medios"
+  ],
+  "joplin": [
+   "Joplin",
+   "Aplicación de notas"
+  ],
+  "k3b": [
+   "K3b",
+   "Grabador de discos"
+  ],
+  "kate": [
+   "Kate",
+   "Editor de texto avanzado"
+  ],
+  "kcalc": [
+   "KCalc",
+   "Calculadora"
+  ],
+  "kdenlive": [
+   "Kdenlive",
+   "Editor de video"
+  ],
+  "keepassxc": [
+   "KeePassXC",
+   "Gestor de contraseñas"
+  ],
+  "kitty": [
+   "Kitty",
+   "Emulador de terminal"
+  ],
+  "kolourpaint": [
+   "KolourPaint",
+   "Editor de imágenes"
+  ],
+  "konsole": [
+   "Konsole",
+   "Emulador de terminal"
+  ],
+  "krita": [
+   "Krita",
+   "Editor de imágenes"
+  ],
+  "kwrite": [
+   "KWrite",
+   "Editor de texto"
+  ],
+  "libreoffice-calc": [
+   "LibreOffice Calc",
+   "Hoja de cálculo"
+  ],
+  "libreoffice-impress": [
+   "LibreOffice Impress",
+   "Editor de presentaciones"
+  ],
+  "libreoffice-writer": [
+   "LibreOffice Writer",
+   "Procesador de textos"
+  ],
+  "lutris": [
+   "Lutris",
+   "Lanzador de juegos"
+  ],
+  "maps": [
+   "Mapas",
+   "Aplicación de mapas"
+  ],
+  "meld": [
+   "Meld",
+   "Herramienta de comparación de archivos"
+  ],
+  "mongodb-compass": [
+   "MongoDB Compass",
+   "Gestor de bases de datos"
+  ],
+  "mpv": [
+   "MPV",
+   "Reproductor de medios"
+  ],
+  "mullvad-vpn": [
+   "Mullvad VPN",
+   "Cliente VPN"
+  ],
+  "neovim": [
+   "Neovim",
+   "Editor de texto"
+  ],
+  "nextcloud": [
+   "Nextcloud",
+   "Cliente de sincronización en la nube"
+  ],
+  "notes": [
+   "Notas",
+   "Aplicación de notas"
+  ],
+  "obs-studio": [
+   "OBS Studio",
+   "Software de transmisión y grabación"
+  ],
+  "obsidian": [
+   "Obsidian",
+   "Aplicación de notas"
+  ],
+  "okular": [
+   "Okular",
+   "Visor de documentos"
+  ],
+  "ollama": [
+   "Ollama",
+   "Ejecutor de modelos de lenguaje"
+  ],
+  "openrgb": [
+   "OpenRGB",
+   "Controlador de iluminación RGB"
+  ],
+  "pavucontrol": [
+   "Pavucontrol",
+   "Control de volumen PulseAudio"
+  ],
+  "pinta": [
+   "Pinta",
+   "Editor de imágenes"
+  ],
+  "postman": [
+   "Postman",
+   "Cliente de API"
+  ],
+  "prusaslicer": [
+   "PrusaSlicer",
+   "Software de corte 3D"
+  ],
+  "qbittorrent": [
+   "qBittorrent",
+   "Cliente BitTorrent"
+  ],
+  "qt-designer": [
+   "Qt Designer",
+   "Diseñador de interfaces gráficas"
+  ],
+  "clock": [
+   "Reloj",
+   "Reloj"
+  ],
+  "remmina": [
+   "Remmina",
+   "Cliente de escritorio remoto"
+  ],
+  "rhythmbox": [
+   "Rhythmbox",
+   "Reproductor de música"
+  ],
+  "rider": [
+   "Rider",
+   "Entorno de desarrollo integrado"
+  ],
+  "rstudio": [
+   "RStudio",
+   "Entorno de desarrollo para R"
+  ],
+  "shotcut": [
+   "Shotcut",
+   "Editor de video"
+  ],
+  "signal": [
+   "Signal",
+   "Aplicación de mensajería"
+  ],
+  "slack": [
+   "Slack",
+   "Aplicación de chat"
+  ],
+  "kde-connect-sms": [
+   "SMS de KDE Connect",
+   "Aplicación de mensajes SMS"
+  ],
+  "spectacle": [
+   "Spectacle",
+   "Herramienta de captura de pantalla"
+  ],
+  "spotify": [
+   "Spotify",
+   "Reproductor de música"
+  ],
+  "steam": [
+   "Steam",
+   "Cliente de juegos"
+  ],
+  "stremio": [
+   "Stremio",
+   "Reproductor de medios"
+  ],
+  "synaptic": [
+   "Synaptic",
+   "Gestor de paquetes"
+  ],
+  "telegram": [
+   "Telegram",
+   "Aplicación de mensajería"
+  ],
+  "terminal": [
+   "Terminal",
+   "Emulador de terminal"
+  ],
+  "thunar": [
+   "Thunar",
+   "Gestor de archivos"
+  ],
+  "thunderbird": [
+   "Thunderbird",
+   "Cliente de correo electrónico"
+  ],
+  "tor-browser": [
+   "Tor Browser",
+   "Navegador web"
+  ],
+  "transmission": [
+   "Transmission",
+   "Cliente BitTorrent"
+  ],
+  "typora": [
+   "Typora",
+   "Editor de Markdown"
+  ],
+  "virtualbox": [
+   "VirtualBox",
+   "Software de virtualización"
+  ],
+  "vlc": [
+   "VLC",
+   "Reproductor de medios"
+  ],
+  "vs-code": [
+   "VS Code",
+   "Editor de código"
+  ],
+  "wireshark": [
+   "Wireshark",
+   "Analizador de protocolos de red"
+  ],
+  "xournalpp": [
+   "Xournal++",
+   "Aplicación de notas manuscritas"
+  ],
+  "yakuake": [
+   "Yakuake",
+   "Emulador de terminal desplegable"
+  ],
+  "zathura": [
+   "Zathura",
+   "Visor de documentos"
+  ],
+  "zed": [
+   "Zed",
+   "Editor de código"
+  ],
+  "zoom": [
+   "Zoom",
+   "Aplicación de videoconferencia"
+  ],
+  "zotero": [
+   "Zotero",
+   "Gestor de referencias bibliográficas"
+  ],
+  "files": [
+   "Archivos",
+   "Gestor de archivos"
+  ],
+  "editor": [
+   "KWrite",
+   "Editor de texto"
+  ],
+  "mousepad": [
+   "Mousepad",
+   "Editor de texto"
+  ],
+  "vim": [
+   "Vim",
+   "Editor de texto"
+  ],
+  "micro": [
+   "Micro",
+   "Editor de texto"
+  ]
+ },
+ "few": [
+  "files",
+  "calculator",
+  "editor",
+  "firefox",
+  "libreoffice-writer",
+  "clock",
+  "slack",
+  "spotify",
+  "thunderbird",
+  "terminal"
+ ],
+ "windows": {
+  "assistant": [
+   "Chat",
+   "Chat"
+  ],
+  "spotify": [
+   "Spotify",
+   "Spotify"
+  ],
+  "firefox": [
+   "Firefox",
+   "Inicio"
+  ],
+  "slack": [
+   "Slack",
+   "general (Canal) - Tienda - Slack"
+  ],
+  "discord": [
+   "Discord",
+   "#general | Tienda - Discord"
+  ],
+  "telegram": [
+   "Telegram",
+   "Telegram"
+  ],
+  "signal": [
+   "Signal",
+   "Signal"
+  ],
+  "whatsapp": [
+   "Firefox",
+   "(3) WhatsApp — Mozilla Firefox"
+  ],
+  "youtube": [
+   "Firefox",
+   "YouTube — Mozilla Firefox"
+  ],
+  "kwrite": [
+   "KWrite",
+   "notas.txt — KWrite"
+  ],
+  "calculator": [
+   "Calculadora",
+   "Calculadora"
+  ],
+  "writer": [
+   "LibreOffice Writer",
+   "Sin título 1 — LibreOffice Writer"
+  ],
+  "thunderbird": [
+   "Thunderbird",
+   "Bandeja de entrada - Mozilla Thunderbird"
+  ]
+ },
+ "tabs": {
+  "whatsapp": [
+   "(3) WhatsApp",
+   "https://web.whatsapp.com/"
+  ],
+  "gmail": [
+   "Recibidos (12) - Gmail",
+   "https://mail.google.com/mail/u/0/#inbox"
+  ],
+  "youtube": [
+   "YouTube",
+   "https://www.youtube.com/"
+  ],
+  "recipe": [
+   "Receta de ceviche - YouTube",
+   "https://www.youtube.com/watch?v=a1"
+  ],
+  "motorbike": [
+   "moto usada - Buscar con Google",
+   "https://www.google.com/search?q=moto+usada"
+  ],
+  "news": [
+   "El Comercio",
+   "https://elcomercio.pe/"
+  ],
+  "code": [
+   "Pull requests · ana/tienda",
+   "https://github.com/ana/tienda/pulls"
+  ],
+  "sheet": [
+   "Presupuesto 2027 - Hojas de cálculo de Google",
+   "https://docs.google.com/spreadsheets/d/1"
+  ]
+ },
+ "browsers": [
+  "firefox",
+  "chromium",
+  "brave"
+ ]
+}

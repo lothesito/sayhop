@@ -1,8 +1,7 @@
 # Builds everything and checks that each system does what agent/platforms/base.py promises. No models and no keys.
 name: test
 on:
-  pull_request:
-    paths: ["agent/**", "hands/**", "ui/**", "scripts/**", "sayhop", "pyproject.toml", ".prettierrc", ".github/workflows/**"]
+  pull_request:  # always: a pull request cannot enter without both jobs, so one that they skip would wait forever
   workflow_dispatch:
 concurrency: { group: "test-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
@@ -12,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: pipx run ruff==0.15.8 check agent && pipx run ruff==0.15.8 format --check agent
       - run: npx --yes prettier@3.9.4 --check "agent/**/*.mjs"
       - run: test -z "$(gofmt -l hands)"
@@ -20,10 +19,10 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with: { go-version-file: hands/go.mod, cache-dependency-path: hands/go.sum }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with: { python-version: "3.13" }
       - name: Blood
         run: |
@@ -34,22 +33,28 @@ jobs:
         run: cd hands && go vet ./... && go test ./...
       - name: Install, as a person would
         run: ./sayhop setup < /dev/null || true   # it ends with an error because there is no key
+      - name: The command speaks the language of the system
+        run: |
+          ./sayhop status | tee /dev/stderr | grep -qx "It is off."
+          SAYHOP_LANGUAGE=es ./sayhop status | tee /dev/stderr | grep -qx "Apagado."
+          defaults write -g AppleLanguages -array es-419 en-US && ./sayhop status | tee /dev/stderr | grep -qx "Apagado."
+          defaults write -g AppleLanguages -array en-US
       - name: Logic, without a screen
-        run: cd agent && ../.venv/bin/python -m unittest tests.test_logic tests.test_engine tests.test_contract tests.test_dialects tests.test_trial tests.test_atspi tests.test_meanwhile
+        run: cd agent && ../.venv/bin/python -m unittest discover -s tests/unit -t .
       - name: The ear, with an invented microphone
-        run: cd agent && node --test tests/ending.test.mjs tests/room.test.mjs tests/ear.test.mjs
+        run: cd agent && node --test --test-force-exit tests/unit/hearing/*.test.mjs
       - name: What macOS allows here
         run: agent/sayhop-hands -permisos ver
       - name: The platform keeps its promises
-        run: mkdir -p shots && cd agent && ../.venv/bin/python -m tests.platform ../shots
+        run: mkdir -p shots && cd agent && ../.venv/bin/python -m tests.system.platform ../shots
       - name: The whole program starts and stops
         if: always()
-        run: cd agent && ../.venv/bin/python -m tests.start
+        run: cd agent && ../.venv/bin/python -m tests.system.start
       - name: Sayhop.app asks for its permissions
         if: always()
         run: |
           open -g ~/Applications/Sayhop.app; sleep 8; screencapture -x shots/app.png
           cat ~/Library/Logs/Sayhop.log; ./sayhop status; ./sayhop stop; sleep 2; ./sayhop status
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: mac, path: shots, if-no-files-found: ignore, retention-days: 7 }

@@ -1,8 +1,12 @@
 # How Sayhop is installed and kept running on macOS: a small app in ~/Applications, so that the permissions belong to Sayhop and not to the terminal.
 app="$HOME/Applications/Sayhop.app"; log="$HOME/Library/Logs/Sayhop.log"; pid_file="$HOME/Library/Application Support/Sayhop/pid"
+platform_language() { defaults read -g AppleLanguages 2> /dev/null | sed -n 's/[^a-z]*\([a-z]*\).*/\1/p' | grep -m 1 . || echo "${LANG:-}"; }
+platform_get() { echo "brew install $1"; }
+platform_tools() {
+  xcode-select -p > /dev/null 2>&1 || lack "The command line tools of Xcode are missing. Get them with: %s" "xcode-select --install"
+  python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2> /dev/null || lack "Python 3.11 or newer is missing. Get it with: %s" "brew install python"
+}
 platform_setup() {
-  need node "Instálalo con: brew install node"
-  python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || { echo "Falta Python 3.11 o más nuevo. Instálalo con: brew install python"; exit 1; }
   [ -x "$here/.venv/bin/python" ] || python3 -m venv "$here/.venv"
   "$here/.venv/bin/python" -m pip install --quiet --disable-pip-version-check -r "$here/scripts/requirements-mac.txt"
 }
@@ -13,7 +17,7 @@ platform_install() {
   if [ -x "$bin/Sayhop" ] && cmp -s "$new/Sayhop" "$app/Contents/Resources/launcher.orig"; then rm -r "$new"; return; fi
   mkdir -p "$bin" "$app/Contents/Resources"; cp "$here/scripts/Info.plist" "$app/Contents/Info.plist"
   cp "$new/Sayhop" "$app/Contents/Resources/launcher.orig"; mv "$new/Sayhop" "$bin/Sayhop"; rm -r "$new"
-  icon "$app/Contents/Resources/Sayhop.icns" || echo "Sin ícono propio: no pude convertir brand/icon.svg."
+  icon "$app/Contents/Resources/Sayhop.icns" || say "It has no icon of its own: brand/icon.svg could not be converted."
   codesign --force --sign - --identifier app.sayhop "$app"
 }
 icon() {

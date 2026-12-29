@@ -5,6 +5,7 @@ import time
 from dataclasses import replace
 from typing import NamedTuple
 
+from language import say
 from platforms.base import Gone
 
 from .order import DENIED, DONE, STOPPED, Step
@@ -12,7 +13,7 @@ from .tree import ITEM, MENU, ROW
 from .words import BIN, SEARCH, plain
 
 UNREACHABLE = "no se puede tocar"
-NO_TEXT = "no acepta texto"  # what the hands say
+NO_TEXT = "takes no text"  # what the hands say
 WIDEST = 1900  # points: of something wider, the middle may be off screen
 
 
@@ -29,6 +30,12 @@ def aim(e, box):
     """Where to touch it. The buttons of a row are on the right: the row itself is touched on the left."""
     x, y, w, h = box
     return x + (min(w * 0.3, 260) if e.role == ROW else min(w, WIDEST) / 2), y + h / 2
+
+
+def sending(name, owner):
+    """What the person reads before Enter is pressed in that field."""
+    where = name or owner
+    return say("Send what is written in «{}»", where) if where else say("Send what is written")
 
 
 def in_one_line(text):
@@ -76,7 +83,7 @@ class Touch:
         sends, key = not SEARCH.search(plain(e.name)), ("enter", e.name, e.owner)
         if sends and key in order.fired:
             return DONE
-        as_button = replace(e, name=f"Enviar lo escrito en «{e.name or e.owner}»")
+        as_button = replace(e, name=sending(e.name, e.owner))
         if sends and not self._may(order, as_button):
             order.asked, step.failed = as_button.name, DENIED
             return DENIED
@@ -244,7 +251,7 @@ class Touch:
             about["de"],
             about["pantalla"],
             "; ".join(f"«{text}» en «{where}»" for where, text in order.written.items()),
-        ) or self.allow(e.name or "sin nombre")
+        ) or self.allow(e.name or say("without a name"))
 
     # --- writing
     def _keep_text(self, order, e, text):

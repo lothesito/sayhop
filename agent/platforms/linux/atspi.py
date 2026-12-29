@@ -1,6 +1,7 @@
 """Elements that Linux programs publish through AT-SPI."""
 
 import functools
+import re
 import threading
 import time
 
@@ -371,6 +372,18 @@ def _tabs_and_pages(node, depth=0):
         return
 
 
+_SIZE = r"[\d.,]+\s?[KMG](?:B|o)"
+_MEMORY = (
+    re.compile(rf"Uso (?:elevado )?d[ea] mem[oó]ria (?:elevado )?(?:de|em) (.+): {_SIZE}"),  # es, pt-BR
+    re.compile(rf"(.+?)\s?[-–:] [^-–:]{{3,40}}?\s?[-–:] {_SIZE}"),  # the others
+)
+
+
+def page_name(name):
+    """Chromium adds to the name of a tab how much memory it uses, in the language of the system: «Google - Memory usage - 64.6 MB»."""
+    return next((m[1] for form in _MEMORY if (m := form.fullmatch(name))), name)
+
+
 def tabs(browser, win, focus):
     """Firefox says the address of the pages that it already loaded. A tab that nobody visited since it opened only has a title."""
     try:
@@ -382,7 +395,8 @@ def tabs(browser, win, focus):
     def show(tab):
         return lambda: tab.press() and bool(focus(win.id))
 
-    return [Tab(browser, tab.name, urls.get(tab.name, ""), show(tab)) for role, tab in found if role == "page tab"]
+    names = [(page_name(tab.name), tab) for role, tab in found if role == "page tab"]
+    return [Tab(browser, name, urls.get(name, ""), show(tab)) for name, tab in names]
 
 
 def frame_by_title(title):

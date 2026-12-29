@@ -15,6 +15,7 @@ import threading
 import time
 
 from engine.screen import Unreadable
+from language import say
 from platforms import here
 
 from .bar import Bar
@@ -37,7 +38,7 @@ def only_one():
         first = lock.read().strip()
         if first.isdigit():
             os.kill(int(first), signal.SIGUSR1)
-        sys.exit(0 if first else "Sayhop ya está abierto.")
+        sys.exit(0 if first else say("Sayhop is already open."))
     lock.truncate(0)
     lock.write(str(os.getpid()))
     lock.flush()
@@ -58,7 +59,7 @@ def wait_permissions(bar):
     told, missing = None, here.missing_permissions(HANDS, ask=True)
     while missing:
         if missing != told:
-            bar("ask", f"Dame permiso de {missing[0]} en Ajustes", 0)
+            bar("ask", say("Allow {} in the settings of the system", missing[0]), 0)
             told = missing
         time.sleep(2)
         missing = here.missing_permissions(HANDS)
@@ -71,11 +72,11 @@ def serve(session, keys, hands):
             what = keys.orders.get(timeout=1)
         except queue.Empty:
             if hands.process.poll() is not None:
-                sys.exit("Se cerró el control del mouse y el teclado.")
+                sys.exit(say("The control of the mouse and the keyboard closed."))
             session.tick()
             continue
         if what == "deaf":
-            sys.exit("Se cerró el oído.")
+            sys.exit(say("The ear closed."))
         phrase = None if what == "key" else what
         if phrase and not phrase.wanted():
             continue
@@ -85,7 +86,7 @@ def serve(session, keys, hands):
             session.bar("stop", str(x), 6)
         except Exception as x:
             print("order:", type(x).__name__, str(x)[:200], flush=True)
-            session.bar("stop", "Algo falló. Intenta otra vez", 5)
+            session.bar("stop", say("Something failed. Try again"), 5)
         finally:
             session.busy = session.asking = False
             session.ended = time.time()
@@ -113,7 +114,7 @@ def main():
         panel.show()
         bar.listen(panel)
         signal.signal(signal.SIGUSR1, lambda *_: threading.Thread(target=panel.open, daemon=True).start())
-        bar("ok", "Sayhop listo · toca la flecha y habla", 6)
+        bar("ok", say("Sayhop is ready · click the arrow and talk"), 6)
         threading.Thread(target=bar.watch, args=(here.desktop,), daemon=True).start()
         if not TEST:
             panel.open()

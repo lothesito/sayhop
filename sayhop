@@ -6,46 +6,59 @@ agent="$here/agent"; config="$HOME/.config/sayhop"; key="$config/openrouter.key"
 case "$(uname -s)" in
   Linux) . "$here/scripts/linux.sh" ;;
   Darwin) . "$here/scripts/mac.sh" ;;
-  *) echo "Sayhop funciona en Linux y en macOS."; exit 1 ;;
+  *) platform_language() { echo "${LANG:-}"; }; system=unknown ;;
 esac
+. "$here/scripts/words.sh"
+[ -z "${system:-}" ] || { say "Sayhop works on Linux and on macOS."; exit 1; }
 
 python() { if [ -x "$here/.venv/bin/python" ]; then "$here/.venv/bin/python" "$@"; else python3 "$@"; fi; }
-need() { command -v "$1" > /dev/null || { echo "Falta $1. $2"; exit 1; }; }
+# the exact version that ui/package.lock asks for: Blood refuses the packages of another one
+version="$(sed -n 's|.*refs/tags/v\([0-9.]*\)".*|\1|p' "$here/ui/package.lock" | head -1)"
+blood="$HOME/.blood/toolchains/v$version/blood"
+get_blood="curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh --version $version --no-default"
+lack() { say "$@"; missing=1; }
+has() { command -v "$1" > /dev/null; }
+tools() {
+  # all that is missing, at once: whoever installs it does not have to come back for each one
+  missing=0
+  has go || lack "%s is missing. Get it with: %s" Go "$(platform_get go)"
+  { has node && node -e 'process.exit(+(parseInt(process.versions.node) < 22))'; } || lack "Node 22 or newer is missing. Get it with: %s" "$(platform_get node)"
+  [ -x "$blood" ] || lack "%s is missing. Get it with: %s" "Blood $version" "$get_blood"
+  platform_tools
+  [ "$missing" = 0 ]
+}
 built() { [ -x "$agent/sayhop-hands" ] && [ -x "$agent/sayhop-ui" ]; }
 build() {
-  # the exact version that ui/package.lock asks for: Blood refuses the packages of another one
-  local version blood; version="$(sed -n 's|.*refs/tags/v\([0-9.]*\)".*|\1|p' "$here/ui/package.lock" | head -1)"
-  blood="$HOME/.blood/toolchains/v$version/blood"
-  need go "Instálalo desde tu gestor de paquetes."
-  need "$blood" "Instala Blood $version con: curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh --version $version --no-default"
-  (cd "$here/hands" && go build -o "$agent/sayhop-hands" ./cmd/sayhop-hands)
+  tools || exit 1
+  (cd "$here/hands" && go build -buildvcs=false -o "$agent/sayhop-hands" ./cmd/sayhop-hands)
   (cd "$here/ui" && "$blood" pkg fetch && "$blood" build sayhop_ui.main -o "$agent/sayhop-ui" --release)
 }
 check() { (cd "$agent" && python -m sayhop.check); }
 save_key() {
   if [ ! -t 0 ] || (cd "$agent" && python -c 'import providers; providers.check_keys()') 2> /dev/null; then return; fi
-  local k; read -rsp "Pega tu llave de OpenRouter (no se muestra; Enter para saltar): " k; echo
-  if [ -n "$k" ]; then (umask 077; mkdir -p "$config"; printf '%s' "$k" > "$key"); echo "Llave guardada."; fi
+  local k; read -rsp "$(say "Paste your OpenRouter key (it is not shown; Enter to skip): ")" k; echo
+  if [ -n "$k" ]; then (umask 077; mkdir -p "$config"; printf '%s' "$k" > "$key"); say "The key is saved."; fi
 }
 add_command() {
   local link="$HOME/.local/bin/sayhop"; mkdir -p "${link%/*}"
-  if [ -e "$link" ] && [ ! -L "$link" ]; then echo "Ya existe otro $link; no lo toco."; else ln -sfn "$here/sayhop" "$link"; fi
+  case ":$PATH:" in *":${link%/*}:"*) ;; *) say "%s is not in your PATH: until it is, use %s instead of sayhop." "${link%/*}" "$here/sayhop" ;; esac
+  if [ -e "$link" ] && [ ! -L "$link" ]; then say "There is another %s already: I do not touch it." "$link"; else ln -sfn "$here/sayhop" "$link"; fi
 }
 
 case "${1:-run}" in
-  setup) platform_setup; build; save_key; add_command; platform_install; check && echo "Listo. Ábrelo desde el menú de programas (Sayhop) o con: sayhop start" ;;
+  setup) tools || exit 1; platform_setup; build; save_key; add_command; platform_install; check && say "Done. Open it from the menu of programs (Sayhop), or with: sayhop start" ;;
   build) build ;;
   check) check ;;
   models) cd "$agent"; shift; python -m sayhop.trial "$@" ;;
   run) built || build; cd "$agent"; python -u -m sayhop ;;
   start)
-    if platform_running; then (cd "$agent" && python -m sayhop); echo "Sayhop ya estaba encendido: abrí su ventana."; exit 0; fi
+    if platform_running; then (cd "$agent" && python -m sayhop); say "Sayhop was already on: I opened its window."; exit 0; fi
     built || build
-    check > /dev/null || { check || true; [ -t 1 ] || platform_notify "Falta algo para encender. Corre: sayhop check"; exit 1; }
+    check > /dev/null || { check || true; [ -t 1 ] || platform_notify "$(say "Something is missing to turn it on. Run: sayhop check")"; exit 1; }
     platform_start; sleep 3
-    if platform_running; then echo "Encendido. Toca la flecha de arriba, en el centro de la pantalla, y habla."; else platform_log 15; exit 1; fi ;;
-  stop) if platform_running; then platform_stop; echo "Apagado."; else echo "Ya estaba apagado."; fi ;;
-  status) if platform_running; then echo "Encendido."; else echo "Apagado."; fi ;;
+    if platform_running; then say "It is on. Click the arrow at the top of the screen, in the middle, and talk."; else platform_log 15; exit 1; fi ;;
+  stop) if platform_running; then platform_stop; say "Turned off."; else say "It was already off."; fi ;;
+  status) if platform_running; then say "It is on."; else say "It is off."; fi ;;
   log) platform_log "${2:-40}" ;;
-  *) echo "Uso: sayhop [setup|build|start|stop|status|check|models|log|run]"; exit 2 ;;
+  *) say "Use: sayhop [%s]" "setup|build|start|stop|status|check|models|log|run"; exit 2 ;;
 esac

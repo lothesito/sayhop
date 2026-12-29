@@ -1,5 +1,7 @@
 """Hyprland, through hyprctl."""
 
+from language import say
+
 from ..base import Output, Space, Window
 from .compositor import Placed, ask, short, tell
 
@@ -72,7 +74,7 @@ class Hyprland(Placed):
         return tell("hyprctl", "dispatch", "movetoworkspacesilent", f"{number},address:{win.id:#x}")
 
     def workspace_actions(self):
-        do = lambda *c: lambda: tell("hyprctl", "dispatch", *c) and "Listo"
+        do = lambda *c: lambda: tell("hyprctl", "dispatch", *c) and say("Done")
         return {
             **super().workspace_actions(),
             **dict(

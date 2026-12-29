@@ -1,8 +1,9 @@
 """A shortcut: one key that writes nothing, or a combination such as Ctrl + Space. Always a tuple of codes, with the modifiers first."""
 
+from language import say
 from platforms import here
 
-SHIFT = "Mayús"  # with a letter it only writes a capital
+SHIFT = "Shift"  # with a letter it only writes a capital
 
 
 def clean(value):
@@ -27,13 +28,14 @@ def problem(codes):
     rest = [c for c in codes if c not in here.modifiers]
     helps = [here.modifiers[c] for c in held if here.modifiers[c] != SHIFT]
     if not rest:
-        return "Falta una tecla más, por ejemplo Espacio"
+        return say("It needs one more key, for example Space")
+    useful = [name([c]) for c in here.modifiers if here.modifiers[c] != SHIFT]
     if len(rest) > 1:
-        return f"Usa {list(here.modifiers.values())[0]}, {list(here.modifiers.values())[1]} o {list(here.modifiers.values())[2]} con una sola tecla más"
-    return "" if helps or rest[0] in here.shortcut_keys else f"«{name(codes)}» escribe. Súmale {list(here.modifiers.values())[0]}"
+        return say("Use {}, {} or {} with only one more key", *useful)
+    return "" if helps or rest[0] in here.shortcut_keys else say("«{}» writes. Add {} to it", name(codes), useful[0])
 
 
 def name(codes):
-    """What a person calls it: «Ctrl + Espacio»."""
+    """What a person calls it: «Ctrl + Space»."""
     names = {**here.other_keys, **here.shortcut_keys, **here.modifiers}
-    return " + ".join(names.get(c, f"Tecla {c}") for c in codes)
+    return " + ".join(say(names[c]) if c in names else say("Key {}", c) for c in codes)

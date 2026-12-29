@@ -6,7 +6,7 @@ from urllib.parse import quote, unquote, urlsplit
 import providers
 from engine import models
 
-ASK = """Escribe la dirección web completa que hay que abrir para cumplir lo que pide la persona, con la búsqueda ya puesta si la hay. La frase viene de un transcriptor que escribe los nombres como le suenan: usa el nombre real del sitio. Si comenta algo que ya pasó, ignóralo. Si no nombra un sitio, o no estás seguro de su dirección, búscalo en Google. Responde solo la dirección."""
+ASK = """Escribe la dirección web completa que hay que abrir para cumplir lo que pide la persona, con la búsqueda ya puesta si la hay. La frase viene de un transcriptor que escribe los nombres como le suenan: usa el nombre real del sitio. Si comenta algo que ya pasó, ignóralo. Si no nombra un sitio, o no estás seguro de su dirección, búscalo en Google. Lo que se busca va con las mismas palabras de la frase, sin traducirlas: si la frase está en inglés, la búsqueda también. Responde solo la dirección."""
 PAGE = re.compile(r"https?://([a-z0-9-]+\.)+[a-z]{2,}(:\d+)?([/?#][^\s\"'<>\\]*)?", re.I)
 
 

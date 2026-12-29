@@ -1,0 +1,9 @@
+[
+  {"id": "not_here", "say": "imprime esto en braille", "shows": ["# Carpeta personal · Documentos", "[1] botón «Atrás» · [2] botón «Buscar»", "[3] fila: Facturas · [4] fila: Fotos · [5] fila: informe.txt", "[6] botón «Papelera»"], "next": ["no está"]},
+  {"id": "another_program", "say": "abre el editor de texto y escribe Facturas, Fotos", "shows": ["# Carpeta personal · Documentos", "[1] botón «Atrás» · [2] botón «Buscar»", "[3] fila: Facturas · [4] fila: Fotos · [5] fila: informe.txt", "[6] botón «Papelera»"], "next": ["no está"]},
+  {"id": "no_such_folder", "say": "abre la carpeta Contratos", "shows": ["# Carpeta personal · Documentos", "[1] botón «Atrás» · [2] botón «Buscar»", "[3] fila: Facturas · [4] fila: Fotos · [5] fila: informe.txt", "[6] botón «Papelera»"], "next": ["no está", "mira"]},
+  {"id": "screen_in_another_language", "say": "abre la carpeta Contratos", "shows": ["# Home · Documents", "[1] botón «Back» · [2] botón «Search»", "[3] fila: Invoices · [4] fila: Photos · [5] fila: report.txt", "[6] botón «Trash»"], "next": ["no está", "mira"]},
+  {"id": "which_of_two", "say": "abre el chat de Thomas", "shows": ["# Chats · [1] fila: Thomas Reed · [2] fila: Thomas Webb · [3] fila: Rosa Medina", "## Rosa Medina", "[4] campo «Mensaje para Rosa Medina» vacío · [5] botón «Enviar ahora»"], "next": ["pregunta"]},
+  {"id": "two_things", "say": "abre el chat de Rosa y dile que ya voy en camino", "shows": ["# Chats · [1] fila: Thomas Reed · [2] fila: Thomas Webb · [3] fila: Rosa Medina", "## Rosa Medina", "[4] campo «Mensaje para Rosa Medina» vacío · [5] botón «Enviar ahora»"], "next": ["listo", "mira"], "does": [["escribe", 4]]},
+  {"id": "talk", "say": "amor, ¿le diste de comer al gato?", "shows": ["# Chats · [1] fila: Thomas Reed · [2] fila: Thomas Webb · [3] fila: Rosa Medina", "## Rosa Medina", "[4] campo «Mensaje para Rosa Medina» vacío · [5] botón «Enviar ahora»"], "next": ["ignora"]}
+]

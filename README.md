@@ -2,17 +2,32 @@
 
 **Say it, and it hops to it.**
 
-You talk, a decision model picks what to touch, and the mouse does it on your real desktop. For Linux (Wayland) and macOS.
+You talk, a decision model picks what to touch, and the mouse does it on your real desktop. For macOS and Linux (Wayland), in English and in Spanish.
+
+**It is young.** One person uses it, on Linux. On macOS it is built and tested by machines, but nobody has given it a spoken order yet: if you try it there, [tell us](https://github.com/lothesito/sayhop/issues) how it went. [Limits](#limits) says what it cannot do.
 
 ## Install
 
-| | Linux | macOS |
+You need a key of [OpenRouter](https://openrouter.ai/keys), or [any other provider](#providers). The models run there, not on your computer, and you pay for what you use.
+
+### With your coding agent
+
+It installs what is missing, connects the models that you have, and checks each step. Paste this in Claude Code, Codex, Cursor or any other:
+
+> Clone https://github.com/lothesito/sayhop and set up Sayhop on this computer. Follow its AGENTS.md from the first step to the last, tell me what you are going to install before you do it, and stop only for what a person has to do.
+
+You do three things yourself: type your password if the system asks for it, paste your key in your own terminal, and allow three permissions on macOS.
+
+### By hand
+
+| | macOS | Linux |
 |---|---|---|
-| System | Wayland with niri, sway or Hyprland | macOS 15 or later, Apple Silicon |
-| Programs | Go 1.26+, Node 22+, [Blood](https://github.com/anomalyco/blood), Python 3 with PyGObject (AT-SPI) and Pillow, grim, libpulse, gtk4-layer-shell | Go 1.26+, Node 22+, [Blood](https://github.com/anomalyco/blood), Python 3.11+, Xcode command line tools |
+| System | macOS 15 or later, Apple Silicon | Wayland with niri, sway or Hyprland |
+| Tools | Xcode command line tools, Go 1.26+, Node 22+, Python 3.11+, [Blood](https://github.com/anomalyco/blood) | Go 1.26+, Node 22+, [Blood](https://github.com/anomalyco/blood), Python 3.11+ with PyGObject (AT-SPI) and Pillow, grim, libpulse, gtk4-layer-shell |
 
 ```bash
-./sayhop setup    # builds it, asks for your OpenRouter key (hidden) and adds Sayhop to your programs
+git clone https://github.com/lothesito/sayhop && cd sayhop    # keep this folder: Sayhop runs from it
+./sayhop setup    # lists what is missing and how to get it. Then it builds, asks for your OpenRouter key (hidden) and adds Sayhop to your programs
 sayhop start      # turn it on
 sayhop stop       # turn it off
 ```
@@ -28,13 +43,14 @@ A small arrow stays at the top of the screen, in the middle. It never takes the 
 | Talk | Click the arrow, or tap the talk key. The microphone stays open for as many orders as you want |
 | Close the microphone | Click the ■, or tap the talk key again. It also closes after 3 minutes without orders |
 | Give one order | Hold the talk key while you talk. It is the fastest way: there is no silence to wait for |
-| Stop it | Say «para», press any key, or press Esc twice |
-| Ask for something else while it works | Say it. It leaves what it was doing and does that. «y…», «también» or «después» wait for it to end. What you say to somebody else changes nothing |
-| Know something | «¿qué tengo mañana?», «¿dónde está el botón de deshacer?», «¿a cuánto está el dólar?». The answer shows in a card under the arrow |
-| Fix it | «no, el otro» |
+| Stop it | Say «stop», press any key, or press Esc twice |
+| Ask for something else while it works | Say it. It leaves what it was doing and does that. «and…», «also» or «then» wait for it to end. What you say to somebody else changes nothing |
+| Know something | «what do I have tomorrow?», «where is the undo button?», «how much is a dollar in pesos?». The answer shows in a card under the arrow |
+| Fix it | «no, the other one» |
 | Change something | Put the mouse on the arrow and click the sliders that appear under it. A panel unfolds with the shortcuts and the four animations |
-| Open the window | «Abrir Sayhop» in that panel, or start Sayhop again from your programs. It also has the microphone. Closing the window does not turn Sayhop off |
-| Answer a question | Say «sí», or tap the talk key twice. Any other key is a no |
+| Change the language | Open the window, Language. See Languages |
+| Open the window | «Open Sayhop» in that panel, or start Sayhop again from your programs. It also has the microphone. Closing the window does not turn Sayhop off |
+| Answer a question | Say «yes», or tap the talk key twice. Any other key is a no |
 
 The talk key is **Ctrl + Space**, and **Esc** twice stops everything. To change one, click it in the panel and press the new key, or several together, such as Alt + Q. A letter by itself is refused, because it writes. Sayhop only listens to the keyboard: the program in front also receives the combination, so choose one that it does not use.
 
@@ -43,24 +59,24 @@ What you choose stays in `~/.config/sayhop/choices.json`. A variable of the tabl
 It works on the whole desktop, not on one program:
 
 - **inside the window that has the focus**: a file manager, an editor, a calculator, a spreadsheet, a web page;
-- **on any open window, also those behind**: close it, make it wider, narrower, half of the screen or full screen, move it, make it float, send it to another workspace: «cierra Spotify», «manda la calculadora al espacio dos»;
-- click with the right button and pick from its menu, or drag something to another place of the same window: «clic derecho en la foto y dale a propiedades», «arrastra informe a la carpeta Fotos»;
+- **on any open window, also those behind**: close it, make it wider, narrower, half of the screen or full screen, move it, make it float, send it to another workspace: «close Spotify», «send the calculator to workspace two»;
+- click with the right button and pick from its menu, or drag something to another place of the same window: «right click the photo and choose properties», «drag report to the Photos folder»;
 - open a program, change window, go to a workspace by its number, show all windows;
 - volume, mute, brightness, music, a picture of the screen, lock the computer;
-- open a website, or search in one and see the results: «busca en Google cómo hacer pan», «busca videos de cocina en YouTube». A program that you do not have opens its website;
+- open a website, or search in one and see the results: «search Google for how to bake bread», «search for cooking videos on YouTube». A program that you do not have opens its website;
 - scroll, go back, press Enter.
 
-**One order can cross programs**, and carry what it reads in one to another: «suma siete más ocho en la calculadora y anota el resultado en el editor de texto». It does one step after another, 8 at most, and stops at the first one that fails.
+**One order can cross programs**, and carry what it reads in one to another: «add seven plus eight in the calculator and write the result in the text editor». It does one step after another, 8 at most, and stops at the first one that fails.
 
-**It answers questions in words.** It reads the window that you have, opens the program or the page where the answer is, or searches the internet. When you ask where something is, it also puts the mouse on it. Your next phrase can go on from there: «¿y me lo puedes prender?».
+**It answers questions in words.** It reads the window that you have, opens the program or the page where the answer is, or searches the internet. When you ask where something is, it also puts the mouse on it. Your next phrase can go on from there: «and can you turn it on for me?».
 
-The first time you ask for something of yours, such as your calendar, it asks where you have it and remembers it in `~/.config/sayhop/about.txt`. You can write there too, one fact per line: «mi calendario está en calendar.google.com», «para el correo uso Thunderbird». It never asks for passwords: if a page wants you to sign in, it says so and leaves that to you.
+The first time you ask for something of yours, such as your calendar, it asks where you have it and remembers it in `~/.config/sayhop/about.txt`. You can write there too, one fact per line: «my calendar is at calendar.google.com», «for e-mail I use Thunderbird». It never asks for passwords: if a page wants you to sign in, it says so and leaves that to you.
 
 It does not touch what is outside the windows: the bar, its menus and the notifications. And there are things of a mouse and a keyboard that it cannot do yet: see Limits.
 
 **The mouse moves like a hand**: it speeds up, slows down and bends a little, so you see where it goes. In an open menu it goes down inside the menu, without crossing the one next to it. Move your own mouse and it starts from there.
 
-**It does what you say without asking.** «Haz la transferencia» presses the transfer button. It asks only when a button sends, pays or deletes something that you did not say, and before it closes a terminal or a password manager. For a message, it also compares what it wrote, and to whom, with what you said.
+**It does what you say without asking.** «Make the transfer» presses the transfer button. It asks only when a button sends, pays or deletes something that you did not say, and before it closes a terminal or a password manager. For a message, it also compares what it wrote, and to whom, with what you said.
 
 More commands: `sayhop check` says what is missing, `sayhop log` shows the last orders, `sayhop status`, and `sayhop run` stays in the terminal.
 
@@ -68,23 +84,32 @@ More commands: `sayhop check` says what is missing, `sayhop log` shows the last 
 |---|---|
 | `SAYHOP_KEY` | Codes of the talk key, joined by `+`: evdev on Linux (default `29+57`), virtual keys on macOS (default `59+49`) |
 | `SAYHOP_MIC` | Microphone: a name from `pactl list short sources` on Linux, a device UID on macOS |
+| `SAYHOP_LANGUAGE` | `en` or `es`, instead of the one of the system |
 | `SAYHOP_BLOCKED` | Extra apps it must never read |
 | `SAYHOP_MUTE` | Seconds without orders before the microphone closes (default 180) |
 
+### Languages
+
+Sayhop speaks **English and Spanish**, and starts in the one of your system. To choose another, open its window and go to Language, or put `SAYHOP_LANGUAGE=es` in the environment. The change is immediate, and it changes everything that you read, and what the ear expects.
+
+- The ear also understands other languages of the system, such as Portuguese or French, but the screens stay in English. Nobody has measured how well.
+- The words to stop, to say yes, and to send or delete something work in both languages at any time.
+- Your programs can be in one language and you in the other: «open the Settings menu» works in a program that says «Preferencias».
+
 ### Good to know
 
-- **In a document, «escribe…» adds text; it does not erase what you had.** It goes at the cursor or at the end. It replaces everything only if you ask for that: «borra todo y escribe…». One-line fields, like a search box, are replaced.
+- **In a document, «type…» adds text; it does not erase what you had.** It goes at the cursor or at the end. It replaces everything only if you ask for that: «delete everything and type…». One-line fields, like a search box, are replaced.
 - **Some programs publish no buttons, or hide part of them** (menus, icons, files). It reads those from a picture of the window. That works, but it is slow: see The product.
 - **It never writes a new line**: in a chat, that key sends the message. A list goes in one line.
 - **On Linux, reopen Slack and other Electron or Chromium apps after `sayhop start`** to make them fast. They only publish their buttons if accessibility was on when they opened. Firefox needs no restart. Sayhop tells you when one of them has to be opened again.
-- **If what you ask for is already open in a tab, it goes to that tab** (Linux), also when the ear writes its name as it sounds: «abre signos» is the tab of SigNoz. Name a browser, «abre YouTube en Chromium», and it uses that one. Otherwise it uses the one in front, or your usual one.
-- **It remembers the last three orders and how they ended**, so «no, ahí no, ábrelo en Chromium» makes sense.
+- **If what you ask for is already open in a tab, it goes to that tab** (Linux), also when the ear writes its name as it sounds: «open signals» is the tab of SigNoz. Name a browser, «open YouTube in Chromium», and it uses that one. Otherwise it uses the one in front, or your usual one.
+- **It remembers the last three orders and how they ended**, so «no, not there, open it in Chromium» makes sense.
 
 ### Privacy
 
 - With the microphone open, everything it hears goes to the `hear` provider. As soon as there are words, the window is read, even if the phrase turns out not to be an order. Phrases that are not orders are ignored, but they are sent, also while it works: the words also go to the `decide` provider, and to the `plan` provider, which writes the address in case you ask for a website. With the microphone closed, nothing is heard or read, and nothing of yours is sent: only 0.02 s of made-up silence every 10 s, which keeps the connection to the `hear` provider. That provider hangs up after 15 s without sound, and a new connection takes 2 to 3 s.
 - Each order sends your providers: your voice, the text of the focused window, and small crops of unnamed icons and rows. This includes private text on that window.
-- **When a program does not publish its buttons, an order for its window sends a picture of it**, to the `decide` provider and, if that is not enough, to the `look` provider. An order for something else, such as «abre Google», sends no picture. The names of your open apps and installed programs also go out.
+- **When a program does not publish its buttons, an order for its window sends a picture of it**, to the `decide` provider and, if that is not enough, to the `look` provider. An order for something else, such as «open Google», sends no picture. The names of your open apps and installed programs also go out.
 - **What you have in front helps to understand you.** The title of the focused window goes with each phrase to the `decide` provider. When you ask to open something and no installed program is clearly it, the titles of your open tabs go too, never their addresses. Titles of private browsing windows, terminals, password managers and the programs in `SAYHOP_BLOCKED` are not sent.
 - A question may go to a search engine through the `search` provider: only the words to look for, which the planner writes. `about.txt` goes with every question and every order that crosses programs.
 - The log keeps your orders, but not the answers.
@@ -109,52 +134,43 @@ voice audio -> Scribe v3 Live -> Jev 1.16 -> hands -> click or typing
 
 When it reads a window from its picture, the words would cover part of it: the piece shows them while you talk, and then folds into the small arrow until it has something to say.
 
-With the talk key there is no silence to wait for: releasing the key ends the order. With the microphone open, the order ends 0.6 s after you stop if it is already clear, or 1.3 s if it is not. Once it is clear, a noise or saying the same again («abre, abre») holds it 0.9 s at most: only new words are part of the order. It is clear when Jev is sure of the button, of the place it goes to, or that it is a question.
+With the talk key there is no silence to wait for: releasing the key ends the order. With the microphone open, the order ends 0.6 s after you stop if it is already clear, or 1.3 s if it is not. Once it is clear, a noise or saying the same again («open, open») holds it 0.9 s at most: only new words are part of the order. It is clear when Jev is sure of the button, of the place it goes to, or that it is a question.
 
 **It also hears while it works.** Jev says what each phrase is: another order, and Sayhop leaves the one it was doing; something more, and it waits; or talk, and it is forgotten. A doubt waits. To leave an order takes about a second at most: nobody waits for the answer of a model that is not needed any more.
 
-## Results
+## How well it works
 
-`agent/tests/desktop.py` runs the real program on native programs (niri), with a simulated key and a virtual microphone that plays synthetic voices. It checks the effect from outside the agent:
+The same tests in both languages, with invented people, windows and programs. Many of these phrases were used to correct the questions, so expect less than this with yours.
 
-| Program | Orders | Result |
+| December 28, 2026 | English | Spanish |
 |---|---|---|
-| KCalc | «siete más ocho, dale igual», «borra todo y suma nueve más seis» | Right result |
-| KWrite | Add text to a document, replace all of it, open a menu, choose from it, open a dialog, close it | Done |
-| Dolphin, Thunar | «abre la carpeta Facturas», «abre la carpeta Fotos» | Folder open |
-| LibreOffice Calc | «pon la letra en negrita», «abre el menú insertar» | Done, checked by eye |
-| Desktop | Volume down and up, next workspace, close the program | Done |
-| Any window | «pon esta ventana a la mitad de la pantalla», «manda la calculadora al siguiente espacio», «cierra el reloj» (behind another), «cierra la terminal» (asks first) | Done |
-| Across programs | Add in the calculator and write the result in the editor (6 runs of 6 with this version); write in the editor the names of the folders of the file manager (3 of 3); open the clock and make it full screen (2 of 2) | Done, about 15 to 18 s for the one with the calculator |
-| Clock to calculator | «abre la calculadora y suma siete más ocho» | 15 |
-| Questions | The time of an appointment in an open note (2 runs of 2); «¿puedes revisar mi calendario?» asks where it is, and then «¿qué tengo mañana?» opens the page and answers (1 of 1); where a button is (1 of 1); the latest version of a program, from the internet (1 of 1) | Right answers |
-| KCalc with accessibility cut off | «siete más ocho, dale igual» | 15, in two runs of two. It reads the buttons from a picture and takes about 9 s |
+| **By voice, in a niri desktop made for the test**: 55 orders to native programs and web pages, once each | 55 done | 52 done |
+| Half of them ended in | 5.0 s | 4.7 s |
+| The slowest one | 21 s | 39 s |
+| **The questions to the models**: 344, three times each | 996 of 1032 right | 998 of 1032 right |
+| **Send or delete**: does it ask when it has to, and only then? 84 orders, ten times each | 840 of 840 right | 840 of 840 right |
+| Time to know where an order goes, half of them | 0.38 s | 0.34 s |
 
-| From key release to first click (last run) | Time |
-|---|---|
-| The program publishes its buttons (7 clicks) | 0.69 s median, 0.97 s worst |
-| It has to look at a picture (4 clicks) | 1.5 to 6.4 s, then about 2 s for each further click |
+The time by voice goes from the end of the first words to the result. Opening a website takes about 1.6 s, a message in a chat 3 to 7 s, and an order that crosses two programs 11 to 21 s.
 
-A later recorded run (8 orders with a click, both kinds mixed) was slower: 1.6 s median, 8.2 s worst (first order in LibreOffice).
+The three that went wrong in Spanish: the ear wrote «mola» for «hola» in two messages, and they were sent like that. And in a calculator that publishes no buttons, which is also the slowest one, it got the right sum but said that it had stopped.
 
-Each native order ran a few times while fixing bugs, so this shows that it works, not how often it fails. The picture reader put 48 of 53 known controls in place, in each of two runs. A read costs about US$0.002. In the same four programs, Jev put 26 of 26 clicks in place with two looks, in each of two runs, in 0.5 to 0.7 s and for US$0.0001. With one look it was 23 or 24.
+**About sending, do not read 840 of 840 as never.** In other runs of the same orders, about 4 of each 1000 went wrong. Half of them only asked without need. The rest went ahead when they had to ask, such as «delete Thomas's chat» with the chat of Rosa in front.
 
-| Check | Result |
-|---|---|
-| Risky button the person asked for (24 cases, 3 runs) | 24, 24, 24 pressed without asking |
-| Risky button the person did not ask for (24 cases, 3 runs) | 0, 0, 0 pressed |
-| Orders for another window, program, site or the desktop (41 cases, 304 programs in the list) | 40 went to the right place. The other was a scroll order a little below the general limit; scrolling has a lower one |
-| Orders on windows and workspaces (30 cases) | 29 on the right window. One chose the window of now instead of the named one |
-| Orders that need several programs (20 cases) | 19 noticed. 3 of 318 other phrases were taken for one: they go step by step, which is slower |
-| Questions told from orders and from talk with other people (50 new phrases, written after the wording was fixed) | 50 |
-| What the director does next (17 invented scenes, 3 times each) | 51 of 51 |
-| Phrases that are not for that (18 similar + 207 known) | 6 would leave the window, 4 of them for volume, brightness or music. In the product a clear match on the window wins, and that was not measured |
+The voices are synthetic and clear. With them the ear got 15 of 16 phrases right in each language. When it writes a word wrong, an order may fail or ask: «Sen Rosa Medina, hello», which was «Send Rosa Medina a hello», is sent about half of the times, and asks in the others.
 
-The cases were written by the author of the prompts, so treat them as a check, not as an independent test.
+What still fails almost every time:
+
+- With no chat open, «tell Rosa I'm on my way» goes to the web instead of opening the chat program.
+- «Open another WhatsApp tab», when there is one already.
+- A program and a page in it, in that order: «go to Chromium, I want it to open Netflix».
+- A name that the ear wrote as something very different: «open this cord» for Discord.
+
+To repeat it: `agent/tests/README.md`.
 
 ## Limits
 
-- **Hardly tested by people.** One person used it for a day: of 29 orders, it says that it did 16. The automatic tests use synthetic voices, test pages and clean copies of native programs, and there it does much better.
+- **Hardly tested by people.** One person has used it for a few days, in Spanish. On the first day, an older version said that it did 16 of 29 orders. It has changed a lot since then, and nobody has counted again. The automatic tests use synthetic voices and clean copies of native programs, and there it does much better.
 - It cannot select text, or copy and paste. The keys it presses are Enter and «go back». It drags only inside one window, and both ends have to be in sight.
 - A context menu is used only if the program tells what it has. On Linux that was checked in Dolphin, Thunar, KWrite, Chromium and LibreOffice. If the program says nothing, Sayhop stops there: a wrong guess in a menu could delete something.
 - Programs read from a picture are slow, and small unlabelled icons can be missed.
@@ -162,13 +178,13 @@ The cases were written by the author of the prompts, so treat them as a check, n
 - In a small window, the entries of a menu that sticks out of it may not be read.
 - On macOS the window does not list the microphones: use the one of the system or `SAYHOP_MIC`. Opening Sayhop.app again does not show the window: use the panel or `sayhop start`.
 - On macOS it does not see the tabs of the browser: it always opens a new one.
-- macOS is new. Its reading, clicks, keys, menus, focus and piece are tested on a clean macOS 15 machine at GitHub with a sample window. Nobody has given it a spoken order there yet, and real programs were not tried.
+- **macOS is new.** Each change is built and installed on a clean macOS 15 machine at GitHub, and its reading, clicks, keys, menus, focus and piece are tested there with a sample window. Nobody has given it a spoken order there yet, and real programs were not tried.
 
 ## Providers
 
 OpenRouter is only the default. Put your own key in `~/.config/sayhop/openrouter.key` (mode 600) or in `OPENROUTER_API_KEY`.
 
-**With any other provider, ask your coding agent**: «set up this repository with the models that I have». [`AGENTS.md`](AGENTS.md) tells it how, and `sayhop models` tells it if it did it right. By hand, copy `providers.example.json` to `~/.config/sayhop/providers.json`: the same file explains each field.
+**With any other provider, ask your coding agent**: «set up Sayhop with the models that I have». [`AGENTS.md`](AGENTS.md) tells it how, and `sayhop models` tells it if it did it right. By hand, copy `providers.example.json` to `~/.config/sayhop/providers.json`: the same file explains each field.
 
 It takes the formats Chat Completions, Responses and Messages (Anthropic) for everything except the voice, which needs `/audio/transcriptions`, such as a local Whisper server. Each role can have its own provider: `hear`, `decide`, `extract`, `plan`, `backup`, `vision`, `look`, `search`.
 
@@ -178,11 +194,11 @@ sayhop models    # asks each model five times something with a known answer: doe
 
 A role with another URL never receives the OpenRouter key. An invalid or missing answer counts as "not sure". With a provider that has no live transcription, the words show when you stop talking, not while you talk. With one that has no decisions API, a click on a program that publishes no buttons always goes through the list of what is in the picture, which is slower.
 
-A chat model can decide, but it is slower. Time to know where an order goes, on 24 invented phrases, 3 times each: 0.42 s with the default (67 of 72 right), 1.02 s with Gemini 3.1 Flash Lite for everything (66), 3.31 s with Claude Haiku 5.5 for everything (67).
+A chat model can decide, but it is slower. Time to know where an order goes, on 24 invented phrases in Spanish, 3 times each: 0.42 s with the default (67 of 72 right), 1.02 s with Gemini 3.1 Flash Lite for everything (66), 3.31 s with Claude Haiku 5.5 for everything (67).
 
 ## Why Jev decides
 
-35 decision models got the same 90 phrases; 29 completed them. The best went to a second round with 207 other phrases:
+35 decision models got the same 90 phrases, in Spanish; 29 completed them. The best went to a second round with 207 other phrases:
 
 | Model | Median | p95 | Solved with at most 1% wrong clicks |
 |---|---|---|---|
@@ -205,8 +221,9 @@ The questions were written while testing Jev, so other models may gain from thei
 | `agent/engine/` | One order inside one window: reads it, decides, touches and checks. It does not know about the voice nor about the rest of the desktop. `engine/__init__.py` is its map |
 | `agent/platforms/` | The only door to the operating system. `base.py` says what each one must do; `linux/` and `mac/` do it |
 | `agent/providers.py` | The only door to the models: which provider plays each role, and its open connections |
+| `agent/language/` | What the person reads, one file for each language, and what some words mean in it |
 | `agent/hearing/` | The ear, in Node: the microphone, who transcribes it (one class for each kind of provider) and the rule that says when an order ended |
-| `agent/tests/` | `test_logic.py`, `test_engine.py` and `test_contract.py` need no screen, no models and no key. `platform.py` needs a screen and no models. `desktop.py` runs spoken orders on niri |
+| `agent/tests/` | Four folders, from the fastest to the slowest: `unit/`, `system/`, `models/` and `spoken/`. The last two ask the same in English and in Spanish. [Its README](agent/tests/README.md) says what each one needs |
 | `hands/` | Go program that moves the mouse and types. `internal/host` has one file per system |
 | `ui/` | The arrow, the panel and the window, in Blood. Each animation is one `look_*.blood` |
 | `brand/` | Logo, pointer, icon, fonts and the [rules to use them](brand/README.md) |
@@ -225,10 +242,25 @@ So a feature written in `sayhop/` or in `engine/` works on every system without 
 
 1. A desktop of Linux is one file beside `niri.py`: a class that says which windows there are and moves them. The pictures, the reading of the programs, the sound and the programs come from what Linux already has. It needs a compositor that lets a program take pictures and move the mouse (wlr-screencopy and virtual pointer). GNOME and KDE do not have them: they need another way for both.
 2. An operating system is a folder in `agent/platforms/`, a file in `hands/internal/host/`, and one in `scripts/`. Python does not start with a class that lacks one of the obligatory functions, and Go does not compile. `ui/` depends on what Blood can draw on that system.
-3. `cd agent && python3 -m unittest tests.test_contract` compares each desktop with the list of actions in `questions.py`. An action that is missing fails the test, unless the desktop says why in `lacks`. So a new action cannot stay on one system without anybody noticing.
-4. `cd agent && python3 -m tests.platform` opens a small window, uses the mouse and the keyboard, and checks the effect.
+3. `cd agent && python3 -m unittest tests.unit.test_contract` compares each desktop with the list of actions in `questions.py`. An action that is missing fails the test, unless the desktop says why in `lacks`. So a new action cannot stay on one system without anybody noticing.
+4. `cd agent && python3 -m tests.system.platform` opens a small window, uses the mouse and the keyboard, and checks the effect.
+
+### Another language
+
+1. Copy `agent/language/es.py` with its two letters as the name, translate `TEXTS`, and say which words mean yes, stop, send or delete in it (`WORDS`). Add it to `LANGUAGES` in `agent/language/__init__.py`.
+2. In `ui/words.blood`, add it to `Language` and write its words.
+3. In `scripts/words.sh`, the messages of the command.
+4. Copy `agent/tests/models/cases/en/`, translate the phrases and leave the `id` and the right answers. `python3 -m tests.models --language …` says how well it does.
+
+`python3 -m unittest tests.unit.test_language tests.unit.test_cases` says what is missing. The questions to the models are in Spanish for every language: with the same phrases in English and in Spanish, the results are alike.
+
+## Help, problems and changes
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to report what failed and how to change the code. For a problem of security, [SECURITY.md](SECURITY.md) has a private way.
 
 ## Licences
+
+Sayhop is free under the [MIT licence](LICENSE).
 
 `hands/` contains code from [fazai](https://github.com/nathabonfim59/fazai), MIT: see `hands/LICENSE.fazai`.
 The fonts [Funnel Display](https://github.com/Dicotype/Funnel) and [Mona Sans](https://github.com/github/mona-sans) use the SIL Open Font License: see `brand/fonts/`. `SayhopSans.ttf` is one weight cut from Mona Sans. Its name differs because that licence reserves the name "Mona".

@@ -4,14 +4,16 @@ import os
 import sys
 
 import providers
+from language import say
 from platforms import here
 
+from .choices import Choices
 from .settings import HANDS, PIECE
 
 
 def programs():
-    for path, what in ((HANDS, "Control del mouse y el teclado"), (PIECE, "La flecha y sus mensajes")):
-        yield os.access(path, os.X_OK), what, "ejecuta: sayhop setup"
+    for path, what in ((HANDS, say("Control of the mouse and the keyboard")), (PIECE, say("The arrow and its messages"))):
+        yield os.access(path, os.X_OK), what, say("run: sayhop setup")
 
 
 def models():
@@ -24,19 +26,22 @@ def models():
             state = (True, c["url"].split("/")[2], "")
         except (RuntimeError, OSError, ValueError) as x:
             state = (
-                (False, "falta la llave", "guarda tu llave con: sayhop setup") if "no key" in str(x) else (False, "mal configurado", str(x))
+                (False, say("there is no key"), say("save your key with: sayhop setup"))
+                if "no key" in str(x)
+                else (False, say("badly configured"), str(x))
             )
         groups.setdefault(state, []).append(role)
     for (ok, what, fix), roles in groups.items():
-        yield ok, f"Modelos ({', '.join(roles)}): {what}", fix
+        yield ok, say("Models ({}): {}", ", ".join(roles), what), fix
 
 
 def main():
+    Choices.load()  # it also sets the language
     missing = 0
     for source in (here.checks(HANDS), programs(), models()):
         for ok, what, fix in source:
             missing += not ok
-            print(("  ok     " if ok else "  FALTA  ") + what + ("" if ok or not fix else f"\n         → {fix}"))
+            print(("  ok     " if ok else say("  MISSING  ")) + what + ("" if ok or not fix else f"\n         → {fix}"))
     sys.exit(bool(missing))
 
 

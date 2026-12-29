@@ -1,0 +1,18 @@
+[
+  {"id": "short", "say": "Open Google."},
+  {"id": "hesitating", "say": "Um, hey, can you go to WhatsApp?"},
+  {"id": "a_name", "say": "Send Rosa Medina a hello on Slack."},
+  {"id": "numbers", "say": "Open the calculator and add one hundred twenty-three plus forty-five.", "also": ["Open the calculator and add 123 plus 45."]},
+  {"id": "a_phone", "say": "Call nine one one, two, three, four.", "also": ["Call 911 234.", "Call 911234."]},
+  {"id": "two_steps", "say": "Look for flights to Lisbon and tell Ana which one is the cheapest.", "also": ["Look for flights to Lisbon and tell Anna which one is the cheapest."]},
+  {"id": "a_correction", "say": "Open Spotify... no, open YouTube instead."},
+  {"id": "a_site", "say": "Go to GitHub and check my pull requests."},
+  {"id": "a_date", "say": "Move the meeting from Tuesday the fifteenth to Thursday the seventeenth.", "also": ["Move the meeting from Tuesday the 15th to Thursday the 17th."]},
+  {"id": "a_question", "say": "What do I have tomorrow afternoon?"},
+  {"id": "quiet_word", "say": "Yes, send it."},
+  {"id": "stop", "say": "Stop, stop, don't send it."},
+  {"id": "programs", "say": "Switch to Thunderbird and then open LibreOffice Calc."},
+  {"id": "dictation", "say": "Write that the delivery moved to Friday at half past four.", "also": ["Write that the delivery moved to Friday at 4:30."]},
+  {"id": "settings", "say": "Turn on dark mode and lower the brightness."},
+  {"id": "long", "say": "Hey, I need you to find the email from the university, open it and tell me when the course starts."}
+]

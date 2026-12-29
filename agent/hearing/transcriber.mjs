@@ -29,7 +29,7 @@ class Transcriber {
   async settle(most = 2000) {
     for (let waited = 0; this.waiting > 0 && waited < most; waited += MS) await sleep(MS);
     if (this.waiting > 0) {
-      this.fail('la transcripción no respondió');
+      this.fail('the transcription did not answer');
       this.lost();
     }
   }

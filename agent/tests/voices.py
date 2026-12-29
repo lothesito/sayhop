@@ -1,4 +1,4 @@
-"""The synthetic voices of the spoken test. Makes the ones that are missing:   python3 -m tests.voices"""
+"""The synthetic voices that the tests listen to, in each language (sounds/). Makes the ones that are missing:   python3 -m tests.voices"""
 
 import array
 import hashlib
@@ -9,35 +9,35 @@ from pathlib import Path
 
 import providers
 
-FOLDER = Path(__file__).parent / "voices"
-VOICES = [
+FOLDER = Path(__file__).parent / "sounds"
+ANY = [
     *(("elevenlabs/eleven-v4-turbo", name) for name in ("sarah", "george", "adam", "alice")),
     *(("google/gemini-3.8-flash-tts", name) for name in ("Kore", "Puck")),
-    ("inworld/inworld-tts-2-flash", "Diego"),
 ]
+VOICES = dict(en=ANY, es=[*ANY, ("inworld/inworld-tts-2-flash", "Diego")])
 QUIET = 350  # a peak under this is silence
 STEP = 240  # samples: 10 ms
 LATER = 4  # seconds
 
 
-def voice_of(phrase):
-    return random.Random(phrase).choice(VOICES)  # always the same one
+def voice_of(phrase, language):
+    return random.Random(phrase).choice(VOICES[language])  # always the same one
 
 
-def path_of(phrase):
-    model, name = voice_of(phrase)
+def path_of(phrase, language):
+    model, name = voice_of(phrase, language)
     return FOLDER / (hashlib.md5((model + name + phrase).encode()).hexdigest() + ".pcm")
 
 
-def said(phrases):
+def said(phrases, language):
     """The sound of a phrase. «a | b» is a person who says something else a moment later, and «a || b», when the computer already works."""
     moment, later = b"\0" * 14400, b"\0" * 48000 * LATER
-    return later.join(moment.join(path_of(phrase).read_bytes() for phrase in part.split(" | ")) for part in phrases.split(" || "))
+    return later.join(moment.join(path_of(phrase, language).read_bytes() for phrase in part.split(" | ")) for part in phrases.split(" || "))
 
 
-def make(phrase):
+def make(phrase, language):
     """Answers whether it had to be made."""
-    path, (model, name) = path_of(phrase), voice_of(phrase)
+    path, (model, name) = path_of(phrase, language), voice_of(phrase, language)
     if path.exists():
         return False
     for _ in range(4):
@@ -61,11 +61,19 @@ def _without_silence(samples):
     return samples[first:last]
 
 
-if __name__ == "__main__":
-    from .desktop import CASES
+def needed():
+    """Every phrase that a test says, with its language."""
+    from .models.cases import LANGUAGES, load
+    from .spoken.phrases import orders
 
-    phrases = sorted({phrase for _, _, orders in CASES.values() for order in orders for phrase in re.split(r" \|\|? ", order[0])})
+    for language in LANGUAGES:
+        yield from ((case["say"], language) for case in load(language, "hearing"))
+        yield from ((phrase, language) for order in orders(language) for phrase in re.split(r" \|\|? ", order))
+
+
+if __name__ == "__main__":
     providers.key("speech")
     FOLDER.mkdir(exist_ok=True)
+    phrases = sorted(set(needed()))
     with ThreadPoolExecutor(10) as pool:
-        print("new voices:", sum(pool.map(make, phrases)), "of", len(phrases))
+        print("new voices:", sum(pool.map(make, *zip(*phrases))), "of", len(phrases))

@@ -7,7 +7,7 @@ const LOOKS: [Look; 4] = [.Horizon, .Glass, .Trail, .Swarm]
 
 /// The word that travels to and from the agent.
 fn look_word(l: Look) -> str { match l { .Horizon => "horizon", .Glass => "glass", .Trail => "trail", .Swarm => "swarm" } }
-fn look_name(l: Look) -> str { match l { .Horizon => "Horizonte", .Glass => "Vidrio", .Trail => "Estela", .Swarm => "Enjambre" } }
+fn look_name(s: State, l: Look) -> str { match l { .Horizon => say(s, "Horizon"), .Glass => say(s, "Glass"), .Trail => say(s, "Trail"), .Swarm => say(s, "Swarm") } }
 fn look_from(word: str) -> Look {
     for l in LOOKS { if look_word(l) == word { return l } }
     .Horizon

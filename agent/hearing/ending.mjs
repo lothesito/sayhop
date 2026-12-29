@@ -12,8 +12,9 @@ const STALE = 1500,
  * With 180 for both, half of the wrong words came from the cut: «y abre GIMP» was sent as «y-» and «Abreguín». From 400 to 900 it hears the same. */
 export const BREATH = 180,
   PAUSE = 400;
-const FILLER = /^(eh|ah|oh|em|mm+|hm+|este|aja|si|ya)$/,
-  NUMBER = /^(\d.*|un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)$/;
+/** In every language of Sayhop at the same time (../language). What only fills a silence, and the numbers: «seven» and then «seven» are two. */
+const FILLER = /^(eh|ah|oh|em|mm+|hm+|este|aja|si|ya|uh+|um+|er|yes|yeah|ok|okay|so|well)$/,
+  NUMBER = /^(\d.*|un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|one|two|three|four|five|six|seven|eight|nine|ten)$/;
 export const words = (text) =>
   (text || '')
     .normalize('NFD')

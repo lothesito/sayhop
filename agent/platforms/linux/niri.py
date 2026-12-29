@@ -8,6 +8,8 @@ import socket
 import time
 from pathlib import Path
 
+from language import say
+
 from ..base import Output, Space, Window
 from . import niri_place, pictures
 from .compositor import Compositor, ask, short, tell
@@ -144,12 +146,12 @@ class Niri(Compositor):
         return action("move-window-to-workspace", "--window-id", str(win.id), "--focus", "false", str(number))
 
     def workspace_actions(self):
-        do = lambda c: lambda: action(c) and "Listo"
+        do = lambda c: lambda: action(c) and say("Done")
         return dict(
             espacio_abajo=do("focus-workspace-down"),
             espacio_arriba=do("focus-workspace-up"),
             ventana_izquierda=do("focus-column-left"),
             ventana_derecha=do("focus-column-right"),
             ver_todo=do("toggle-overview"),
-            captura=lambda: action("screenshot-screen") and "Listo, quedó guardada",
+            captura=lambda: action("screenshot-screen") and say("Done, it is saved"),
         )

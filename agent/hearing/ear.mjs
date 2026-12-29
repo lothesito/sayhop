@@ -1,7 +1,7 @@
 // The ear of Sayhop, a process of its own. It takes orders and tells what it hears as lines of JSON. The agent is in sayhop/ear.py.
 //
 //   takes  {conf: {url, api, modelo, idioma, llave, graba}}   who transcribes, and the command that records
-//          {graba}                                            another microphone
+//          {graba} {idioma}                                   another microphone, another language
 //          {mic: true} {fin: true} {cancela: true}            the talk key goes down, goes up, or it was only a tap
 //          {abierto: true|false} {corta: true}                the microphone stays open, or closes; the order ends now
 //          {seguro: text}                                     it is clear what to do with these words: a shorter silence ends the order
@@ -30,6 +30,7 @@ class Ear {
   take(order) {
     if (order.conf) this.start(order.conf);
     if (order.graba) this.conf.graba = order.graba;
+    if (order.idioma) this.speak(order.idioma);
     if (order.seguro) this.words.settle(order.seguro, this.transcriber.waiting > 0);
     if (order.corta) this.open?.endNow();
     if (order.abierto === false) this.shut();
@@ -45,6 +46,15 @@ class Ear {
     this.next(async () => {
       await this.transcriber.connect();
       tell({ e: 'listo' });
+    });
+  }
+
+  /** The language is part of the connection, so there is a new one. */
+  speak(idioma) {
+    this.conf.idioma = idioma;
+    this.next(() => {
+      this.transcriber.lost();
+      return this.transcriber.connect();
     });
   }
 
